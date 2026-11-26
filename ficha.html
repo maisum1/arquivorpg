@@ -2473,6 +2473,17 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
             <div class="attr-box vig"><span class="attr-label" title="Saúde, resistência biofísica, vitalidade (PV)." style="cursor: help;">VIG</span><input type="number" id="attr-vig" onchange="alterarAtributoOuNivel();"></div>
         </div>
 
+        <div class="linha-cond-marc" id="linha-cond-marc">
+            <div class="cond-bloco">
+                <label class="cond-label" for="status-personagem">CONDIÇÕES</label>
+                <select id="status-personagem" class="cond-select" onchange="adicionarStatus(this.value)">
+                    <option value="Normal">Normal</option><option value="Atordoado">Atordoado</option><option value="Assustado">Assustado</option><option value="Sangrando">Sangrando</option><option value="Machucado">Machucado</option>
+                </select>
+                <div id="status-tags" style="display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; justify-content: center;"></div>
+            </div>
+            <div class="marc-slot" id="slot-marcadores"></div>
+        </div>
+
         <div class="mid-stats">
             <div class="stat-box">
                 <label>NÍVEL CLASSIFICADO</label>
@@ -2593,13 +2604,6 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         </div>
 
         <div style="display: flex; gap: 15px; margin-top: 20px;">
-            <div style="flex: 1; background: var(--card-bg); border: 1px solid var(--card-border); padding: 12px; border-radius: 2px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center;">
-                <label style="display: block; width: 100%; text-align: center; color: var(--cor-geral); font-family: 'Inter', sans-serif; font-size: 10px; font-weight: bold; margin-bottom: 5px; letter-spacing: 1px;">ESTADO CLÍNICO / MENTAL</label>
-                <select id="status-personagem" class="rit-input" style="width: 100%; text-align: center; font-size: 14px; font-family: 'Special Elite', monospace; font-weight: bold;" onchange="adicionarStatus(this.value)">
-                    <option value="Normal">Normal</option><option value="Atordoado">Atordoado</option><option value="Assustado">Assustado</option><option value="Sangrando">Sangrando</option><option value="Machucado">Machucado</option>
-                </select>
-                <div id="status-tags" style="display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; justify-content: center;"></div>
-            </div>
             <div style="flex: 1; background: var(--card-bg); border: 1px solid var(--card-border); padding: 12px; border-radius: 2px; box-sizing: border-box;">
                 <input type="checkbox" id="chk-sequela" class="mini-cond-chk" onchange="toggleMiniCond('sequela'); salvarFicha();">
                 <label for="chk-sequela" class="mini-cond-label">SEQUELA PERMANENTE</label>
@@ -7967,13 +7971,13 @@ let filtroSubAtualAtaques = 'Todos';
     let rastreadoresCena = [];
 
     function instalarPainelRastreadores() {
-        // fica embaixo do conteúdo das abas (na aba Perícias, logo depois da lista), fora das caixas
-        const colEsq = document.querySelector('#grid-container > section:nth-of-type(2)') || document.querySelector('#grid-container > section:first-child');
+        // fica ao lado das Condições, logo abaixo do sigilo de atributos (sem caixa)
+        const colEsq = document.getElementById('slot-marcadores') || document.querySelector('#grid-container > section:first-child');
         if (!colEsq || document.getElementById('painel-rastreadores-cena')) return;
 
         const box = document.createElement('div');
         box.id = 'painel-rastreadores-cena';
-        box.className = 'scene-trackers-box';
+        box.className = 'marc-cena';
         box.innerHTML = `
             <div class="scene-trackers-header sc-header">
                 <span class="scene-trackers-title">MARCADORES DE CENA</span>
@@ -8001,6 +8005,7 @@ let filtroSubAtualAtaques = 'Todos';
 
     window.adicionarRastreadorPreset = function(tipo) {
         if (SOMENTE_LEITURA) return;
+        if (rastreadoresCena.length) return;   // um marcador por vez
         if (tipo === 'executor') {
             rastreadoresCena.push({ id: Date.now().toString(36), nome: 'Executor', atual: 0, max: 2, acumulado: 0, acumulativo: true, passoBonus: 1, efeito: 'no Teste' });
         } else if (tipo === 'analista') {
@@ -8012,6 +8017,7 @@ let filtroSubAtualAtaques = 'Todos';
 
     window.criarRastreadorCustom = function() {
         if (SOMENTE_LEITURA) return;
+        if (rastreadoresCena.length) return;   // um marcador por vez
         const nome = prompt("Nome do marcador / habilidade (ex: Executor, Favor, Cargas):");
         if (!nome || !nome.trim()) return;
         const max = Math.max(1, Math.min(10, parseInt(prompt("Marcas por ciclo (ex: 2 para a cada 2 falhas ganhar +1):", "2")) || 2));
@@ -8144,6 +8150,8 @@ let filtroSubAtualAtaques = 'Todos';
     function renderizarRastreadores() {
         const cont = document.getElementById('lista-rastreadores-cena');
         if (cont) cont.innerHTML = htmlListaRastreadores();
+        const painel = document.getElementById('painel-rastreadores-cena');
+        if (painel) painel.classList.toggle('tem-marcador', rastreadoresCena.length > 0);
         window.renderMarcadoresFq();
     }
 
@@ -10792,6 +10800,24 @@ html.embed #btn-toggle-iniciativa, html.embed #painel-iniciativa-combate, html.e
 html.embed #relogio-tensao-jog, html.embed .btn-theme, html.embed #badge-simulacao-ficha, html.embed #btn-assumir-posse,
 html.embed #grid-container > section:first-child > div:first-child > button[onclick*="index.html"]{ display:none !important; }
 html.embed #grid-container > section:first-child > div:first-child{ margin-bottom:8px !important; }
+
+/* ===== Condições + Marcadores de Cena (linha abaixo do sigilo, sem caixa) ===== */
+.linha-cond-marc{ display:flex; justify-content:space-between; align-items:flex-start; gap:14px; margin:-8px 0 14px; padding:0 6px; }
+.cond-bloco{ display:flex; flex-direction:column; align-items:center; min-width:0; max-width:58%; }
+.cond-label, .marc-cena .scene-trackers-title{ font:700 10px 'Inter',sans-serif !important; letter-spacing:1px; color:var(--cor-geral) !important; text-transform:uppercase; }
+.cond-select{ background:transparent !important; border:none !important; box-shadow:none !important; color:var(--op-ink); font:700 17px 'Special Elite',monospace; text-align:center; text-align-last:center; padding:2px 2px 0; cursor:pointer; outline:none; }
+.cond-select option{ background:var(--bg-paper); color:var(--op-ink); }
+.linha-cond-marc #status-desc{ max-width:260px; }
+.marc-slot{ display:flex; justify-content:flex-end; min-width:0; padding-top:12px; }
+.marc-cena{ background:none; border:none; padding:0; margin:0; }
+.marc-cena .sc-header{ border:none; padding:0; margin:0; flex-wrap:nowrap; gap:8px; }
+.marc-cena .sc-right{ margin-left:0; flex-wrap:nowrap; }
+.marc-cena .sc-add{ border:none; width:auto; height:auto; padding:0 2px; font:700 15px/1 'Special Elite',monospace; color:var(--op-ink); }
+.marc-cena .sc-add:hover{ background:none; color:var(--op-red); }
+.marc-cena.tem-marcador .scene-trackers-title, .marc-cena.tem-marcador .sc-add-wrap{ display:none; }
+.marc-cena .sc-nome{ font-size:13px; }
+.marc-cena .sc-del{ opacity:.45; font-size:15px; }
+@media (max-width:480px){ .linha-cond-marc{ padding:0; gap:8px; } .cond-select{ font-size:15px; } }
 </style>
 <template id="tpl-consulta-regras">
         <div class="gaveta-sec" data-sec="testes">
