@@ -842,6 +842,50 @@
             color: var(--cor-muted);
         }
 
+
+        /* ===== v1.3: acesso, placeholders e barra compacta ===== */
+        [data-ph]:empty::before { content: attr(data-ph); color: rgba(26,26,26,0.38); font-style: italic; pointer-events: none; }
+        body.modo-jogador [data-ph]:empty::before, body.exporting-pdf [data-ph]:empty::before { content: ''; }
+        body.modo-jogador .echo-card:has(.echo-card-body:empty),
+        body.exporting-pdf .echo-card:has(.echo-card-body:empty),
+        body.modo-jogador #campo-abertura:empty, body.exporting-pdf #campo-abertura:empty { display: none; }
+        body.leitor .so-mestre { display: none !important; }
+        body.modo-jogador .editable-field, body.exporting-pdf .editable-field { border-bottom-color: transparent !important; }
+        body.modo-jogador .id-box:has(.id-value:empty), body.exporting-pdf .id-box:has(.id-value:empty) { display: none; }
+        body.modo-jogador .id-grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+        .toolbar-publicar { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+        .toolbar-publicar input { accent-color: #5aa8cc; margin: 0; }
+        .toolbar-publicar.on { background: #1f3a4a; border-color: #5aa8cc; color: #fff; }
+        .toolbar-publicar .tb-ico { display: none; }
+        .sync-badge.erro { color: #ff8a80; border-color: #9e0b0f; }
+        .aviso-acesso { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 24px; background: radial-gradient(circle at center, #242220 0%, #0d0c0c 100%); }
+        .aviso-acesso[hidden] { display: none; }
+        .aviso-caixa { max-width: 520px; width: 100%; background: var(--bg-paper); border: 1px solid #3a352f; box-shadow: 0 20px 60px rgba(0,0,0,0.85); padding: 34px 32px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+        .aviso-caixa h2 { margin: 0; font: 900 1.9rem 'Crimson Text', serif; letter-spacing: 3px; border-bottom: 4px double var(--op-ink); padding-bottom: 8px; }
+        .aviso-caixa p { margin: 0; font: 1rem 'Special Elite', monospace; color: var(--cor-muted); line-height: 1.5; }
+        .aviso-caixa .btn-back-hub { color: var(--op-ink); border-color: var(--op-ink); }
+        .row-vazia { font: 12px 'Inter', sans-serif; color: var(--cor-muted); padding: 8px 2px; }
+        body:not(.modo-jogador) .row-vazia.so-jogador, body.modo-jogador .row-vazia.so-edicao { display: none; }
+        @media (max-width: 900px) {
+            .top-toolbar .tb-txt { display: none; }
+            .toolbar-publicar .tb-ico { display: inline; }
+            .top-toolbar { flex-direction: row !important; height: 56px !important; padding: 0 10px !important; }
+            .toolbar-btn { padding: 8px 10px; font-size: 14px; }
+            body { padding-top: 76px !important; }
+        }
+        @media (max-width: 700px) {
+            .personas-table thead { display: none; }
+            .personas-table tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 6px 0; border-bottom: 1px dotted var(--border-ink); }
+            .personas-table td { border: none; padding: 2px 4px; }
+            .personas-table td:nth-child(3) { grid-column: 1 / -1; }
+            .clues-table thead { display: none; }
+            .clues-table, .clues-table tbody, .clues-table tr, .clues-table td { display: block; width: 100%; }
+            .clues-table tr { border-bottom: 2px solid var(--border-strong); padding: 6px 0; }
+            .clues-table td { border: none; padding: 4px 8px; }
+            .clues-table td:first-child { font-size: 15px; }
+            .dossier-title { font-size: 1.9rem; }
+        }
+
         @media print {
             body {
                 background: #dcd7cb !important;
@@ -879,14 +923,24 @@
     <!-- BARRA DE FERRAMENTAS FIXA NO TOPO -->
     <div class="top-toolbar">
         <div class="toolbar-left">
-            <a href="index.html" class="btn-back-hub">↩ VOLTAR AO HUB</a>
-            <span id="sync-status" class="sync-badge">💾 SALVO LOCALMENTE</span>
+            <a href="index.html" class="btn-back-hub" title="Voltar ao Hub">↩<span class="tb-txt"> VOLTAR AO HUB</span></a>
+            <span id="sync-status" class="sync-badge">⏳ CARREGANDO...</span>
         </div>
         <div class="toolbar-right">
-            <button class="toolbar-btn btn-import-hub gm-only" onclick="importarPersonasDaCampanha()" title="Puxa automaticamente as Personas vinculadas a esta campanha no Firebase">📥 Puxar Personas da Campanha</button>
-            <button id="btn-modo-mestre" class="toolbar-btn active" onclick="alternarModoVisualizacao('mestre')">🛠️ Visão do Mestre (Editar)</button>
-            <button id="btn-modo-jogador" class="toolbar-btn" onclick="alternarModoVisualizacao('jogador')">👁️ Visão do Jogador (Preview)</button>
-            <button id="btn-exportar-pdf" class="toolbar-btn btn-export" onclick="exportarDossiePDF()">📤 Exportar PDF (Players)</button>
+            <button class="toolbar-btn btn-import-hub so-mestre" onclick="importarPersonasDaCampanha()" title="Puxa as Personas vinculadas a esta campanha (não repete quem já está na lista)">📥<span class="tb-txt"> Puxar Personas</span></button>
+            <label class="toolbar-btn toolbar-publicar so-mestre" id="lbl-publicar" title="Liberado: os jogadores abrem a versão de leitura pelo ⚙️ da ficha deles (sem os segredos do mestre)"><input type="checkbox" id="chk-publicar" onchange="publicarParaJogadores(this.checked)"><span class="tb-txt"> Liberar aos jogadores</span><span class="tb-ico">👁️</span></label>
+            <button id="btn-modo-mestre" class="toolbar-btn active so-mestre" onclick="alternarModoVisualizacao('mestre')" title="Editar">🛠️<span class="tb-txt"> Mestre</span></button>
+            <button id="btn-modo-jogador" class="toolbar-btn so-mestre" onclick="alternarModoVisualizacao('jogador')" title="Prévia do que os jogadores veem">👁️<span class="tb-txt"> Prévia do jogador</span></button>
+            <button id="btn-exportar-pdf" class="toolbar-btn btn-export" onclick="exportarDossiePDF()" title="Baixa o PDF da versão dos jogadores (sem segredos)">📤<span class="tb-txt"> PDF</span></button>
+        </div>
+    </div>
+
+    <div id="aviso-acesso" class="aviso-acesso" hidden>
+        <div class="aviso-caixa">
+            <div class="dossier-tag-top">A.R.Q.U.I.V.O. // REGISTROS E CONTINUIDADE</div>
+            <h2 id="aviso-titulo">ACESSO RESTRITO</h2>
+            <p id="aviso-texto">Verificando credenciais...</p>
+            <a href="index.html" class="btn-back-hub">↩ VOLTAR AO HUB</a>
         </div>
     </div>
 
@@ -928,15 +982,15 @@
             <div class="id-grid">
                 <div class="id-box">
                     <span class="id-label">NOME DA CAMPANHA</span>
-                    <div id="campo-nome-campanha" class="id-value editable-field" contenteditable="true" oninput="agendarSalvamento()">[Nome da Campanha]</div>
+                    <div id="campo-nome-campanha" class="id-value editable-field" contenteditable="true" data-ph="Nome da campanha" oninput="agendarSalvamento()"></div>
                 </div>
                 <div class="id-box">
                     <span class="id-label">PERÍODO E LOCAL</span>
-                    <div id="campo-periodo-local" class="id-value editable-field" contenteditable="true" oninput="agendarSalvamento()">Outono de 1998 — Interior de Goiás</div>
+                    <div id="campo-periodo-local" class="id-value editable-field" contenteditable="true" data-ph="Ex.: Outono de 1998 — Interior de Goiás" oninput="agendarSalvamento()"></div>
                 </div>
                 <div class="id-box">
                     <span class="id-label">CÓDIGO / NÚCLEO</span>
-                    <div id="campo-codigo-nucleo" class="id-value editable-field" contenteditable="true" oninput="agendarSalvamento()">CASO #01</div>
+                    <div id="campo-codigo-nucleo" class="id-value editable-field" contenteditable="true" data-ph="Ex.: CASO #01" oninput="agendarSalvamento()"></div>
                 </div>
             </div>
 
@@ -970,7 +1024,7 @@
                 <strong>Objetivo:</strong> Situe quem não jogou a campanha em um parágrafo introdutório com tom histórico (sem parecer relatório burocrático) e, abaixo, liste os acontecimentos principais na ordem em que mudaram o cenário.
             </div>
 
-            <div id="campo-abertura" class="editable-block" contenteditable="true" oninput="agendarSalvamento()" style="margin-bottom: 14px;">Naquele período, moradores da região começaram a relatar desaparecimentos e falhas inexplicáveis na rede elétrica local. O que parecia um caso isolado logo revelou a atuação de um grupo oculto operando nos subterrâneos da cidade...</div>
+            <div id="campo-abertura" class="editable-block" contenteditable="true" data-ph="Situe quem não jogou: um parágrafo com tom histórico sobre o que aconteceu naquele período..." oninput="agendarSalvamento()" style="margin-bottom: 14px;"></div>
 
             <div id="lista-acontecimentos" class="events-list"></div>
             <button class="btn-add-item gm-only" onclick="adicionarAcontecimento()">+ ADICIONAR ACONTECIMENTO</button>
@@ -990,19 +1044,19 @@
             <div class="echoes-grid">
                 <div class="echo-card">
                     <span class="echo-card-title">📍 LOCAIS AFETADOS OU MODIFICADOS</span>
-                    <div id="eco-locais" class="echo-card-body editable-field" contenteditable="true" oninput="agendarSalvamento()">O antigo sanatório municipal foi interditado após o incêndio na ala leste.</div>
+                    <div id="eco-locais" class="echo-card-body editable-field" contenteditable="true" data-ph="Ex.: O antigo sanatório foi interditado após o incêndio na ala leste." oninput="agendarSalvamento()"></div>
                 </div>
                 <div class="echo-card">
                     <span class="echo-card-title">🏛️ ORGANIZAÇÕES, GRUPOS OU PESSOAS</span>
-                    <div id="eco-organizacoes" class="echo-card-body editable-field" contenteditable="true" oninput="agendarSalvamento()">A Fundação Aurora assumiu a custódia dos arquivos médicos locais.</div>
+                    <div id="eco-organizacoes" class="echo-card-body editable-field" contenteditable="true" data-ph="Ex.: A Fundação Aurora assumiu a custódia dos arquivos médicos." oninput="agendarSalvamento()"></div>
                 </div>
                 <div class="echo-card">
                     <span class="echo-card-title">🌑 MUDANÇAS SOCIAIS, POLÍTICAS OU SOBRENATURAIS</span>
-                    <div id="eco-mudancas" class="echo-card-body editable-field" contenteditable="true" oninput="agendarSalvamento()">Toque de recolher informal entre moradores próximos à represa; aumento de relatos de insônia coletiva.</div>
+                    <div id="eco-mudancas" class="echo-card-body editable-field" contenteditable="true" data-ph="Ex.: Toque de recolher informal perto da represa; relatos de insônia coletiva." oninput="agendarSalvamento()"></div>
                 </div>
                 <div class="echo-card">
                     <span class="echo-card-title">🗝️ OBJETOS, SÍMBOLOS OU FENÔMENOS ATIVOS</span>
-                    <div id="eco-objetos" class="echo-card-body editable-field" contenteditable="true" oninput="agendarSalvamento()">O símbolo da espiral dupla passou a ser visto pichado em muros abandonados.</div>
+                    <div id="eco-objetos" class="echo-card-body editable-field" contenteditable="true" data-ph="Ex.: O símbolo da espiral dupla passou a aparecer pichado em muros." oninput="agendarSalvamento()"></div>
                 </div>
             </div>
         </div>
@@ -1070,7 +1124,7 @@
             </div>
 
             <label class="id-label" style="color:var(--op-red); margin-top:8px;">VERDADE OCULTA, MOTIVAÇÕES REAIS & CULPADOS:</label>
-            <div id="campo-segredos-mestre" class="editable-block" contenteditable="true" oninput="agendarSalvamento()" style="margin-bottom: 14px;">[Anotações privadas do Mestre sobre o verdadeiro responsável pelos eventos e conexões ocultas...]</div>
+            <div id="campo-segredos-mestre" class="editable-block" contenteditable="true" data-ph="A verdade por trás dos eventos, motivações reais e culpados..." oninput="agendarSalvamento()" style="margin-bottom: 14px;"></div>
 
             <label class="id-label" style="color:var(--op-red);">PONTAS SOLTAS & GANCHOS PARA CAMPANHAS FUTURAS:</label>
             <div id="lista-pontas-soltas" class="events-list" style="margin-top:6px;"></div>
@@ -1098,14 +1152,18 @@
         if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
         const auth = firebase.auth();
         const db = firebase.firestore();
+        const SUPER_ADMIN = 'pedroacpr@gmail.com';
 
         const params = new URLSearchParams(window.location.search);
-        const campDocId = params.get('id') || '';
-        const campCodigo = params.get('campanha') || '';
+        let campDocId = params.get('id') || '';
+        let campCodigo = (params.get('campanha') || '').trim().toUpperCase();
         const campNomeParam = params.get('nome') || '';
 
         const STORAGE_KEY = 'arquivo_dossie_' + (campDocId || campCodigo || 'padrao');
         let saveTimer = null;
+        let carregando = true;        // enquanto carrega, nada é salvo (abrir o dossiê não reescreve o banco)
+        let EH_MESTRE = false;        // só o mestre da campanha edita e salva
+        let PUBLICADO = false;
 
         const TIPOS_ANEXO_LABELS = {
             diario: "📓 DIÁRIO OU CARTA PESSOAL",
@@ -1115,45 +1173,63 @@
             rumor: "🗣️ LENDA, RUMOR OU RELATO ORAL",
             visao: "🌀 VISÃO EM FRAGMENTOS"
         };
-
+        const TITULOS_ANEXO = {
+            diario: 'PÁGINA DO CADERNO DE ANOTAÇÕES',
+            audio: 'FITA CASSETE — GRAVADOR ENCONTRADO NO LOCAL',
+            testemunha: 'DEPOIMENTO COLHIDO APÓS O INCIDENTE',
+            prontuario: 'LAUDO CLÍNICO / OBSERVAÇÃO INSTITUCIONAL',
+            rumor: 'RELATO ORAL QUE CIRCULA ENTRE MORADORES',
+            visao: 'FRAGMENTO DE MEMÓRIA / EXPERIÊNCIA SUBJETIVA'
+        };
+        const DICAS_ANEXO = {
+            diario: 'Ex.: "Faz três noites que escuto o mesmo ruído vindo do subsolo..."',
+            audio: 'Ex.: "[Chiado de fita]... Nós apenas trancamos o que estava lá embaixo... [Corte abrupto]"',
+            testemunha: 'Ex.: "Eu vi três pessoas entrando na capela, mas só duas saíram..."',
+            prontuario: 'Ex.: Paciente apresenta amnésia lacunar referente às últimas 48 horas...',
+            rumor: 'Ex.: Dizem que ninguém atravessa a ponte velha depois da meia-noite sem ouvir o próprio nome...',
+            visao: 'Ex.: Um corredor infinito de portas de ferro oxidado; cheiro de ozônio e cinzas...'
+        };
         const ACESSO_LABELS = {
             publico: "🌐 Público no Arquivo",
             resumo: "📄 Resumo p/ Todos",
             campanha: "🕵️ Segredo de Campanha",
             mestre: "🔒 Segredo do Mestre"
         };
+        const STATUS_CICLO = ["CONCLUÍDA", "EM ANDAMENTO", "INTERROMPIDA / ARQUIVADA", "CASO EXPURGADO"];
+        const OPCOES_STATUS = ['ATIVO / SOBREVIVENTE', 'DESAPARECIDO (M.I.A.)', 'MORTO EM OPERAÇÃO (K.I.A.)', 'APOSENTADO / AFASTADO', 'INTERNADO / INSANO'];
 
-        const STATUS_CICLO = [
-            "CONCLUÍDA",
-            "EM ANDAMENTO",
-            "INTERROMPIDA / ARQUIVADA",
-            "CASO EXPURGADO"
-        ];
+        const $ = id => document.getElementById(id);
+        const editavel = () => (EH_MESTRE && !document.body.classList.contains('modo-jogador')) ? 'true' : 'false';
+        const textoDe = el => (el ? el.innerText.replace(/ /g, ' ').trim() : '');
+        function porTexto(el, valor) { if (el) el.innerText = valor == null ? '' : String(valor); }
+        // campos vazios precisam ficar realmente vazios para o placeholder aparecer
+        document.addEventListener('input', ev => { const el = ev.target; if (el.isContentEditable && el.innerText.trim() === '' && el.innerHTML !== '') el.innerHTML = ''; });
+        // colar sempre como texto puro (evita trazer formatação de outros sites)
+        document.addEventListener('paste', ev => {
+            const el = ev.target.closest && ev.target.closest('[contenteditable="true"]'); if (!el) return;
+            ev.preventDefault();
+            const txt = (ev.clipboardData || window.clipboardData).getData('text/plain');
+            document.execCommand('insertText', false, txt);
+        });
+
+        function confirmarRemocao(el, rotulo) {
+            const temTexto = el && textoDe(el).length > 0;
+            return !temTexto || confirm(`Remover ${rotulo}? Isso não pode ser desfeito.`);
+        }
 
         function alternarModoVisualizacao(modo) {
-            const btnMestre = document.getElementById('btn-modo-mestre');
-            const btnJogador = document.getElementById('btn-modo-jogador');
-            const editaveis = document.querySelectorAll('.editable-field, .editable-block');
-
-            if (modo === 'jogador') {
-                document.body.classList.add('modo-jogador');
-                btnMestre.classList.remove('active');
-                btnJogador.classList.add('active');
-                editaveis.forEach(el => el.setAttribute('contenteditable', 'false'));
-            } else {
-                document.body.classList.remove('modo-jogador');
-                btnJogador.classList.remove('active');
-                btnMestre.classList.add('active');
-                editaveis.forEach(el => el.setAttribute('contenteditable', 'true'));
-            }
+            const jogador = modo === 'jogador' || !EH_MESTRE;
+            document.body.classList.toggle('modo-jogador', jogador);
+            $('btn-modo-mestre').classList.toggle('active', !jogador);
+            $('btn-modo-jogador').classList.toggle('active', jogador);
+            document.querySelectorAll('.editable-field, .editable-block').forEach(el => el.setAttribute('contenteditable', jogador ? 'false' : 'true'));
         }
 
         function alternarStatusCampanha() {
-            if (document.body.classList.contains('modo-jogador')) return;
-            const stamp = document.getElementById('stamp-status');
+            if (document.body.classList.contains('modo-jogador') || !EH_MESTRE) return;
+            const stamp = $('stamp-status');
             const atual = stamp.getAttribute('data-status') || 'CONCLUÍDA';
-            const idx = (STATUS_CICLO.indexOf(atual) + 1) % STATUS_CICLO.length;
-            const novo = STATUS_CICLO[idx];
+            const novo = STATUS_CICLO[(STATUS_CICLO.indexOf(atual) + 1) % STATUS_CICLO.length];
             stamp.setAttribute('data-status', novo);
             stamp.innerText = novo;
             agendarSalvamento();
@@ -1161,36 +1237,29 @@
 
         // --- TABELA DE PERSONAS ---
         function adicionarLinhaPersona(dados = {}) {
-            const tbody = document.getElementById('tbody-personas');
             const tr = document.createElement('tr');
-            const nome = dados.nome || 'Nome da Persona';
-            const jogador = dados.jogador || 'Nome do Jogador';
-            const status = dados.status || 'ATIVO / SOBREVIVENTE';
-            const editAttr = document.body.classList.contains('modo-jogador') ? 'false' : 'true';
-
-            const opcoesStatus = [
-                'ATIVO / SOBREVIVENTE',
-                'DESAPARECIDO (M.I.A.)',
-                'MORTO EM OPERAÇÃO (K.I.A.)',
-                'APOSENTADO / AFASTADO',
-                'INTERNADO / INSANO'
-            ];
-
+            const status = OPCOES_STATUS.includes(dados.status) ? dados.status : 'ATIVO / SOBREVIVENTE';
+            const ed = editavel();
             tr.innerHTML = `
-                <td><div class="persona-name-cell editable-field" contenteditable="${editAttr}" oninput="agendarSalvamento()">${nome}</div></td>
-                <td><div class="persona-player-cell editable-field" contenteditable="${editAttr}" oninput="agendarSalvamento()">${jogador}</div></td>
+                <td><div class="persona-name-cell editable-field" contenteditable="${ed}" data-ph="Nome da persona" oninput="agendarSalvamento()"></div></td>
+                <td><div class="persona-player-cell editable-field" contenteditable="${ed}" data-ph="Jogador(a)" oninput="agendarSalvamento()"></div></td>
                 <td>
                     <select class="persona-status-select interactive-select" onchange="atualizarBadgeSelect(this); agendarSalvamento();">
-                        ${opcoesStatus.map(op => `<option value="${op}" ${op === status ? 'selected' : ''}>${op}</option>`).join('')}
+                        ${OPCOES_STATUS.map(op => `<option value="${op}" ${op === status ? 'selected' : ''}>${op}</option>`).join('')}
                     </select>
-                    <span class="persona-status-badge static-player-badge">${status}</span>
+                    <span class="persona-status-badge static-player-badge"></span>
                 </td>
                 <td class="gm-only" style="text-align:right;">
-                    <button class="btn-del-row" onclick="this.closest('tr').remove(); agendarSalvamento();" title="Remover Persona">✕</button>
-                </td>
-            `;
-            tbody.appendChild(tr);
+                    <button class="btn-del-row" title="Remover Persona">✕</button>
+                </td>`;
+            porTexto(tr.querySelector('.persona-name-cell'), dados.nome || '');
+            porTexto(tr.querySelector('.persona-player-cell'), dados.jogador || '');
+            porTexto(tr.querySelector('.persona-status-badge'), status);
+            tr.querySelector('.btn-del-row').onclick = () => { if (confirmarRemocao(tr.querySelector('.persona-name-cell'), 'esta persona')) { tr.remove(); atualizarVazios(); agendarSalvamento(); } };
+            $('tbody-personas').appendChild(tr);
+            atualizarVazios();
             agendarSalvamento();
+            return tr;
         }
 
         function atualizarBadgeSelect(selectEl) {
@@ -1199,130 +1268,128 @@
         }
 
         // --- LISTA DE ACONTECIMENTOS ---
-        function adicionarAcontecimento(texto = 'Descreva aqui um acontecimento crucial da campanha e o que foi descoberto ou alterado...') {
-            const lista = document.getElementById('lista-acontecimentos');
+        function itemLista(listaId, bullet, texto, ph, rotulo) {
             const item = document.createElement('div');
             item.className = 'event-item';
-            const editAttr = document.body.classList.contains('modo-jogador') ? 'false' : 'true';
             item.innerHTML = `
-                <span class="event-bullet">▪</span>
-                <div class="event-text editable-field" contenteditable="${editAttr}" oninput="agendarSalvamento()">${texto}</div>
-                <button class="btn-del-row gm-only" onclick="this.parentElement.remove(); agendarSalvamento();" title="Remover">✕</button>
-            `;
-            lista.appendChild(item);
+                <span class="event-bullet">${bullet}</span>
+                <div class="event-text editable-field" contenteditable="${editavel()}" data-ph="${ph}" oninput="agendarSalvamento()"></div>
+                <button class="btn-del-row gm-only" title="Remover">✕</button>`;
+            porTexto(item.querySelector('.event-text'), texto);
+            item.querySelector('.btn-del-row').onclick = () => { if (confirmarRemocao(item.querySelector('.event-text'), rotulo)) { item.remove(); atualizarVazios(); agendarSalvamento(); } };
+            $(listaId).appendChild(item);
+            atualizarVazios();
             agendarSalvamento();
+            return item;
+        }
+        function adicionarAcontecimento(texto = '') {
+            const it = itemLista('lista-acontecimentos', '▪', texto, 'Um acontecimento crucial: o que foi descoberto ou o que mudou...', 'este acontecimento');
+            if (!carregando && !texto) it.querySelector('.event-text').focus();
         }
 
         // --- SEÇÃO IV: ANEXOS E RELATOS PESSOAIS ---
         function adicionarAnexo(tipo = 'diario', titulo = '', conteudo = '') {
-            const lista = document.getElementById('lista-anexos');
+            if (!TIPOS_ANEXO_LABELS[tipo]) tipo = 'diario';
             const card = document.createElement('div');
             card.className = 'attachment-card';
             card.setAttribute('data-type', tipo);
-
-            const titulosPadrao = {
-                diario: 'PÁGINA RASGADA DO CADERNO DE ANOTAÇÕES',
-                audio: 'FITA CASSETE #09 — GRAVADOR ENCONTRADO NO LOCAL',
-                testemunha: 'DEPOIMENTO COLHIDO APÓS O INCIDENTE',
-                prontuario: 'LAUDO CLÍNICO / OBSERVAÇÃO INSTITUCIONAL',
-                rumor: 'RELATO ORAL QUE CIRCULA ENTRE MORADORES',
-                visao: 'FRAGMENTO DE MEMÓRIA / EXPERIÊNCIA SUBJETIVA'
-            };
-
-            const conteudosPadrao = {
-                diario: 'Faz três noites que escuto o mesmo ruído vindo do subsolo. Se alguém encontrar estas páginas, não confie nos guardas do turno da noite.',
-                audio: '"[Chiado de fita]... Eles acham que o prédio foi fechado em 94 por falta de verba. Não foi. Nós apenas trancamos o que estava lá embaixo... [Corte abrupto]"',
-                testemunha: '"Eu vi três pessoas entrando na capela, mas só duas saíram antes da neblina cobrir a estrada. Ou talvez a minha vista estivesse cansada..."',
-                prontuario: 'Paciente apresenta amnésia lacunar referente às últimas 48 horas e repete números em sequência sempre que exposto a luz fria.',
-                rumor: 'Dizem os mais velhos que ninguém atravessa a ponte velha depois da meia-noite sem ouvir o próprio nome ser chamado da água.',
-                visao: 'Um corredor infinito de portas de ferro oxidado; o cheiro de ozônio e cinzas antes de despertar sem fôlego.'
-            };
-
-            const titFinal = titulo || titulosPadrao[tipo] || 'REGISTRO ANEXO';
-            const contFinal = conteudo || conteudosPadrao[tipo] || 'Escreva o conteúdo do registro...';
-            const editAttr = document.body.classList.contains('modo-jogador') ? 'false' : 'true';
-
+            const ed = editavel();
             card.innerHTML = `
                 <div class="attachment-header">
                     <div class="attachment-header-left">
                         <select class="attachment-type-select interactive-select" onchange="mudarTipoAnexo(this)">
                             ${Object.entries(TIPOS_ANEXO_LABELS).map(([k, label]) => `<option value="${k}" ${k === tipo ? 'selected' : ''}>${label}</option>`).join('')}
                         </select>
-                        <span class="attachment-type-badge static-player-badge">${TIPOS_ANEXO_LABELS[tipo] || TIPOS_ANEXO_LABELS.diario}</span>
-                        <div class="attachment-title editable-field" contenteditable="${editAttr}" oninput="agendarSalvamento()">— ${titFinal}</div>
+                        <span class="attachment-type-badge static-player-badge"></span>
+                        <div class="attachment-title editable-field" contenteditable="${ed}" oninput="agendarSalvamento()"></div>
                     </div>
-                    <button class="btn-del-row gm-only" onclick="this.closest('.attachment-card').remove(); agendarSalvamento();" title="Remover Anexo">✕</button>
+                    <button class="btn-del-row gm-only" title="Remover Anexo">✕</button>
                 </div>
-                <div class="attachment-body editable-field" contenteditable="${editAttr}" oninput="agendarSalvamento()">${contFinal}</div>
-            `;
-            lista.appendChild(card);
+                <div class="attachment-body editable-field" contenteditable="${ed}" oninput="agendarSalvamento()"></div>`;
+            const tit = card.querySelector('.attachment-title'), corpo = card.querySelector('.attachment-body');
+            tit.setAttribute('data-ph', '— ' + TITULOS_ANEXO[tipo]);
+            corpo.setAttribute('data-ph', DICAS_ANEXO[tipo]);
+            porTexto(card.querySelector('.attachment-type-badge'), TIPOS_ANEXO_LABELS[tipo]);
+            porTexto(tit, titulo ? '— ' + titulo : '');
+            porTexto(corpo, conteudo);
+            card.querySelector('.btn-del-row').onclick = () => { if (confirmarRemocao(corpo, 'este anexo')) { card.remove(); atualizarVazios(); agendarSalvamento(); } };
+            $('lista-anexos').appendChild(card);
+            atualizarVazios();
             agendarSalvamento();
+            if (!carregando && !conteudo) corpo.focus();
         }
 
         function mudarTipoAnexo(selectEl) {
             const card = selectEl.closest('.attachment-card');
             const novoTipo = selectEl.value;
             card.setAttribute('data-type', novoTipo);
-            const badge = card.querySelector('.attachment-type-badge');
-            if (badge) badge.innerText = TIPOS_ANEXO_LABELS[novoTipo] || novoTipo;
+            porTexto(card.querySelector('.attachment-type-badge'), TIPOS_ANEXO_LABELS[novoTipo] || novoTipo);
+            card.querySelector('.attachment-title').setAttribute('data-ph', '— ' + (TITULOS_ANEXO[novoTipo] || ''));
+            card.querySelector('.attachment-body').setAttribute('data-ph', DICAS_ANEXO[novoTipo] || '');
             agendarSalvamento();
         }
 
         // --- SEÇÃO V: MATRIZ DE PISTAS E CONHECIMENTO ---
         function adicionarPista(dados = {}) {
-            const tbody = document.getElementById('tbody-pistas');
             const tr = document.createElement('tr');
-            const pista = dados.pista || 'Símbolo / Documento';
-            const onde = dados.onde || 'Capela / Arquivo Municipal';
-            const sabe = dados.sabe || 'Marca associada aos desaparecimentos da década de 70.';
-            const quem = dados.quem || 'Apenas investigadores e ex-funcionários';
-            const acesso = dados.acesso || 'publico';
-            const editAttr = document.body.classList.contains('modo-jogador') ? 'false' : 'true';
-
+            const acesso = ACESSO_LABELS[dados.acesso] ? dados.acesso : 'publico';
+            const ed = editavel();
             tr.className = 'clue-row';
             tr.setAttribute('data-secret', acesso === 'mestre' ? 'true' : 'false');
-
-            tr.innerHTML = `
-                <td><div class="editable-field" contenteditable="${editAttr}" oninput="agendarSalvamento()" style="font-weight:700;">${pista}</div></td>
-                <td><div class="editable-field" contenteditable="${editAttr}" oninput="agendarSalvamento()">${onde}</div></td>
-                <td><div class="editable-field" contenteditable="${editAttr}" oninput="agendarSalvamento()">${sabe}</div></td>
-                <td><div class="editable-field" contenteditable="${editAttr}" oninput="agendarSalvamento()">${quem}</div></td>
+            const ph = ['Símbolo / documento', 'Onde apareceu', 'O que se sabe, sem revelar tudo', 'Quem sabe no mundo'];
+            tr.innerHTML = ph.map((p, i) => `<td><div class="editable-field" contenteditable="${ed}" data-ph="${p}" oninput="agendarSalvamento()"${i === 0 ? ' style="font-weight:700;"' : ''}></div></td>`).join('') + `
                 <td>
                     <select class="access-select interactive-select" onchange="mudarAcessoPista(this)">
                         ${Object.entries(ACESSO_LABELS).map(([k, label]) => `<option value="${k}" ${k === acesso ? 'selected' : ''}>${label}</option>`).join('')}
                     </select>
-                    <span class="access-badge static-player-badge">${ACESSO_LABELS[acesso] || ACESSO_LABELS.publico}</span>
+                    <span class="access-badge static-player-badge"></span>
                 </td>
-                <td class="gm-only" style="text-align:center;">
-                    <button class="btn-del-row" onclick="this.closest('tr').remove(); agendarSalvamento();" title="Remover Pista">✕</button>
-                </td>
-            `;
-            tbody.appendChild(tr);
+                <td class="gm-only" style="text-align:center;"><button class="btn-del-row" title="Remover Pista">✕</button></td>`;
+            const f = tr.querySelectorAll('.editable-field');
+            [dados.pista, dados.onde, dados.sabe, dados.quem].forEach((v, i) => porTexto(f[i], v || ''));
+            porTexto(tr.querySelector('.access-badge'), ACESSO_LABELS[acesso]);
+            tr.querySelector('.btn-del-row').onclick = () => { if (confirmarRemocao(f[0], 'esta pista')) { tr.remove(); atualizarVazios(); agendarSalvamento(); } };
+            $('tbody-pistas').appendChild(tr);
+            atualizarVazios();
             agendarSalvamento();
+            if (!carregando && !dados.pista) f[0].focus();
         }
 
         function mudarAcessoPista(selectEl) {
             const tr = selectEl.closest('tr');
             const val = selectEl.value;
             tr.setAttribute('data-secret', val === 'mestre' ? 'true' : 'false');
-            const badge = tr.querySelector('.access-badge');
-            if (badge) badge.innerText = ACESSO_LABELS[val] || val;
+            porTexto(tr.querySelector('.access-badge'), ACESSO_LABELS[val] || val);
             agendarSalvamento();
         }
 
         // --- SEÇÃO VI: PONTAS SOLTAS DO MESTRE ---
-        function adicionarPontaSolta(texto = 'O que aconteceu com o segundo artefato levado antes da chegada do grupo?') {
-            const lista = document.getElementById('lista-pontas-soltas');
-            const item = document.createElement('div');
-            item.className = 'event-item';
-            const editAttr = document.body.classList.contains('modo-jogador') ? 'false' : 'true';
-            item.innerHTML = `
-                <span class="event-bullet">?</span>
-                <div class="event-text editable-field" contenteditable="${editAttr}" oninput="agendarSalvamento()">${texto}</div>
-                <button class="btn-del-row gm-only" onclick="this.parentElement.remove(); agendarSalvamento();" title="Remover">✕</button>
-            `;
-            lista.appendChild(item);
-            agendarSalvamento();
+        function adicionarPontaSolta(texto = '') {
+            const it = itemLista('lista-pontas-soltas', '?', texto, 'Uma pergunta que ficou sem resposta e pode virar gancho...', 'esta ponta solta');
+            if (!carregando && !texto) it.querySelector('.event-text').focus();
+        }
+
+        // listas vazias: aviso discreto (some quando há itens)
+        function atualizarVazios() {
+            const casos = [
+                ['tbody-personas', 'Nenhuma persona registrada. Use 📥 para puxar as personas da campanha.', true],
+                ['lista-acontecimentos', 'Nenhum acontecimento registrado ainda.'],
+                ['lista-anexos', 'Nenhum anexo. Diários, fitas e depoimentos dão vida ao arquivo.'],
+                ['tbody-pistas', 'Nenhuma pista registrada.', true],
+                ['lista-pontas-soltas', 'Nenhuma ponta solta.']
+            ];
+            casos.forEach(([id, msg, tabela]) => {
+                const box = $(id); if (!box) return;
+                const alvo = tabela ? box.closest('table') : box;
+                let aviso = alvo.parentElement.querySelector(`.row-vazia[data-de="${id}"]`);
+                const vazio = !box.querySelector(tabela ? 'tr' : '.event-item, .attachment-card');
+                if (vazio && !aviso) {
+                    aviso = document.createElement('div'); aviso.className = 'row-vazia'; aviso.dataset.de = id; aviso.textContent = msg;
+                    alvo.insertAdjacentElement('afterend', aviso);
+                }
+                if (aviso) aviso.hidden = !vazio;
+                if (tabela) alvo.style.display = vazio ? 'none' : '';
+            });
         }
 
         // --- COLETAR E SALVAR ESTADO DO DOSSIÊ ---
@@ -1331,293 +1398,220 @@
             document.querySelectorAll('#tbody-personas tr').forEach(tr => {
                 const cells = tr.querySelectorAll('.editable-field');
                 const sel = tr.querySelector('.persona-status-select');
-                if (cells.length >= 2) {
-                    personas.push({
-                        nome: cells[0].innerText.trim(),
-                        jogador: cells[1].innerText.trim(),
-                        status: sel ? sel.value : 'ATIVO / SOBREVIVENTE'
-                    });
-                }
+                if (cells.length >= 2) personas.push({ nome: textoDe(cells[0]), jogador: textoDe(cells[1]), status: sel ? sel.value : 'ATIVO / SOBREVIVENTE' });
             });
-
-            const acontecimentos = [];
-            document.querySelectorAll('#lista-acontecimentos .event-text').forEach(el => {
-                acontecimentos.push(el.innerText.trim());
-            });
-
-            const anexos = [];
-            document.querySelectorAll('#lista-anexos .attachment-card').forEach(card => {
-                const tipo = card.getAttribute('data-type') || 'diario';
-                const titulo = card.querySelector('.attachment-title')?.innerText.replace(/^—\s*/, '').trim() || '';
-                const conteudo = card.querySelector('.attachment-body')?.innerText.trim() || '';
-                anexos.push({ tipo, titulo, conteudo });
-            });
-
+            const acontecimentos = [...document.querySelectorAll('#lista-acontecimentos .event-text')].map(textoDe);
+            const anexos = [...document.querySelectorAll('#lista-anexos .attachment-card')].map(card => ({
+                tipo: card.getAttribute('data-type') || 'diario',
+                titulo: textoDe(card.querySelector('.attachment-title')).replace(/^—\s*/, ''),
+                conteudo: textoDe(card.querySelector('.attachment-body'))
+            }));
             const pistas = [];
             document.querySelectorAll('#tbody-pistas tr').forEach(tr => {
-                const fields = tr.querySelectorAll('.editable-field');
+                const f = tr.querySelectorAll('.editable-field');
                 const sel = tr.querySelector('.access-select');
-                if (fields.length >= 4) {
-                    pistas.push({
-                        pista: fields[0].innerText.trim(),
-                        onde: fields[1].innerText.trim(),
-                        sabe: fields[2].innerText.trim(),
-                        quem: fields[3].innerText.trim(),
-                        acesso: sel ? sel.value : 'publico'
-                    });
-                }
+                if (f.length >= 4) pistas.push({ pista: textoDe(f[0]), onde: textoDe(f[1]), sabe: textoDe(f[2]), quem: textoDe(f[3]), acesso: sel ? sel.value : 'publico' });
             });
-
-            const pontasSoltas = [];
-            document.querySelectorAll('#lista-pontas-soltas .event-text').forEach(el => {
-                pontasSoltas.push(el.innerText.trim());
-            });
-
+            const pontasSoltas = [...document.querySelectorAll('#lista-pontas-soltas .event-text')].map(textoDe);
             return {
-                statusCampanha: document.getElementById('stamp-status').getAttribute('data-status') || 'CONCLUÍDA',
-                briefing: document.getElementById('campo-briefing').innerText,
-                nomeCampanha: document.getElementById('campo-nome-campanha').innerText,
-                periodoLocal: document.getElementById('campo-periodo-local').innerText,
-                codigoNucleo: document.getElementById('campo-codigo-nucleo').innerText,
+                statusCampanha: $('stamp-status').getAttribute('data-status') || 'CONCLUÍDA',
+                briefing: textoDe($('campo-briefing')),
+                nomeCampanha: textoDe($('campo-nome-campanha')),
+                periodoLocal: textoDe($('campo-periodo-local')),
+                codigoNucleo: textoDe($('campo-codigo-nucleo')),
                 personas,
-                abertura: document.getElementById('campo-abertura').innerText,
+                abertura: textoDe($('campo-abertura')),
                 acontecimentos,
-                ecos: {
-                    locais: document.getElementById('eco-locais').innerText,
-                    organizacoes: document.getElementById('eco-organizacoes').innerText,
-                    mudancas: document.getElementById('eco-mudancas').innerText,
-                    objetos: document.getElementById('eco-objetos').innerText
-                },
+                ecos: { locais: textoDe($('eco-locais')), organizacoes: textoDe($('eco-organizacoes')), mudancas: textoDe($('eco-mudancas')), objetos: textoDe($('eco-objetos')) },
                 anexos,
                 pistas,
-                segredosMestre: document.getElementById('campo-segredos-mestre').innerText,
+                segredosMestre: textoDe($('campo-segredos-mestre')),
                 pontasSoltas,
                 updatedAt: new Date().toISOString()
             };
         }
+        // versão dos jogadores: sem a seção VI e sem pistas "Segredo do Mestre"
+        function versaoJogadores(d) {
+            const p = JSON.parse(JSON.stringify(d || {}));
+            delete p.segredosMestre; delete p.pontasSoltas;
+            p.pistas = (p.pistas || []).filter(x => x.acesso !== 'mestre');
+            return p;
+        }
 
         function aplicarDadosDossie(d) {
             if (!d) return;
-            const stamp = document.getElementById('stamp-status');
-            if (d.statusCampanha) {
-                stamp.setAttribute('data-status', d.statusCampanha);
-                stamp.innerText = d.statusCampanha;
-            }
-            if (d.briefing !== undefined) document.getElementById('campo-briefing').innerText = d.briefing;
-            if (d.nomeCampanha !== undefined) document.getElementById('campo-nome-campanha').innerText = d.nomeCampanha;
-            if (d.periodoLocal !== undefined) document.getElementById('campo-periodo-local').innerText = d.periodoLocal;
-            if (d.codigoNucleo !== undefined) document.getElementById('campo-codigo-nucleo').innerText = d.codigoNucleo;
-            if (d.abertura !== undefined) document.getElementById('campo-abertura').innerText = d.abertura;
-
-            if (d.ecos) {
-                if (d.ecos.locais !== undefined) document.getElementById('eco-locais').innerText = d.ecos.locais;
-                if (d.ecos.organizacoes !== undefined) document.getElementById('eco-organizacoes').innerText = d.ecos.organizacoes;
-                if (d.ecos.mudancas !== undefined) document.getElementById('eco-mudancas').innerText = d.ecos.mudancas;
-                if (d.ecos.objetos !== undefined) document.getElementById('eco-objetos').innerText = d.ecos.objetos;
-            }
-
-            if (d.segredosMestre !== undefined) document.getElementById('campo-segredos-mestre').innerText = d.segredosMestre;
-
-            if (Array.isArray(d.personas)) {
-                document.getElementById('tbody-personas').innerHTML = '';
-                d.personas.forEach(p => adicionarLinhaPersona(p));
-            }
-            if (Array.isArray(d.acontecimentos)) {
-                document.getElementById('lista-acontecimentos').innerHTML = '';
-                d.acontecimentos.forEach(a => adicionarAcontecimento(a));
-            }
-            if (Array.isArray(d.anexos)) {
-                document.getElementById('lista-anexos').innerHTML = '';
-                d.anexos.forEach(ax => adicionarAnexo(ax.tipo, ax.titulo, ax.conteudo));
-            }
-            if (Array.isArray(d.pistas)) {
-                document.getElementById('tbody-pistas').innerHTML = '';
-                d.pistas.forEach(pi => adicionarPista(pi));
-            }
-            if (Array.isArray(d.pontasSoltas)) {
-                document.getElementById('lista-pontas-soltas').innerHTML = '';
-                d.pontasSoltas.forEach(ps => adicionarPontaSolta(ps));
-            }
+            const stamp = $('stamp-status');
+            if (d.statusCampanha) { stamp.setAttribute('data-status', d.statusCampanha); stamp.innerText = d.statusCampanha; }
+            const campos = { briefing: 'campo-briefing', nomeCampanha: 'campo-nome-campanha', periodoLocal: 'campo-periodo-local', codigoNucleo: 'campo-codigo-nucleo', abertura: 'campo-abertura', segredosMestre: 'campo-segredos-mestre' };
+            Object.entries(campos).forEach(([k, id]) => { if (d[k] !== undefined) porTexto($(id), d[k]); });
+            if (d.ecos) ['locais', 'organizacoes', 'mudancas', 'objetos'].forEach(k => { if (d.ecos[k] !== undefined) porTexto($('eco-' + k), d.ecos[k]); });
+            const limpar = id => { $(id).innerHTML = ''; };
+            if (Array.isArray(d.personas)) { limpar('tbody-personas'); d.personas.forEach(p => adicionarLinhaPersona(p)); }
+            if (Array.isArray(d.acontecimentos)) { limpar('lista-acontecimentos'); d.acontecimentos.forEach(a => adicionarAcontecimento(a)); }
+            if (Array.isArray(d.anexos)) { limpar('lista-anexos'); d.anexos.forEach(ax => adicionarAnexo(ax.tipo, ax.titulo, ax.conteudo)); }
+            if (Array.isArray(d.pistas)) { limpar('tbody-pistas'); d.pistas.forEach(pi => adicionarPista(pi)); }
+            if (Array.isArray(d.pontasSoltas)) { limpar('lista-pontas-soltas'); d.pontasSoltas.forEach(ps => adicionarPontaSolta(ps)); }
+            atualizarVazios();
         }
 
+        function badge(txt, erro) { const b = $('sync-status'); if (b) { b.innerText = txt; b.classList.toggle('erro', !!erro); } }
+
         function agendarSalvamento() {
-            const badge = document.getElementById('sync-status');
-            if (badge) badge.innerText = '⏳ SALVANDO...';
+            if (carregando || !EH_MESTRE) return;
+            badge('⏳ SALVANDO...');
             clearTimeout(saveTimer);
-            saveTimer = setTimeout(salvarDossie, 600);
+            saveTimer = setTimeout(salvarDossie, 700);
         }
 
         async function salvarDossie() {
+            if (!EH_MESTRE) return;
             const dados = coletarDadosDossie();
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(dados));
-            const badge = document.getElementById('sync-status');
-
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(dados)); } catch (e) { }
+            const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
             if (campDocId) {
                 try {
-                    await db.collection('campanhas').doc(campDocId).set({ dossieContinuidade: dados }, { merge: true });
-                    if (badge) badge.innerText = '☁️ SINCRONIZADO NA CAMPANHA';
+                    const up = { dossieContinuidade: dados };
+                    if (PUBLICADO) up.dossiePublico = versaoJogadores(dados);
+                    await db.collection('campanhas').doc(campDocId).set(up, { merge: true });
+                    badge(`☁️ SALVO ÀS ${hora}`);
                     return;
                 } catch (e) {
                     console.warn('Salvamento local ativo (Firebase indisponível):', e);
+                    badge('⚠️ SEM CONEXÃO — SALVO SÓ NESTE NAVEGADOR', true);
+                    return;
                 }
             }
-            if (badge) badge.innerText = '💾 SALVO NO NAVEGADOR';
+            badge(`💾 SALVO NO NAVEGADOR (${hora})`);
+        }
+
+        async function publicarParaJogadores(ligar) {
+            if (!EH_MESTRE || !campDocId) return;
+            const lbl = $('lbl-publicar');
+            try {
+                const up = { dossiePublicado: !!ligar };
+                if (ligar) up.dossiePublico = versaoJogadores(coletarDadosDossie());
+                await db.collection('campanhas').doc(campDocId).set(up, { merge: true });
+                PUBLICADO = !!ligar;
+                lbl.classList.toggle('on', PUBLICADO);
+                badge(PUBLICADO ? '👁️ LIBERADO AOS JOGADORES' : '🔒 SÓ O MESTRE VÊ');
+            } catch (e) {
+                $('chk-publicar').checked = PUBLICADO;
+                alert('Não foi possível alterar a liberação agora.');
+            }
         }
 
         async function importarPersonasDaCampanha() {
-            if (!campCodigo) {
-                alert('Nenhum código de campanha detectado na URL (abra o dossiê a partir de uma campanha no Hub).');
-                return;
-            }
+            if (!EH_MESTRE) return;
+            if (!campCodigo) { alert('Nenhum código de campanha detectado (abra o dossiê a partir de uma campanha no Hub).'); return; }
             try {
                 const snap = await db.collection('fichas').where('campanhaId', '==', campCodigo).get();
-                if (snap.empty) {
-                    alert('Nenhuma Persona vinculada a esta campanha foi encontrada no banco.');
-                    return;
-                }
+                const ja = new Set([...document.querySelectorAll('#tbody-personas .persona-name-cell')].map(el => textoDe(el).toLowerCase()));
+                let novas = 0;
                 snap.forEach(doc => {
                     const f = doc.data();
-                    if (!f.isNpcAmeaca) {
-                        adicionarLinhaPersona({
-                            nome: f.nome || 'Persona',
-                            jogador: f.nomeJogador || 'Jogador',
-                            status: 'ATIVO / SOBREVIVENTE'
-                        });
-                    }
+                    const nome = (f.nome || 'Persona').trim();
+                    if (f.isNpcAmeaca || ja.has(nome.toLowerCase())) return;
+                    adicionarLinhaPersona({ nome, jogador: f.nomeJogador || '', status: 'ATIVO / SOBREVIVENTE' });
+                    ja.add(nome.toLowerCase()); novas++;
                 });
+                badge(novas ? `📥 ${novas} PERSONA(S) ADICIONADA(S)` : 'NENHUMA PERSONA NOVA');
                 agendarSalvamento();
-            } catch (e) {
-                alert('Erro ao buscar Personas da campanha.');
-            }
+            } catch (e) { alert('Erro ao buscar Personas da campanha.'); }
         }
 
-        // --- EXPORTAÇÃO DIRETA DE PDF NÃO-EDITÁVEL (VISÃO DO JOGADOR) ---
+        // --- EXPORTAÇÃO DE PDF (VERSÃO DOS JOGADORES) ---
         async function exportarDossiePDF() {
-            const btn = document.getElementById('btn-exportar-pdf');
-            const textoOriginal = btn.innerText;
-            btn.innerText = '⏳ GERANDO PDF...';
-            btn.disabled = true;
-
+            const btn = $('btn-exportar-pdf');
+            const htmlOriginal = btn.innerHTML;
+            btn.innerText = '⏳'; btn.disabled = true;
             const estavaModoMestre = !document.body.classList.contains('modo-jogador');
-            document.body.classList.add('exporting-pdf');
-            document.body.classList.add('modo-jogador');
-
-            const nomeCamp = (document.getElementById('campo-nome-campanha').innerText || 'campanha')
-                .trim()
-                .toLowerCase()
-                .replace(/[^a-z0-9_-]+/gi, '_');
-
-            const elemento = document.getElementById('dossier-page');
-
+            document.body.classList.add('exporting-pdf', 'modo-jogador');
+            const nomeCamp = (textoDe($('campo-nome-campanha')) || 'campanha').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9_-]+/gi, '_');
             try {
                 if (typeof html2pdf !== 'undefined') {
-                    const opt = {
+                    await html2pdf().set({
                         margin: [8, 8, 8, 8],
                         filename: `dossie_${nomeCamp}.pdf`,
                         image: { type: 'jpeg', quality: 0.98 },
-                        html2canvas: {
-                            scale: 2,
-                            useCORS: true,
-                            backgroundColor: '#dcd7cb',
-                            scrollY: 0
-                        },
+                        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#dcd7cb', scrollY: 0 },
                         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
                         pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-                    };
-                    await html2pdf().set(opt).from(elemento).save();
-                } else {
-                    window.print();
-                }
+                    }).from($('dossier-page')).save();
+                } else window.print();
             } catch (err) {
                 console.error('Erro no html2pdf, acionando impressão nativa:', err);
                 window.print();
             } finally {
                 document.body.classList.remove('exporting-pdf');
-                if (estavaModoMestre) {
-                    document.body.classList.remove('modo-jogador');
-                }
-                btn.innerText = textoOriginal;
-                btn.disabled = false;
+                if (estavaModoMestre && EH_MESTRE) document.body.classList.remove('modo-jogador');
+                btn.innerHTML = htmlOriginal; btn.disabled = false;
             }
+        }
+
+        function bloquear(titulo, texto) {
+            $('aviso-titulo').textContent = titulo;
+            $('aviso-texto').textContent = texto;
+            $('aviso-acesso').hidden = false;
         }
 
         // --- INICIALIZAÇÃO ---
-        async function inicializarDossie() {
-            if (campNomeParam) {
-                document.getElementById('campo-nome-campanha').innerText = campNomeParam;
-            }
-            if (campCodigo) {
-                document.getElementById('campo-codigo-nucleo').innerText = 'CÓDIGO: ' + campCodigo;
-                document.getElementById('barcode-codigo').innerText = '*' + campCodigo + '*';
-            }
-
-            let carregado = false;
-
-            // Tenta carregar do Firebase se houver id da campanha
-            if (campDocId) {
-                try {
+        async function inicializarDossie(user) {
+            carregando = true;
+            if (!user) { bloquear('ACESSO RESTRITO', 'Faça login pelo Hub para abrir o dossiê.'); return; }
+            let cData = null;
+            try {
+                if (campDocId) {
                     const doc = await db.collection('campanhas').doc(campDocId).get();
-                    if (doc.exists) {
-                        const cData = doc.data();
-                        if (cData.nome && !campNomeParam) {
-                            document.getElementById('campo-nome-campanha').innerText = cData.nome;
-                        }
-                        if (cData.codigo) {
-                            document.getElementById('campo-codigo-nucleo').innerText = 'CÓDIGO: ' + cData.codigo;
-                            document.getElementById('barcode-codigo').innerText = '*' + cData.codigo + '*';
-                        }
-                        if (cData.dossieContinuidade) {
-                            aplicarDadosDossie(cData.dossieContinuidade);
-                            carregado = true;
-                        }
-                    }
-                } catch (e) {
-                    console.warn('Não foi possível ler o dossiê da nuvem, usando cache local:', e);
+                    if (doc.exists) cData = doc.data();
+                } else if (campCodigo) {
+                    const s = await db.collection('campanhas').where('codigo', '==', campCodigo).get();
+                    if (!s.empty) { campDocId = s.docs[0].id; cData = s.docs[0].data(); }
                 }
+            } catch (e) { console.warn('Não foi possível ler a campanha:', e); }
+
+            const email = (user.email || '').toLowerCase();
+            const perspSim = localStorage.getItem('arquivo_perspectiva_sim') || 'padrao';
+            EH_MESTRE = !!cData && perspSim !== 'admin' && perspSim !== 'jogador' && (cData.dono === user.uid || (email === SUPER_ADMIN && perspSim === 'padrao'));
+            if (!cData && !campDocId && !campCodigo) EH_MESTRE = true;   // dossiê avulso (sem campanha): rascunho local
+            PUBLICADO = !!(cData && cData.dossiePublicado);
+            if (cData && cData.codigo) campCodigo = cData.codigo;
+
+            if (!EH_MESTRE) {
+                if (!cData) { bloquear('ARQUIVO NÃO ENCONTRADO', 'Esta campanha não existe ou você não tem acesso a ela.'); return; }
+                if (!PUBLICADO) { bloquear('ARQUIVO LACRADO', 'O mestre ainda não liberou este dossiê para os jogadores.'); return; }
+                document.body.classList.add('leitor');
             }
 
-            // Fallback: carrega do localStorage
-            if (!carregado) {
-                const salvoLocal = localStorage.getItem(STORAGE_KEY);
-                if (salvoLocal) {
-                    try {
-                        aplicarDadosDossie(JSON.parse(salvoLocal));
-                        carregado = true;
-                    } catch (e) {}
-                }
+            $('chk-publicar').checked = PUBLICADO;
+            $('lbl-publicar').classList.toggle('on', PUBLICADO);
+            const nome = campNomeParam || (cData && cData.nome) || '';
+            if (nome) porTexto($('campo-nome-campanha'), nome);
+            if (campCodigo) {
+                porTexto($('campo-codigo-nucleo'), 'CÓDIGO: ' + campCodigo);
+                $('barcode-codigo').innerText = '*' + campCodigo + '*';
+            }
+            document.title = 'Dossiê — ' + (nome || 'A.R.Q.U.I.V.O.');
+
+            let dados = null;
+            if (EH_MESTRE) {
+                dados = cData && cData.dossieContinuidade;
+                if (!dados) { try { const l = localStorage.getItem(STORAGE_KEY); if (l) dados = JSON.parse(l); } catch (e) { } }
+            } else {
+                dados = cData.dossiePublico || versaoJogadores(cData.dossieContinuidade);
             }
 
-            // Se for um dossiê novo em branco, popula com linhas iniciais de exemplo
-            if (!carregado) {
-                adicionarLinhaPersona({ nome: 'Arthur Cervero', jogador: 'Pedro', status: 'ATIVO / SOBREVIVENTE' });
-                adicionarLinhaPersona({ nome: 'Beatriz Vaz', jogador: 'Raphael', status: 'DESAPARECIDO (M.I.A.)' });
+            if (dados) aplicarDadosDossie(dados);
+            atualizarVazios();
+            alternarModoVisualizacao(EH_MESTRE ? 'mestre' : 'jogador');
+            carregando = false;
 
-                adicionarAcontecimento('Descoberta dos registros médicos ocultos no subsolo da clínica.');
-                adicionarAcontecimento('Confronto final na subestação e contenção parcial da anomalia.');
-
-                adicionarAnexo('audio');
-                adicionarAnexo('diario');
-
-                adicionarPista({
-                    pista: 'Fundação Aurora',
-                    onde: 'Documentos da Diretoria',
-                    sabe: 'Empresa de fachada que financia clínicas isoladas desde os anos 70.',
-                    quem: 'Sobreviventes do caso',
-                    acesso: 'publico'
-                });
-                adicionarPista({
-                    pista: 'Símbolo da Espiral Dupla',
-                    onde: 'Porta de ferro do subsolo',
-                    sabe: 'Marca usada para canalizar medo e drenar energia elétrica local.',
-                    quem: 'Ocultistas e investigadores',
-                    acesso: 'resumo'
-                });
-
-                adicionarPontaSolta('Quem enviou o telegrama anônimo antes do incêndio na clínica?');
+            if (EH_MESTRE && !dados && campCodigo) {
+                await importarPersonasDaCampanha();   // dossiê novo: já traz quem jogou
             }
+            badge(EH_MESTRE ? (dados ? '☁️ SINCRONIZADO' : '📄 DOSSIÊ NOVO') : '👁️ VERSÃO DOS JOGADORES');
         }
 
-        window.addEventListener('DOMContentLoaded', inicializarDossie);
+        auth.onAuthStateChanged(u => { inicializarDossie(u); });
     </script>
 </body>
 </html>
