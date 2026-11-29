@@ -207,6 +207,8 @@
         button.cond:hover { background: var(--op-red); color: #fff; }
         .cond.leve { background: transparent; color: var(--op-red); border: 1px dashed var(--op-red); }
         .cond.leve.decepado { border-style: solid; text-decoration: line-through; }
+        .cond.leve.trauma { color: var(--san-purple); border-color: var(--san-purple); cursor: help; }
+        .alerta-mente { color: var(--san-purple); }
         .cond.add { background: transparent; color: var(--op-ink); border: 1px dotted var(--card-border); cursor: pointer; }
         .ent-ctl { display: flex; align-items: center; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
         .ent-ctl input { width: 40px; height: 24px; text-align: center; padding: 0 2px; font-size: 12px; -moz-appearance: textfield; appearance: textfield; }
@@ -283,7 +285,11 @@
             .col { overflow: visible; }
             .col-visor { display: none; }
             .dados, #btn-elenco, #btn-dossie span { display: none; }
-            .mt-titulo b { max-width: 46vw; font-size: 1.1rem; }
+            .mt-titulo b { max-width: none; font-size: 1rem; white-space: normal; line-height: 1.05; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+            .mt-titulo { flex: 1; }
+            .mt-ferr { gap: 4px; }
+            #btn-consulta span { display: none; }
+            .mt-btn { padding: 6px 7px; }
             .mt-voltar { padding: 6px 8px; }
             .elenco-grade .sec-corpo { display: flex; }
         }
@@ -334,6 +340,10 @@
         .rel-chip { font: 700 10px 'Inter', sans-serif; letter-spacing: .03em; padding: 2px 6px; border: 1px solid var(--op-ink); background: transparent; cursor: pointer; border-radius: 2px; }
         .rel-chip:hover { background: var(--op-ink); color: var(--bg-paper); }
         .rel-chip.add { border-style: dotted; border-color: var(--card-border); }
+        .rel-chip.on { background: var(--op-ink); color: var(--bg-paper); }
+        .rel-tam { display: flex; align-items: center; gap: 4px; margin-top: 8px; font: 700 10px 'Inter', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--cor-geral); }
+        .rel-tam span { margin-right: 4px; }
+        .rel-tam .rel-chip { min-width: 26px; text-align: center; }
         .rel-trilha .rel-coluna { grid-template-columns: 16px 1fr auto; margin: 5px 0; gap: 6px; }
         .rel-trilha .rel-pip { width: 15px; height: 15px; }
         .rel-trilha .rel-pips { gap: 8px; }
@@ -376,7 +386,7 @@
             <span class="dados-res" id="dado-res" title="">—</span>
         </div>
         <button type="button" class="mt-btn" id="btn-elenco" title="Recolher/mostrar a coluna do elenco para dar mais espaço às fichas">◧ Elenco</button>
-        <button type="button" class="mt-btn" id="btn-consulta" title="Consulta rápida das regras do livro">📖 Regras</button>
+        <button type="button" class="mt-btn" id="btn-consulta" title="Consulta rápida das regras do livro">📖<span> Regras</span></button>
         <a class="mt-btn" id="btn-dossie" href="#" title="Dossiê de continuidade da campanha" style="text-decoration:none;color:inherit">📁<span> Dossiê</span></a>
         <button type="button" class="mt-btn" id="btn-tema" title="Alternar modo claro/escuro">🌗</button>
         <button type="button" class="mt-cfg" id="btn-config" title="Configurações">⚙️</button>
@@ -438,7 +448,7 @@
     <div class="gaveta-corpo">
         <div class="gaveta-sec on" data-sec="testes">
             <h4>Base dos testes</h4>
-            <p><b>d20 + Atributo + Perícia ≥ DT.</b> O atributo varia com a narrativa (ex.: Persuasão + SAG para argumentar, + VON para impor). Sem consequência relevante para a falha, o sucesso é automático. Frações sempre arredondam para baixo.</p>
+            <p><b>d20 + Atributo + Perícia ≥ DT.</b> O atributo depende de como a ação é narrada (ex.: Persuasão + SAG para argumentar, + VON para impor). Sem consequência relevante para a falha, o sucesso é automático. Frações sempre arredondam para baixo.</p>
             <table><tr><th>DT</th><th>Nível</th><th>Referência</th></tr>
                 <tr><td>8</td><td>Fácil</td><td>Tarefa comum sob leve pressão</td></tr>
                 <tr><td>12</td><td>Médio</td><td>Simples para um profissional focado</td></tr>
@@ -446,52 +456,62 @@
                 <tr><td>20</td><td>Crítico</td><td>No limite das capacidades humanas</td></tr>
                 <tr><td>24</td><td>Extremo</td><td>Quase impossível; sorte e perícia de elite</td></tr></table>
             <dl>
-                <dt>20 natural</dt><dd>Sucesso excepcional se atingir a DT (não ignora a DT). Em ataque: dano máximo dos dados base.</dd>
-                <dt>1 natural</dt><dd>Falha crítica: algo externo dá muito errado. Destreinado em conhecimento técnico agrava a catástrofe.</dd>
-                <dt>Conhecimento técnico destreinado</dt><dd>Pode tentar, mas com Desvantagem.</dd>
-                <dt>Vantagem / Desvantagem</dt><dd>+1d20 por fonte; fica o maior (vantagem) ou o menor (desvantagem). Anulam-se 1 para 1.</dd>
-                <dt>Forçar o teste (Preço do Desespero)</dt><dd>Após falha comum em teste crucial, o Mestre pode dar sucesso automático ou nova rolagem cobrando um preço (ferramenta quebra; excedendo o corpo, o membro fica Lesionado e só cura com tratamento hospitalar).</dd>
+                <dt>20 natural</dt><dd>Sucesso excepcional se atingir a DT (não ignora a DT). Em ataque: maximiza os dados base da arma.</dd>
+                <dt>1 natural</dt><dd>Falha crítica: algo externo dá muito errado.</dd>
+                <dt>Graus de treinamento</dt><dd>0 leigo · I Iniciante +1 · II Amador +2 · III Graduado +3 · IV Doutor +4 · V Especialista +5.</dd>
+                <dt>Vantagem / Desvantagem</dt><dd>+1d20 por fonte; fica o maior (vantagem) ou o menor (desvantagem). Bônus continuam somando. Anulam-se 1 para 1.</dd>
+                <dt>Forçar o teste (Preço do Desespero)</dt><dd>Após falha comum (não vale no 1 natural) em teste crucial, o Mestre pode dar sucesso automático ou nova rolagem cobrando um preço. Exceder o corpo deixa o membro Lesionado, sem remendo em campo. Não dá para forçar um Conhecimento Técnico em que se é leigo.</dd>
                 <dt>Ajudar</dt><dd>Descreve como ajuda e testa perícia complementar DT 12: +1 (+3 no crítico) para o aliado; falha crítica dá −2. Quem ajuda falha automaticamente em Percepção passiva.</dd>
                 <dt>Oposição</dt><dd>Maior resultado vence; empate favorece o atacante.</dd>
                 <dt>Cooperativo</dt><dd>DT × 2; a soma das duas rolagens precisa alcançar.</dd>
-                <dt>Dados de tempo e desgaste (1d6)</dt><dd>Condições voláteis encerram com resultados altos (em geral 5–6). Kits abstratos acabam com 1–2 após o uso.</dd>
+                <dt>Dados de tempo e desgaste (1d6)</dt><dd>Condições voláteis encerram com resultados altos (em geral 5–6). Kits abstratos viram sucata com 1–2 após o uso.</dd>
             </dl>
+            <h4>Conhecimentos técnicos</h4>
+            <table><tr><th>Situação</th><th>Com equipamento</th><th>Sem equipamento</th></tr>
+                <tr><td>Treinado</td><td>Vantagem</td><td>Normal</td></tr>
+                <tr><td>Leigo</td><td>Desvantagem</td><td>2 Desvantagens</td></tr></table>
+            <p>Equipamento dá no máximo uma Vantagem por teste. Treinado ignora a falha crítica de leigo; leigo com 1 natural sofre uma catástrofe.</p>
             <h4>Investigação</h4>
             <ul>
                 <li>Descrição precisa → sucesso automático; busca abstrata → teste (consome tempo).</li>
-                <li>Falhou? Só nova tentativa com nova abordagem, ferramenta ou informação.</li>
-                <li>Destravar a mesa (1×/cena/jogador): Compartilhar informação, Revisar/Recapitular, Insight mecânico (DT 16–20, oferecido pelo Mestre).</li>
-                <li>Pesquisa em arquivo: o teste define tempo e qualidade; falha = madrugada perdida (1 nível de Exaustão ou inimigos avançam).</li>
+                <li>Falhou? Só tenta de novo com nova abordagem, ferramenta ou informação.</li>
+                <li>Atalhos (1×/cena por jogador): Compartilhar informação, Revisar/Recapitular, Insight mecânico (DT 16–20, oferecido pelo Mestre).</li>
+                <li>Preço da Observação: examinar a fundo uma cena macabra pede teste de Resiliência.</li>
+                <li>Tocaia: blocos de 4 h (1 informação ou Vantagem cada). Do 2º bloco sem revezamento em diante: Fortitude DT 12, +4 por bloco; falha = cochila, perde o bloco e sobe um Grau de Exaustão.</li>
+                <li>Pesquisa em arquivo: o teste define tempo e qualidade; falha = madrugada perdida (inimigos avançam ou sobe um Grau de Exaustão).</li>
             </ul>
         </div>
 
         <div class="gaveta-sec" data-sec="combate">
             <h4>Iniciativa e turnos</h4>
-            <p><b>1d20 + AGI + Proatividade.</b> Empate: maior AGI; persistindo, 1d20 puro entre os empatados (não altera o valor). Ameaças agem no seu número; <b>entre os turnos das ameaças os jogadores reorganizam livremente a ordem entre si</b>. Em conflito de intenções entre jogadores, vale o maior valor original. Rodada ≈ 6 s.</p>
+            <p><b>1d20 + VON + Proatividade.</b> Empate: maior VON; persistindo, 1d20 puro entre os empatados (não altera o valor). Ameaças agem no seu número; <b>entre os turnos das ameaças os jogadores reorganizam livremente a ordem entre si</b>. Em conflito de intenções entre jogadores, vale o maior valor original. Rodada ≈ 6 s.</p>
             <dl>
                 <dt>Ação Padrão</dt><dd>Atacar, estabilizar, arrombar.</dd>
                 <dt>Ação de Movimento</dt><dd>Deslocamento 6 + 2×AGI metros; sacar, recarregar, levantar.</dd>
-                <dt>Ação Completa</dt><dd>Padrão + Movimento (Disparada, Mirar, Estancar).</dd>
-                <dt>Reação</dt><dd>Ilimitadas; cada uma após a primeira na rodada sofre −2 cumulativo.</dd>
+                <dt>Ação Completa</dt><dd>Padrão + Movimento (Mirar, Estancar).</dd>
+                <dt>Reação</dt><dd>Ilimitadas; cada uma após a primeira na rodada dá −2 cumulativo na Defesa Base.</dd>
                 <dt>Disparada</dt><dd>Usa a Ação Padrão para mover o deslocamento outra vez.</dd>
                 <dt>Preparar ação</dt><dd>Gasta a Padrão declarando gatilho; executa como Reação até seu próximo turno, interrompendo quem disparou. Ação coordenada: todos no mesmo gatilho agem juntos.</dd>
             </dl>
             <h4>Ações táticas</h4>
+            <p><b>Treino de Combate</b> (Combate I ou Briga II): ignora falhas críticas em manobras e ações táticas.</p>
             <dl>
                 <dt>Mirar (completa)</dt><dd>Próximo ataque com Vantagem. Sofrer dano: Fortitude ou perde a mira.</dd>
-                <dt>Ataque localizado</dt><dd>Braços/pernas −5; cabeça com Desvantagem. Dano vai ao VD do membro. Ignora RD de equipamento que não protege o membro.</dd>
+                <dt>Ataque localizado (Padrão)</dt><dd>Tronco −2 · braços/pernas −5 · cabeça com Desvantagem. O dano vai à Vida do Membro (VD). Ignora RD de equipamento que não protege o membro.</dd>
                 <dt>Ataque furtivo</dt><dd>Furtividade vs Percepção: alvo Desprevenido e você com Vantagem; depois todos rolam iniciativa.</dd>
-                <dt>Nocautear</dt><dd>Localizado na cabeça; se causar Lesão, alvo faz Fortitude ou fica Inconsciente.</dd>
-                <dt>Manobras (Padrão)</dt><dd>Briga vs Briga/Acrobacia/Reflexos. Só se a diferença de FOR ≤ 1. Agarrar · Asfixiar (2 vitórias = Inconsciente; +1 rodada = Morrendo) · Derrubar (Caído) · Desarmar · Empurrar 3 m · Fintar (Movimento; Persuasão vs Intuição/Combate: Vantagem no próximo ataque).</dd>
+                <dt>Nocautear (Padrão)</dt><dd>Golpe de Impacto como localizado na cabeça. Acertou: alvo faz Fortitude com DT = total do ataque. Falhou: Inconsciente (dano só no PV, sem Lesão; com Combate Grau I+ pode não causar dano). Passou: vira localizado comum. Acorda com 4–6 no 1d6 do fim de cada turno.</dd>
+                <dt>Manobras (Padrão)</dt><dd>Briga ou Combate (Artes Marciais) vs Briga/Acrobacia/Reflexos. Só se a diferença de FOR ≤ 1.<br>Agarrar (duas mãos; ambos com Desvantagem fora do agarrão; alvo parado, agarrador na metade) · Asfixiar (Relógio de 2) · Derrubar (Caído) · Desarmar · Empurrar 3 m · Fintar (Movimento; Persuasão vs Intuição/Combate: Vantagem no próximo ataque).</dd>
+                <dt>Hipóxia</dt><dd>Manter a asfixia no inconsciente: Salvaguarda de Fortitude no fim da rodada (DT 12, +2 por rodada). 2 falhas = Morrendo.</dd>
+                <dt>Tiros extras</dt><dd>Anuncie antes; cada disparo extra na mesma Ação Padrão tem 1 Desvantagem cumulativa e gasta munição.</dd>
+                <dt>Rajada</dt><dd>Arma automática gasta 10 munições e varre uma área, sem rolagem de ataque. Expostos rolam Reflexos DT 12 se houver cobertura ao alcance; falha (ou sem saída) = 1 dado de dano da arma. A área segue sob fogo até o seu próximo turno.</dd>
                 <dt>Ler o oponente (livre)</dt><dd>Combate+SAG ou Intuição+SAG: revela se o ataque inimigo é localizado.</dd>
             </dl>
             <h4>Defesas</h4>
             <dl>
                 <dt>Defesa Base</dt><dd>10 + AGI + Nível + bônus.</dd>
                 <dt>Esquiva (reação)</dt><dd>Defesa + Reflexos.</dd>
-                <dt>Bloqueio (reação)</dt><dd>Defesa + Fortitude; RD igual ao grau em Fortitude; excedente vai ao membro que bloqueou.</dd>
-                <dt>Contra-ataque (reação)</dt><dd>Exige Combate +1 ou Briga +2. Só Defesa Base; se o inimigo errar, você ataca na hora.</dd>
-                <dt>Crítico no ataque</dt><dd>Maximiza os dados base da arma (antes de bônus fixos).</dd>
+                <dt>Bloqueio (reação)</dt><dd>Defesa + Fortitude; RD igual ao grau em Fortitude; o excedente vai ao membro que bloqueou.</dd>
+                <dt>Contra-ataque (reação)</dt><dd>Exige Treino de Combate. Só Defesa Base; se o inimigo errar o corpo a corpo, você ataca na hora.</dd>
                 <dt>Desprevenido × Vulnerável</dt><dd>Desprevenido não reage; Vulnerável −2 na Defesa. Não acumulam.</dd>
             </dl>
         </div>
@@ -501,7 +521,7 @@
             <table><tr><th>Margem</th><th>Efeito</th></tr>
                 <tr><td>Queima-roupa</td><td>Acerto automático, sem reações; localizado sem penalidade. Só com alvo rendido, imobilizado, surpreso ou já mirado.</td></tr>
                 <tr><td>Adjacente (1,5 m)</td><td>Pistolas/escopetas com Vantagem; fuzis/rifles com Desvantagem.</td></tr>
-                <tr><td>Curto (até 9 m)</td><td>Normal para pistolas, SMGs e escopetas.</td></tr>
+                <tr><td>Curto (até 9 m)</td><td>Normal para pistolas, submetralhadoras e escopetas.</td></tr>
                 <tr><td>Médio (10–40 m)</td><td>Fuzis e rifles; limite das armas curtas.</td></tr>
                 <tr><td>Longo (41–100 m)</td><td>Armas curtas/escopetas com Desvantagem.</td></tr>
                 <tr><td>Extremo (100 m+)</td><td>Só com luneta, posição estável e Mirar.</td></tr></table>
@@ -517,27 +537,30 @@
                 <tr><td>Bicicleta</td><td>12 m</td><td>—</td></tr><tr><td>Moto</td><td>24 m</td><td>2</td></tr>
                 <tr><td>Carro comum</td><td>21 m</td><td>8</td></tr><tr><td>SUV</td><td>18 m</td><td>10</td></tr>
                 <tr><td>Furgão blindado</td><td>15 m</td><td>15</td></tr><tr><td>Caminhão</td><td>12 m</td><td>12</td></tr></table>
-            <p>Atirar em movimento: 1 Desvantagem numa das ações. Golpe de mais de 15 no veículo: Direção DT 16 ou despista/morre o motor. Atropelar (Padrão): Direção vs Reflexos, 3d6 (leve) ou 5d6 (pesado) de impacto.</p>
+            <p>Atirar em movimento: 1 Desvantagem numa das ações. Golpe de mais de 15 no veículo: Direção DT 16 ou despista/o motor morre. Atropelar (Padrão): Direção vs Reflexos, 3d6 (leve) ou 5d6 (pesado) de Impacto.</p>
         </div>
 
         <div class="gaveta-sec" data-sec="ferimentos">
             <h4>Membros (VD / DEC)</h4>
-            <p>VD = ¼ da Vida máxima; DEC = ½. Dano num golpe abaixo do VD: superficial. Entre VD e DEC: <b>Lesionado</b>. Igual ou acima do DEC: amputação/destruição, choque, cai e Sangrando.</p>
+            <p>Vida do Membro (VD) = ¼ do PV máximo; DEC = ½. Dano num golpe abaixo da VD: superficial. Entre VD e DEC: <b>Lesionado</b>. Igual ou acima do DEC: <b>Lesão permanente</b> (membro decepado ou esmagado; no tronco, nunca se recupera por completo; na cabeça, morte imediata) e também Machucado.</p>
             <ul>
                 <li><b>Braço:</b> solta o que segura; sem duas mãos; ataques de uma mão com Desvantagem.</li>
                 <li><b>Perna:</b> Caído, deslocamento pela metade, sem Atletismo/Acrobacia.</li>
                 <li><b>Tronco:</b> Desvantagem em testes de Vigor.</li>
                 <li><b>Cabeça:</b> Atordoado e Desvantagem em testes de SAG.</li>
             </ul>
-            <p>Corte/perfuração que causam Lesão: Fortitude ou Sangrando. Impacto que causa Lesão: Fortitude ou Atordoado. Remendo em combate (Padrão, até 1 rodada após): anula penalidades, Atordoado por 1 rodada; cura só com cirurgia.</p>
+            <p>Corte que causa Lesão: Fortitude ou Sangrando. Impacto que causa Lesão: Fortitude ou Atordoado. <b>Remendo</b> (Padrão, até 1 rodada após; Medicina ou Sobrevivência se o Mestre pedir): anula as penalidades, Atordoado por 1 rodada; não vale para Lesão permanente; cura só com cirurgia.</p>
+            <h4>Redução de dano (RD)</h4>
+            <p><b>Proteção</b> (o que se veste; não vale contra quedas, Fogo, Frio, Eletricidade e Químico; o dano que passa de um colete chega como Impacto) · <b>Cobertura</b> · <b>Bloqueio</b>. Penetração X ignora X pontos de RD.</p>
             <h4>Espiral da morte</h4>
             <dl>
-                <dt>Dano massivo</dt><dd>Machucado + Fortitude: falha = Inconsciente e Sangrando; sucesso = de pé, mas Sangrando.</dd>
+                <dt>Dano massivo (≥ ½ do PV máximo de uma vez)</dt><dd>Machucado + Fortitude: falha = Inconsciente e Sangrando; sucesso = de pé, mas Sangrando.</dd>
                 <dt>Inconsciente (dano massivo)</dt><dd>Fim de cada turno 1d6: 1–3 continua; 4–6 desperta (ainda Sangrando).</dd>
-                <dt>Sangrando</dt><dd>Fim da rodada 1d6: 1–3 perde 1 PV; 4–5 continua; 6 estanca. Estancar (completa) pausa; Medicina DT 16 resolve.</dd>
+                <dt>Sangrando</dt><dd>Fim de cada turno 1d6: 1–3 perde 1 PV; 4–5 continua; 6 estanca. Estancar (completa) pausa; Medicina DT 16 resolve.</dd>
                 <dt>PV 0 → Morrendo</dt><dd>Aliados têm o resto da rodada. No fim dela, Salvaguarda de Fortitude <b>DT 12</b>, +2 por rodada seguinte. Falha: morte.</dd>
-                <dt>Agravantes da DT inicial</dt><dd>+2 se o golpe excedeu a vida em ≥ 50% da Vida máxima (dano catastrófico); +2 por marcador de morte (óbito) na ficha.</dd>
-                <dt>Estabilizar</dt><dd>Medicina DT 16 (Padrão): sai de Morrendo com 1 PV.</dd>
+                <dt>Agravantes da DT inicial</dt><dd>+2 se o golpe excedeu a vida em ≥ 50% do PV máximo (dano catastrófico); +2 por marcador de morte (óbito) na ficha.</dd>
+                <dt>Estabilizar</dt><dd>Medicina DT 16 (Padrão): sai de Morrendo com 1 PV (asfixia: volta com os PV que tinha). Sem treino e sem kit: 2 Desvantagens. Compressões (completa, sem teste): a DT da próxima Salvaguarda não sobe.</dd>
+                <dt>Sequelas</dt><dd>Quem volta de Morrendo ganha uma Sequela. O Mestre rola 1d6 em segredo: 1 = permanente. A cada Descanso Longo, 6 no 1d6 soma um sucesso de recuperação (5–6 com cuidado médico ou Internação). Cirurgia e Reabilitação cura na hora. Medicina DT 16 revela o prognóstico.</dd>
             </dl>
             <h4>Testes de resistência</h4>
             <dl>
@@ -549,8 +572,8 @@
             <h4>Tipos de dano</h4>
             <dl>
                 <dt>Impacto</dt><dd>Quedas, socos, marretas, colisões. Esmaga, concussão, fraturas; pode Atordoar.</dd>
-                <dt>Cortante</dt><dd>Lâminas e garras. Maior chance de Sangrando; acima do DEC, amputação.</dd>
-                <dt>Perfurante</dt><dd>Estocadas e presas. Risco de órgãos vitais e hemorragia interna silenciosa.</dd>
+                <dt>Cortante</dt><dd>Lâminas e garras. Maior chance de Sangrando; acima do DEC de braço ou perna, amputação.</dd>
+                <dt>Perfurante</dt><dd>Estocadas, flechas, virotes e presas. Penetração 2; permite o Talento Estocada.</dd>
                 <dt>Balístico</dt><dd>Projéteis. Onda de choque que destrói músculo e osso; colete de Kevlar converte em Impacto e reduz pela RD.</dd>
                 <dt>Fogo</dt><dd>Chamas, explosões, calor extremo. Causa Em Chamas.</dd>
                 <dt>Frio</dt><dd>Hipotermia, necrose e perda de funções motoras e reflexos.</dd>
@@ -560,32 +583,35 @@
         </div>
 
         <div class="gaveta-sec" data-sec="mente">
-            <h4>Ponto de quebra e choque</h4>
-            <p>Perder o <b>máximo do dado</b> de Lucidez num evento força teste com VON (DT pela gravidade). Falha: <b>Estado de Choque</b> — o jogador escolhe ou rola 1d3: 1 Lutar, 2 Fugir, 3 Congelar (sem ações, Defesa nula). Fim de cada turno 1d6: 5–6 retoma o controle. Depois: trauma temporário até o fim da cena (tremores, hiperventilação ou visão de túnel).</p>
+            <h4>Teste de Lucidez</h4>
+            <p>Diante de um horror, teste de <b>Resiliência</b>. Cada evento tem uma perda escrita como <b>sucesso/falha</b> (ex.: 0/1d3 ou ½/1d6). Sucesso: perde 0 ou metade do valor rolado. Falha: perde o valor rolado. Falha crítica: perde o máximo do dado. Interpretar a degradação nunca custa Lucidez; só novos horrores custam.</p>
+            <h4>Estado de Choque</h4>
+            <p>Perder o <b>máximo do dado</b> num evento força teste de Vontade (DT pela gravidade). Falha: o jogador escolhe ou rola 1d3: 1 Lutar, 2 Fugir, 3 Congelar (sem ações, Defesa nula). Fim de cada turno 1d6: 5–6 retoma o controle. <b>Depois do choque</b>, até o fim da cena (ou até um aliado acalmar com Persuasão): tremores, hiperventilação ou visão de túnel.</p>
+            <h4>Traumas</h4>
+            <p>Fobia, Mania ou Transtorno. <b>Temporário:</b> some ao fim de uma Terapia em que a Lucidez atual fique acima da metade da máxima. <b>Permanente:</b> nunca vai embora por completo.</p>
             <h4>Fases da loucura</h4>
             <ul>
-                <li><b>Temporária:</b> Estado de Choque + trauma temporário.</li>
-                <li><b>Indefinida:</b> LUC atual na metade da máxima atual → fobia ligada ao evento (exposição: Resiliência ou choque).</li>
-                <li><b>Estrutural:</b> LUC máxima corroída até metade da inicial → trauma permanente.</li>
-                <li><b>Permanente:</b> LUC 0 → a persona vira NPC do Mestre.</li>
+                <li><b>1. Indefinida:</b> LUC atual na metade da máxima atual → Trauma Temporário (em geral Fobia ou Mania; exposição à fobia pede Resiliência ou choque).</li>
+                <li><b>2. Estrutural:</b> LUC máxima corroída até a metade da inicial → Trauma Permanente (em geral um Transtorno).</li>
+                <li><b>3. Permanente:</b> LUC 0 → a persona vira NPC do Mestre. Não há Salvaguarda.</li>
             </ul>
             <h4>Trauma da primeira vez</h4>
-            <p>Perda fixa na LUC atual <b>e</b> máxima: base − VON (mín. 1). Choque severo 4 · Ato hediondo 6 · Ruptura 8. Depois, só a atual. <b>Saturação:</b> ao perder o máximo do dado para a mesma fonte na cena, para de perder Lucidez por ela.</p>
+            <p>Perda fixa na LUC atual <b>e</b> máxima: base − VON (mín. 1). Choque severo 4 · Ato hediondo 6 · Ruptura 8. Depois, só a atual. <b>Saturação:</b> ao perder o máximo do dado para a mesma fonte na cena, para de perder Lucidez por ela. O que já é rotina da persona não pede teste.</p>
             <h4>Recuperar Lucidez</h4>
             <ul>
-                <li>Roleplay genuíno de alívio emocional (Mestre define; quem acolhe também pode recuperar).</li>
-                <li>Automedicação (Movimento): 1d3; 1×/dia, ou dose crescente (2, 3...) antes de descanso longo.</li>
-                <li>Intensiva: treinado em Medicina ou Medicina DT 12 → 1d6, sai do choque; Desvantagem em raciocínio e destreza por 1d3 h.</li>
-                <li>Inatividade: terapia 10 + 2d6 + 2×VON; rotina mundana 5 + 1d6 + 2×VON.</li>
+                <li>Roleplay genuíno de alívio emocional (o Mestre define; quem acolhe também pode recuperar).</li>
+                <li>Automedicação (Movimento): 1d3; 1×/dia, ou dose crescente (2, 3...) antes do Descanso Longo.</li>
+                <li>Intensiva: treinado em Medicina ou Medicina DT 12 → 1d6 e sai do choque; Desvantagem em raciocínio e destreza por 1d3 h (falha no teste dobra).</li>
+                <li>Inatividade: Terapia 8 + 2d6 + 4×VON · Rotina mundana 4 + 1d6 + 2×VON (mín. 1).</li>
             </ul>
         </div>
 
         <div class="gaveta-sec" data-sec="perigos">
             <h4>Relógio de tensão</h4>
-            <p>Duas colunas: o grupo precisa de <b>3 sucessos antes de 3 falhas</b>. Cada jogador descreve e rola por rodada. Sucesso +1 · Falha +1 · <b>20 natural +2 sucessos</b> · <b>1 natural +2 falhas</b> (ou dano direto em quem rolou). O Preço do Desespero também vale aqui.</p>
+            <p>Duas colunas: o grupo precisa juntar os sucessos antes das falhas. <b>O Mestre define o tamanho:</b> 2 para situações rápidas, 3 para o padrão, 4 ou mais para as longas. Cada jogador descreve e rola por rodada. Sucesso +1 · Falha +1 · <b>20 natural +2 sucessos</b> · <b>1 natural +2 falhas</b> (ou dano letal direto em quem rolou). O Preço do Desespero também vale aqui.</p>
             <h4>Ações de perseguição</h4>
             <dl>
-                <dt>Disparada</dt><dd>Atletismo DT 12. Sucesso avança a fuga; falha atrasa o grupo.</dd>
+                <dt>Disparada (Padrão)</dt><dd>Atletismo DT 12. Sucesso avança a fuga; falha atrasa o grupo.</dd>
                 <dt>Cortar caminho</dt><dd>Perícia variável DT 16. Sucesso: +2 sucessos. Falha: +1 falha e 1d4 de dano.</dd>
                 <dt>Forçar obstáculo</dt><dd>Perícia variável DT 16. Sucesso: +1 e reduz a próxima DT do grupo. Falha: +1 falha.</dd>
                 <dt>Chamar atenção</dt><dd>Persuasão ou Intimidação vs Vontade do caçador. Sucesso: não pontua, fica com Desvantagem na próxima rodada e o grupo ganha 1 sucesso automático.</dd>
@@ -597,46 +623,56 @@
         <div class="gaveta-sec" data-sec="condicoes">
             <h4>Lista de condições</h4>
             <dl>
-                <dt>Agarrado</dt><dd>Mobilidade reduzida a zero. Desvantagem em ataques contra terceiros.</dd>
-                <dt>Asfixiado</dt><dd>Teste oposto de força a cada rodada; 2 vitórias apagam a vítima.</dd>
+                <dt>Agarrado</dt><dd>Deslocamento zero (o agarrador fica com metade). Desvantagem em ações que não envolvam o agarrão.</dd>
+                <dt>Asfixiado</dt><dd>Relógio de 2 contra quem estrangula. Se apagar e continuar sufocado, entra em Hipóxia.</dd>
                 <dt>Assustado</dt><dd>Desvantagem contra a origem do medo ou adjacente a ela; não se move em direção a ela. Resiliência ou teste social aliado no fim do turno remove.</dd>
                 <dt>Atordoado</dt><dd>Sem Ações Padrão ou de Movimento; só Livres e Reações. Fim do turno 1d6: 5–6 encerra.</dd>
                 <dt>Caído</dt><dd>Inimigos têm Vantagem corpo a corpo. Levantar exige Ação de Movimento.</dd>
                 <dt>Cego</dt><dd>Falha automática em testes visuais; ataca com Desvantagem e concede Vantagem.</dd>
                 <dt>Desprevenido</dt><dd>Não pode usar Reações; mantém a Defesa Base.</dd>
-                <dt>Em Chamas</dt><dd>1d3 de dano de fogo no início do turno. Ação Padrão (rolar no chão) apaga.</dd>
-                <dt>Exausto</dt><dd>1) deslocamento ½ · 2) Desvantagem (ou −3) em ataques · 3) −1 em tudo e na defesa · 4º nível: Inconsciente.</dd>
+                <dt>Em Chamas</dt><dd>1d3 de dano de Fogo no início do turno. Ação Padrão (rolar no chão) apaga.</dd>
+                <dt>Exausto</dt><dd>Grau I: deslocamento ½ · Grau II: + Desvantagem em ataques · Grau III: + −3 em todos os testes e na Defesa Base. Além do III: Inconsciente.</dd>
                 <dt>Flanqueado</dt><dd>Cercado por dois ou mais inimigos corpo a corpo: atacantes com Vantagem.</dd>
                 <dt>Inconsciente</dt><dd>Caído, sem ações e sem conhecimento do que acontece.</dd>
                 <dt>Lesionado</dt><dd>Membro com falha estrutural; penalidade conforme o local. Cura em Tempo de Inatividade.</dd>
-                <dt>Machucado</dt><dd>Dano massivo: Salvaguarda de Fortitude; falha = Inconsciente; e Sangrando sem primeiros socorros.</dd>
+                <dt>Machucado</dt><dd>Dano massivo: teste de Fortitude; falha = Inconsciente e Sangrando; sucesso = consciente, mas Sangrando.</dd>
                 <dt>Morrendo</dt><dd>PV 0: Inconsciente; Salvaguarda de Fortitude no fim da rodada, DT 12 +2 por rodada.</dd>
-                <dt>Sangrando</dt><dd>Fim da rodada 1d6: 1–3 perde 1 PV · 4–5 continua · 6 estanca.</dd>
+                <dt>Sangrando</dt><dd>Fim de cada turno 1d6: 1–3 perde 1 PV · 4–5 continua · 6 estanca.</dd>
                 <dt>Vulnerável</dt><dd>−2 na Defesa Base. Não acumula com Desprevenido.</dd>
             </dl>
         </div>
 
         <div class="gaveta-sec" data-sec="descanso">
-            <h4>Fôlego e descanso</h4>
+            <h4>Fôlego e Exaustão</h4>
             <ul>
-                <li>PF a 0: 1 nível de Exaustão e sem habilidades de Fôlego até recuperar 1 PF.</li>
-                <li>Exaustão: 1) deslocamento ½; 2) Desvantagem (ou −3) em ataques; 3) −1 em todos os testes e defesa; 4º nível: Inconsciente.</li>
-                <li>Descanso curto (15–30 min): metade do Fôlego e −1 Exaustão.</li>
-                <li>Longo precário: VIG em PV (mín. 1), sem tirar Exaustão. Normal: 1d3+VIG PV, VON em LUC, −1 Exaustão. Luxo: 3+VIG PV, 2×VON LUC, zera Exaustão. Medicina de aliado: +1d3 PV.</li>
+                <li>PF a 0: sobe um Grau de Exaustão e fica sem habilidades de Fôlego até recuperar 1 PF.</li>
+                <li>Exaustão: Grau I deslocamento ½ · Grau II + Desvantagem em ataques · Grau III + −3 em todos os testes e na Defesa Base · além do III: Inconsciente.</li>
+                <li>Cada descanso cura a Exaustão até um Grau: no Grau ou abaixo, ela some; acima, desce um Grau.</li>
             </ul>
+            <h4>Descansos</h4>
+            <table><tr><th>Descanso</th><th>Recupera</th><th>Exaustão</th></tr>
+                <tr><td>Curto (15–30 min)</td><td>Metade do Fôlego</td><td>até Grau I</td></tr>
+                <tr><td>Longo precário</td><td>Todo o Fôlego · VIG em PV (mín. 1)</td><td>até Grau I</td></tr>
+                <tr><td>Longo normal</td><td>Todo o Fôlego · 1d3+VIG PV · VON em LUC (mín. 1)</td><td>até Grau II</td></tr>
+                <tr><td>Longo de luxo</td><td>Todo o Fôlego · 3+VIG PV · 2×VON em LUC</td><td>toda</td></tr></table>
+            <p>Medicina DT 12 de um aliado no Descanso Longo: +1d3 PV. Lesões não curam dormindo. <b>Internação:</b> cada dia vale um Descanso Longo com cuidado médico (inclusive para Sequelas) e estabiliza as Lesões; custa tempo e Patrimônio (rede pública: sem custo, mais dias de fila).</p>
             <h4>Interlúdio</h4>
-            <p>Pausa tática de poucas horas dentro da missão, em segurança: estabilizar ferimentos, primeiros socorros, reparar armas, treinamento cotidiano.</p>
-            <h4>Tempo de inatividade (entre missões)</h4>
-            <p>Cada jogador tem <b>2 ações</b>; focar numa coisa é negligenciar outra.</p>
+            <p>Pausa de minutos a horas no meio da campanha. Cada jogador descreve um momento: <b>Descansar</b> · <b>Cuidar de alguém</b> · <b>Conversar</b> (recupera Lucidez por roleplay) · <b>Treinar</b> (conta um dia de Treinamento Cotidiano) · <b>Preparar-se</b>.</p>
+            <h4>Tempo de inatividade (entre campanhas)</h4>
+            <p>Cada jogador tem <b>2 ações diferentes</b>; focar numa coisa é negligenciar outra.</p>
             <dl>
-                <dt>Terapia psiquiátrica</dt><dd>Recupera 10 + 2d6 + 2×VON de Lucidez e afasta fobias adquiridas.</dd>
-                <dt>Cirurgia e reabilitação</dt><dd>Remove uma Lesão estrutural da última campanha (amputação não regenera; adapta-se à prótese).</dd>
+                <dt>Terapia psiquiátrica</dt><dd>Recupera 8 + 2d6 + 4×VON de Lucidez (mín. 1) e pode curar um Trauma Temporário.</dd>
+                <dt>Cirurgia e reabilitação</dt><dd>Remove uma Lesão da última campanha (Lesão permanente não sai; adapta-se à prótese). Cura Sequela.</dd>
                 <dt>Pesquisa de campo</dt><dd>+1 Ponto de Preparação (não acumula, não expira): o Mestre revela algo valioso do próximo local e você adiciona ao inventário um equipamento coerente para aquilo.</dd>
-                <dt>Rotina mundana</dt><dd>Restaura o Patrimônio e os laços; recupera 5 + 1d6 + 2×VON de Lucidez.</dd>
+                <dt>Rotina mundana</dt><dd>Restaura o Patrimônio e os laços; recupera 4 + 1d6 + 2×VON de Lucidez (mín. 1).</dd>
                 <dt>Treinamento simples</dt><dd>+1 Ponto de Treinamento.</dd>
                 <dt>Treinamento obsessivo</dt><dd>Gasta as 2 ações: +3 PT, sem curar traumas nem lesões. Responda: a <b>Cicatriz</b> (que falha te provou fraco?) e a <b>Obsessão</b> (o que você sacrificou?).</dd>
+                <dt>Treinamento cotidiano</dt><dd>Treinou em pelo menos metade dos dias da campanha: +1 PT ao final.</dd>
             </dl>
-            <p><b>Pontos de Treinamento:</b> 1 PT = +1 grau numa perícia; 3 PT = 1 Talento.</p>
+            <table><tr><th>PT</th><th>Compra</th></tr>
+                <tr><td>1</td><td>+1 grau de treinamento</td></tr>
+                <tr><td>3</td><td>+1 Habilidade (Talento)</td></tr>
+                <tr><td>7</td><td>Redistribuição: move 1 ponto de um Atributo para outro (entre −2 e +3)</td></tr></table>
         </div>
 
     </div>
@@ -754,24 +790,24 @@
     let carregou = { fichas: false, ameacas: false, comb: false };
 
     // ======================================================================
-    // REGRAS (Presença Oculta v1.2)
+    // REGRAS (Presença Oculta v1.3)
     // ======================================================================
     const CONDICOES = {
-        'Agarrado': 'Mobilidade reduzida a zero. Desvantagem em ataques contra terceiros.',
-        'Asfixiado': 'Teste oposto de força a cada rodada; 2 vitórias apagam a vítima.',
+        'Agarrado': 'Deslocamento zero (o agarrador fica com metade). Desvantagem em ações que não envolvam o agarrão.',
+        'Asfixiado': 'Relógio de 2 contra quem estrangula. Se apagar e continuar sufocado, entra em Hipóxia.',
         'Assustado': 'Desvantagem contra a origem do medo ou adjacente a ela; não se move em direção a ela. Resiliência ou teste social aliado no fim do turno remove.',
         'Atordoado': 'Sem Ações Padrão ou de Movimento; só Livres e Reações. Fim do turno 1d6: 5–6 encerra.',
         'Caído': 'Inimigos têm Vantagem corpo a corpo. Levantar exige Ação de Movimento.',
         'Cego': 'Falha automática em testes visuais; ataca com Desvantagem e concede Vantagem.',
         'Desprevenido': 'Não pode usar Reações; mantém a Defesa Base.',
         'Em Chamas': '1d3 de dano de fogo no início do turno. Ação Padrão (rolar no chão) apaga.',
-        'Exausto': '1) deslocamento ½ · 2) Desvantagem (ou −3) em ataques · 3) −1 em tudo e na defesa · 4º nível: Inconsciente.',
+        'Exausto': 'Grau I: deslocamento ½ · Grau II: + Desvantagem em ataques · Grau III: + −3 em todos os testes e na Defesa Base. Além do III: Inconsciente.',
         'Flanqueado': 'Cercado por dois ou mais inimigos corpo a corpo: atacantes com Vantagem.',
         'Inconsciente': 'Caído, sem ações e sem conhecimento do que acontece.',
         'Lesionado': 'Membro com falha estrutural; penalidade conforme o local. Cura em Tempo de Inatividade.',
-        'Machucado': 'Dano massivo: Salvaguarda de Fortitude; falha = Inconsciente; e Sangrando sem primeiros socorros.',
+        'Machucado': 'Dano massivo: teste de Fortitude; falha = Inconsciente e Sangrando; sucesso = consciente, mas Sangrando.',
         'Morrendo': 'PV 0: Inconsciente; Salvaguarda de Fortitude no fim da rodada, DT 12 +2 por rodada.',
-        'Sangrando': 'Fim da rodada 1d6: 1–3 perde 1 PV · 4–5 continua · 6 estanca.',
+        'Sangrando': 'Fim de cada turno 1d6: 1–3 perde 1 PV · 4–5 continua · 6 estanca.',
         'Vulnerável': '−2 na Defesa Base. Não acumula com Desprevenido.'
     };
     const CONDICOES_MARCAVEIS = ['Agarrado', 'Asfixiado', 'Assustado', 'Atordoado', 'Caído', 'Cego', 'Desprevenido', 'Em Chamas', 'Flanqueado', 'Inconsciente', 'Lesionado', 'Machucado', 'Morrendo', 'Sangrando', 'Vulnerável'];
@@ -784,7 +820,9 @@
     const hexAtivo = dd => !!(dd && (dd.hexatombe || GLOBAIS.hexatombe));
     const normPer = dd => (dd.pericias_npc || (dd.pericias_mundanas || []).map(n => ({ n, v: 1 }))).map(p => ({ n: p.n, v: Math.max(0, Math.min(5, num(p.v))) }));
     const combateAtivo = c => !!c && (c.ativo === true || (c.ativo === undefined && Array.isArray(c.ordem) && c.ordem.length > 0));
-    const ordenarIni = arr => arr.sort((a, b) => (num(b.valor) - num(a.valor)) || (num(b.agi) - num(a.agi)) || (num(b.desempate) - num(a.desempate)));
+    // desempate da iniciativa: atributo usado (VON); entradas antigas só tinham AGI
+    const attrIni = e => num(e.von !== undefined ? e.von : e.agi);
+    const ordenarIni = arr => arr.sort((a, b) => (num(b.valor) - num(a.valor)) || (attrIni(b) - attrIni(a)) || (num(b.desempate) - num(a.desempate)));
 
     // ---------- leitura padronizada das fichas ----------
     function viewPersona(id, raw) {
@@ -810,8 +848,10 @@
             portrait: raw.portrait, px: raw.pX, py: raw.pY,
             pv, pvMax, luc: atual('sanAtual', 0), lucMax: num(m.sanMax), pf: atual('peAtual', 0), pfMax: num(m.peMax),
             defesa, esquiva: defesa + tr('Reflexos') + num(m.bonusEsquiva), bloqueio: defesa + tr('Fortitude') + num(m.bonusBloqueio),
-            desloc: m.deslocamento || '', agi: attr.agi, pro: tr('Proatividade') + bo('Proatividade'),
-            conds, exaustao, obitos: m.obitoAtivo ? num(m.obitoNivel) : 0, nex: raw.nex || '', hexatombe: !!hx, membros: membrosFeridos(m)
+            desloc: m.deslocamento || '', agi: attr.agi, von: attr.von, pro: tr('Proatividade') + bo('Proatividade'),
+            conds, exaustao, obitos: m.obitoAtivo ? num(m.obitoNivel) : 0, nex: raw.nex || '', hexatombe: !!hx, membros: membrosFeridos(m),
+            traumas: Array.isArray(raw.traumas) ? raw.traumas.filter(t => t && (t.nome || t.tipo)) : [], sequela: m.condSequela ? (m.descSequela || 'Sequela') : '',
+            loucura: m.choqueAtivo ? num(m.choqueNivel) : 0
         };
     }
 
@@ -845,7 +885,7 @@
             pv: num(pv), pvMax: num(m.pvMax), luc: num(pc), lucMax: num(m.pcMax), pf: num(pe), pfMax: num(m.peMax),
             mostraLuc: tipo !== 'criatura' && !raw.modoCivil, mostraPf: usaPE && tipo !== 'mundana',
             defesa, esquiva: defesa + sk('Reflexos'), bloqueio: defesa + sk('Fortitude'), desloc: m.deslocamento || '',
-            agi: num(m.agi), pro: sk('Proatividade'), conds, obitos: 0,
+            agi: num(m.agi), von: num(m.von), pro: sk('Proatividade'), conds, obitos: 0,
             resist: m.resistencias || '', vuln: m.vulnerabilidades || '', imun: m.imunidades || '',
             presenca: (m['presenca-dano'] || m['presenca-dt']) ? `${m['presenca-dano'] || '?'} · DT ${m['presenca-dt'] || '?'}` : ''
         };
@@ -862,7 +902,7 @@
         AMEACAS.forEach((v, k) => arr.push(viewAmeaca(k, v)));
         return arr;
     }
-    const rolarIniciativa = v => { const dado = d(20); return { dado, valor: dado + v.agi + v.pro, desempate: d(20) }; };
+    const rolarIniciativa = v => { const dado = d(20); return { dado, valor: dado + v.von + v.pro, desempate: d(20) }; };   // livro v1.3: 1d20 + VON + Proatividade
 
     // ======================================================================
     // ACESSO
@@ -988,7 +1028,7 @@
                     <button type="button" class="ini-nome" data-abrir="${col}:${esc(e.id)}" title="Abrir ficha">${esc(nome)}</button>
                     ${e.oculto ? `<button type="button" class="ini-olho" data-revelar="${esc(e.id)}" title="Escondida dos jogadores — clique para revelar">🙈</button>` : ''}
                     ${!aliado && ativo ? `<button type="button" class="ini-r" data-reacao="${esc(e.id)}" title="Reações nesta rodada (clique: +1 · botão direito: −1). Cada reação após a 1ª tem −2 cumulativo.">${rTxt}</button>` : ''}
-                    <span class="ini-val" title="AGI ${num(e.agi)}${e.dado ? ' · d20 ' + e.dado : ''}${e.desempate ? ' · desempate ' + e.desempate : ''}">${num(e.valor)}</span>
+                    <span class="ini-val" title="VON ${attrIni(e)}${e.dado ? ' · d20 ' + e.dado : ''}${e.desempate ? ' · desempate ' + e.desempate : ''}">${num(e.valor)}</span>
                     <button type="button" class="ini-x" data-remover="${esc(e.id)}" title="Remover da ordem">×</button></li>`;
             });
             ul.innerHTML = html;
@@ -1012,8 +1052,9 @@
             const v = entidade(e.id); if (!v) return;
             const c = new Set(v.conds), nm = `<b>${esc(v.nome)}</b>`, rola = v.kind !== 'persona';
             if (c.has('Em Chamas')) itens.push({ t: `🔥 ${nm} — início do turno: 1d3 de fogo.`, r: 'chamas', id: v.id, rola });
-            if (c.has('Sangrando')) itens.push({ t: `🩸 ${nm} — fim da rodada: 1d6 (1–3 −1 PV · 6 estanca).`, r: 'sangrando', id: v.id, rola });
+            if (c.has('Sangrando')) itens.push({ t: `🩸 ${nm} — fim do turno: 1d6 (1–3 −1 PV · 6 estanca).`, r: 'sangrando', id: v.id, rola });
             if (c.has('Atordoado')) itens.push({ t: `💫 ${nm} — fim do turno: 1d6 (5–6 encerra).`, r: 'atordoado', id: v.id, rola });
+            if (c.has('Asfixiado') && c.has('Inconsciente') && !c.has('Morrendo')) itens.push({ t: `🫁 ${nm} — Hipóxia: Salvaguarda de Fortitude no fim da rodada (DT 12, +2 por rodada); 2 falhas = Morrendo.`, r: 'hipoxia', id: v.id, rola: false });
             if (c.has('Inconsciente') && !c.has('Morrendo')) itens.push({ t: `😵 ${nm} — fim do turno: 1d6 (4–6 desperta).`, r: 'inconsciente', id: v.id, rola });
             if (c.has('Morrendo')) { const dt = dtSalvaguarda(v, rodada); itens.push({ t: `💀 ${nm} — Salvaguarda de Fortitude <b>DT ${dt}</b> no fim da rodada${v.obitos ? ` (inclui +${2 * v.obitos} de óbitos)` : ''}.`, r: 'morrendo', id: v.id, dt, rola }); }
         });
@@ -1094,7 +1135,7 @@
         return { ordem, turnoAtual: t, rodadaAtual: Math.max(1, num(c.rodadaAtual) || 1) };
     }
     function entradaDe(v, valor, extra) {
-        return { id: v.id, nome: v.nome, tipo: v.aliado ? 'ficha' : 'ameaca', col: v.col, valor: num(valor), agi: v.agi, ...(extra || {}) };
+        return { id: v.id, nome: v.nome, tipo: v.aliado ? 'ficha' : 'ameaca', col: v.col, valor: num(valor), agi: v.agi, von: v.von, ...(extra || {}) };
     }
 
     // ---- MONTAR / INCLUIR NO COMBATE (seleção múltipla) ----
@@ -1105,7 +1146,7 @@
         const ativo = combateAtivo(COMB);
         $('pk-titulo').textContent = modo === 'inicio' ? '⚔ Montar o combate' : '＋ Incluir no combate';
         $('pk-dica').innerHTML = modo === 'inicio'
-            ? 'Marque as ameaças e NPCs que lutam. Deixe o valor vazio para rolar <b>1d20 + AGI + Proatividade</b> aqui, ou digite o que você rolou na mesa. Os jogadores enviam a deles pela ficha.'
+            ? 'Marque as ameaças e NPCs que lutam. Deixe o valor vazio para rolar <b>1d20 + VON + Proatividade</b> aqui, ou digite o que você rolou na mesa. Os jogadores enviam a deles pela ficha.'
             : `Só aparece quem ainda não está na ordem. Valor vazio = rolagem virtual (só ameaças e NPCs). <b>👁</b> esconde dos jogadores até você revelar.${ativo ? '' : ' O combate ainda não começou.'}`;
         $('pk-busca').value = '';
         const dentro = new Set((COMB.ordem || []).map(e => e.id));
@@ -1126,8 +1167,8 @@
                 return `<label class="pk-item${pre.has(v.id) ? ' sel' : ''}${caido ? ' abatido' : ''}" data-id="${esc(v.id)}" data-kind="${v.kind}" data-nome="${esc(normBusca(v.nome))}">
                     <input type="checkbox" data-pk-chk${pre.has(v.id) ? ' checked' : ''}>
                     <span>${persona ? '👤' : v.kind === 'npc' ? '⚪' : '🩸'}</span>
-                    <span class="pk-nome">${esc(v.nome)}<small>AGI ${sinal(v.agi)} · Proat. ${sinal(v.pro)}${caido ? ' · abatido' : ''}</small></span>
-                    <input type="number" class="campo" data-pk-val placeholder="${persona ? 'valor' : '🎲'}" title="${persona ? 'Valor que o jogador rolou' : 'Vazio = rolar 1d20 + AGI + Proatividade'}">
+                    <span class="pk-nome">${esc(v.nome)}<small>VON ${sinal(v.von)} · Proat. ${sinal(v.pro)}${caido ? ' · abatido' : ''}</small></span>
+                    <input type="number" class="campo" data-pk-val placeholder="${persona ? 'valor' : '🎲'}" title="${persona ? 'Valor que o jogador rolou' : 'Vazio = rolar 1d20 + VON + Proatividade'}">
                     ${modo === 'manual' && !persona ? '<button type="button" class="pk-olho" data-pk-olho title="Visível aos jogadores — clique para esconder">👁</button>' : '<span></span>'}
                 </label>`;
             }).join('');
@@ -1160,7 +1201,7 @@
             const oculto = !!(el.querySelector('[data-pk-olho]') && el.querySelector('[data-pk-olho]').classList.contains('off'));
             const extra = {};
             if (oculto) extra.oculto = true;
-            if (v.kind !== 'persona') extra.desempate = d(20);   // empate de valor e AGI entre ameaças: 1d20 puro
+            if (v.kind !== 'persona') extra.desempate = d(20);   // empate de valor e VON entre ameaças: 1d20 puro
             if (txt === '' && v.kind !== 'persona') {
                 const r = rolarIniciativa(v);
                 rolados.push(`${esc(v.nome)} <b>${r.valor}</b>`);
@@ -1321,7 +1362,7 @@
         const r = relogioAtual(), corpo = $('rel-corpo'), tag = $('rel-tag');
         if (!r || !r.ativo) {
             tag.textContent = 'PARADO';
-            corpo.innerHTML = `<p class="vazio" style="text-align:left;padding:0 0 8px">Perseguições e perigos complexos: <b>3 sucessos antes de 3 falhas</b>. Cada jogador marca o próprio resultado na ficha; você acompanha aqui.</p>
+            corpo.innerHTML = `<p class="vazio" style="text-align:left;padding:0 0 8px">Perseguições e perigos complexos: o grupo junta os sucessos antes das falhas. Tamanho: <b>2</b> rápida · <b>3</b> padrão · <b>4+</b> longa. Cada jogador marca o próprio resultado na ficha; você acompanha aqui.</p>
                 <div class="rel-botoes"><button type="button" class="btn solido" data-rel-novo="perseguicao">🏃 Perseguição</button><button type="button" class="btn" data-rel-novo="perigo">💣 Perigo complexo</button></div>`;
             return;
         }
@@ -1351,7 +1392,7 @@
                 <button type="button" class="btn mini perigo" data-rel-acao="encerrar" style="margin-left:auto" title="Encerrar a cena">■ Encerrar</button>
             </div>
             <label class="chk" title="Desligado: só você vê e marca"><input type="checkbox" data-rel-visivel ${r.visivel !== false ? 'checked' : ''}> Jogadores veem e marcam</label>
-            <label class="chk" title="O livro usa 3; aumente para cenas longas">Meta <input type="number" class="campo" data-rel-meta min="1" max="8" value="${meta}" style="width:52px;height:24px;margin-left:4px"></label>
+            <div class="rel-tam" title="Tamanho do relógio: o Mestre define (2 rápida · 3 padrão · 4+ longa)"><span>Tamanho</span>${[2, 3, 4, 5, 6].map(n => `<button type="button" class="rel-chip${n === meta ? ' on' : ''}" data-rel-meta-set="${n}">${n}</button>`).join('')}</div>
             ${perse ? `<details class="ref"><summary>Ações de perseguição</summary><div>
                 <p><b>Disparada</b> — Atletismo DT 12.</p>
                 <p><b>Cortar caminho</b> — DT 16: sucesso +2 ✓; falha +1 ✗ e 1d4 de dano.</p>
@@ -1432,8 +1473,11 @@
         const conds = v.conds.map(c => editavel && c !== 'Morrendo'
             ? `<button type="button" class="cond" data-cond-rem="${esc(c)}" data-alvo="${v.col}:${esc(v.id)}" title="${esc(CONDICOES[c] || '')} — clique para remover">${esc(c)}</button>`
             : `<span class="cond" title="${esc(CONDICOES[c] || '')}">${esc(c)}</span>`).join('')
-            + (v.exaustao ? `<span class="cond leve" title="${esc(CONDICOES.Exausto)}">Exausto ${v.exaustao}</span>` : '')
+            + (v.exaustao ? `<span class="cond leve" title="${esc(CONDICOES.Exausto)}">Exausto ${['', 'I', 'II', 'III'][v.exaustao] || v.exaustao}</span>` : '')
             + (v.obitos ? `<span class="cond leve" title="Marcadores de morte: +2 cada na DT inicial da Salvaguarda">✝ ${v.obitos}</span>` : '')
+            + (v.traumas && v.traumas.length ? `<span class="cond leve trauma" title="${esc(v.traumas.map(t => `${t.tipo}${t.perm ? ' (permanente)' : ' (temporário)'}: ${t.nome || '—'}`).join('\n'))}">🧠 ${v.traumas.length} trauma${v.traumas.length > 1 ? 's' : ''}</span>` : '')
+            + (v.sequela ? `<span class="cond leve" title="${esc(v.sequela)}">Sequela</span>` : '')
+            + (v.loucura ? `<span class="cond leve trauma" title="Fase da loucura marcada na ficha">🌀 ${['', 'Indefinida', 'Estrutural', 'Permanente'][v.loucura] || ''}</span>` : '')
             + (v.membros || []).map(x => `<span class="cond leve${x.e === 'decepado' ? ' decepado' : ''}" title="${x.e === 'decepado' ? 'Membro decepado/destruído' : 'Membro lesionado: penalidades do local até ser tratado'}">🦴 ${esc(x.n)}${x.e === 'decepado' ? ' ✕' : ''}</span>`).join('')
             + (editavel ? `<button type="button" class="cond add" data-cond-add="${v.col}:${esc(v.id)}" title="Marcar condição">+ condição</button>` : '');
         const caido = v.pvMax > 0 && v.pv <= 0;
@@ -1442,7 +1486,11 @@
         else if (v.mostraLuc || v.mostraPf) barras += `<div class="barras-duas">${v.mostraLuc ? barra('luc', v.luc, v.lucMax, 'LUC', true) : '<span></span>'}${v.mostraPf ? barra('pf', v.pf, v.pfMax, 'ESF', true) : ''}</div>`;
         const nums = `<div class="ent-num"><span>DEF<b>${v.defesa}</b></span><span>ESQ<b>${v.esquiva}</b></span><span>BLQ<b>${v.bloqueio}</b></span>${v.desloc ? `<span>DESL<b>${esc(String(v.desloc).split('|')[0].trim())}</b></span>` : ''}${v.col === 'fichas' && v.nex ? `<span>EXP<b>${esc(v.nex)}</b></span>` : ''}</div>`;
         const extras = v.col === 'ameacas' ? [v.resist && `Resist.: ${v.resist}`, v.vuln && `Vulner.: ${v.vuln}`, v.imun && `Imune: ${v.imun}`, v.presenca && `Presença: ${v.presenca}`].filter(Boolean) : [];
-        const alerta = caido ? (v.conds.includes('Morrendo') ? `💀 Morrendo — Salvaguarda DT ${dtSalvaguarda(v, Math.max(1, num(COMB.rodadaAtual) || 1))}` : '⛔ Abatido') : '';
+        let alerta = caido ? (v.conds.includes('Morrendo') ? `💀 Morrendo — Salvaguarda DT ${dtSalvaguarda(v, Math.max(1, num(COMB.rodadaAtual) || 1))}` : '⛔ Abatido') : '';
+        if (!alerta && v.col === 'fichas' && v.lucMax > 0) {   // fases da loucura (livro v1.3)
+            if (v.luc <= 0) alerta = '🌀 Lucidez 0 — Insanidade Permanente';
+            else if (v.luc <= v.lucMax / 2) alerta = '<span class="alerta-mente">🌀 Lucidez na metade — Insanidade Indefinida (Trauma Temporário)</span>';
+        }
         let ctl = '';
         if (editavel) ctl += `<button type="button" class="btn" data-pv="-1" data-alvo="${v.col}:${esc(v.id)}" title="Aplicar dano">−</button><input type="number" class="campo" min="0" value="${esc(pvQtd[v.id] || 1)}" data-pv-n="${esc(v.id)}" title="Quantidade (Enter aplica dano)"><button type="button" class="btn" data-pv="1" data-alvo="${v.col}:${esc(v.id)}" title="Curar">+</button>`;
         if (ordemPos >= 0) ctl += `<span class="ordem">${ehTurno ? '▶ age agora' : (ativo ? `${ordemPos + 1}º na ordem` : `${ordemPos + 1}º (preparando)`)}</span>`;
@@ -1740,6 +1788,7 @@
         }
         // relógio de tensão
         if (ds.relNovo) { novoRelogio(ds.relNovo); return; }
+        if (ds.relMetaSet) { const n = num(ds.relMetaSet); mutarRelogio(r => { r.meta = Math.max(1, Math.min(8, n)); }); return; }
         if (ds.relTipo) { mutarRelogio(r => { r.tipo = ds.relTipo; }); return; }
         if (ds.relMais) { const [t, k, n] = ds.relMais.split(':'); mutarRelogio(r => { RT.marcar(r, t, k, num(n), 'mestre'); }); return; }
         if (ds.relPip) {
