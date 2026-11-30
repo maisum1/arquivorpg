@@ -753,6 +753,15 @@ body.modo-sobrevivencia .status-icon-item.ativo {
 .chamados-trilha{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;max-width:150px;margin-top:3px;line-height:1;font-size:9px;opacity:.7}
 .chamados-trilha:empty{display:none}
 .ch-marca{cursor:help}
+.chamados-trilha.memoria{opacity:1;font-size:12px;gap:4px;max-width:170px}
+.ch-marca.ch-vazio{cursor:pointer;color:var(--cor-geral);opacity:.75}
+.ch-marca.ch-vazio:hover{opacity:1;color:var(--op-red)}
+.menu-chamado-passado{position:fixed;z-index:3000;background:var(--bg-paper);border:1px solid var(--op-ink);box-shadow:3px 3px 0 rgba(0,0,0,.25);padding:4px;min-width:170px}
+.menu-chamado-passado .mcp-tit{font:900 9px 'Inter',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--cor-geral);padding:4px 6px 6px;border-bottom:1px dotted var(--card-border)}
+.menu-chamado-passado button{display:block;width:100%;text-align:left;background:transparent;border:none;padding:6px 8px;cursor:pointer;color:var(--op-ink);font:13px 'Special Elite',monospace}
+.menu-chamado-passado button b{display:inline-block;width:16px;text-align:center}
+.menu-chamado-passado button:hover,.menu-chamado-passado button.sel{background:rgba(0,0,0,.06)}
+.menu-chamado-passado button.limpar{font:700 10px 'Inter',sans-serif;color:var(--cor-geral)}
 .ch-atendido{color:var(--op-red)}
 .ch-ignorado{color:var(--op-ink);opacity:.8}
 .ch-adiado{color:var(--op-red);animation:chPulsoTxt 2.4s ease-in-out infinite}
@@ -2608,11 +2617,12 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
             </div>
         </div>
 
-        <div style="display: flex; gap: 15px; margin-top: 20px;">
+        <div id="linha-traumas" style="display: flex; gap: 15px; margin-top: 20px;">
             <div id="lembretes-box" class="lemb-box">
                 <div class="lemb-linha"><span class="lemb-titulo" title="Só os títulos ficam aqui; os detalhes moram no Perfil Psicológico">TRAUMAS</span><div class="lemb-lista" id="lemb-lista"></div><button type="button" class="lemb-add" id="lemb-add" title="Adicionar trauma (sequela, fobia, mania, transtorno...)">+</button></div>
                 <div class="lemb-form" id="lemb-form"><select id="lemb-tipo"><option>Sequela</option><option>Fobia</option><option>Mania</option><option>Transtorno</option><option>Outro</option></select><input type="text" id="lemb-nome" placeholder="Título curto..." maxlength="48"><button type="button" id="lemb-ok" title="Adicionar">✔</button><button type="button" id="lemb-cancel" title="Cancelar">×</button></div>
             </div>
+            <span id="lemb-ancora" hidden></span>
             <div style="display:none">
                 <input type="checkbox" id="chk-sequela" class="mini-cond-chk" onchange="salvarFicha();">
                 <label for="chk-sequela" class="mini-cond-label" title="Quem volta de Morrendo ganha uma Sequela. O Mestre sabe se é temporária ou permanente; a cada Descanso Longo, 6 no 1d6 conta um sucesso de recuperação (5–6 com cuidado médico).">SEQUELA</label>
@@ -2637,7 +2647,8 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
             <span style="font-size: 13px; font-weight: bold; color: var(--op-ink);">PERÍCIAS:</span>
             <span style="font-size: 14px; font-weight: bold; color: var(--op-ink);">PONTOS: <span id="pts-restantes">0</span> / <span id="pts-total">0</span></span>
-            <span class="pt-ctl" title="Pontos de Treinamento recebidos ao longo da campanha (1 PT = +1 grau). Somam ao orçamento para o contador não ficar negativo ao evoluir."><span class="pt-lbl">+PT</span><button type="button" class="pt-b" onclick="window.ajustarPT(-1)">−</button><b id="pt-extra">0</b><button type="button" class="pt-b" onclick="window.ajustarPT(1)">+</button></span>
+            <button type="button" id="btn-acertar-excesso" class="pt-acertar" onclick="window.acertarExcessoPericias()" title="Ficha que evoluiu antes deste contador: transforma o que passou do orçamento de criação em Graus de Treinamento já usados">ACERTAR</button>
+            <span class="pt-ctl" title="Graus de Treinamento (só perícias): +1 quando ganha um grau, −1 quando perde. Depois que os pontos de criação zeram, cada grau mexido numa perícia sai daqui (1 por grau)."><span class="pt-lbl">GRAUS DE TREINAMENTO</span><b id="gt-restantes" class="gt-rest">0</b><span class="pt-sep">/</span><button type="button" class="pt-b" onclick="window.ajustarGT(-1)">−</button><b id="gt-total">0</b><button type="button" class="pt-b" onclick="window.ajustarGT(1)">+</button></span>
             <span style="font-size: 10px; color: var(--cor-geral); font-family: 'Inter', sans-serif;">(Grau I = 1 pt · Grau II = 3 pts · acima: +1 por grau)</span>
         </div>
         <div style="display: flex; gap: 8px;">
@@ -3074,11 +3085,38 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         const el = document.getElementById('chamados-trilha'); if (!el) return;
         const mapa = d.chamados || {};
         const dono = auth.currentUser && d.dono === auth.currentUser.uid;
-        el.innerHTML = Object.keys(mapa).map(Number).sort((a, b) => a - b).map(l => {
-            const s = mapa[l], c = CHAMADO_STATUS[s]; if (!c) return '';
+        // MEMÓRIA (comando secreto "memoria" ou botão do Mestre): permite registrar os chamados de EXP já passados (10% em diante; 5% todo mundo tem)
+        const mem = (isMemoria || globalMemoria) && new URLSearchParams(location.search).get('view') !== 'true';
+        const nex = parseInt(d.nex) || 0, ate = Math.min(nex, d.chamadoUltimo === undefined ? nex : (parseInt(d.chamadoUltimo) || 0));
+        const niveis = new Set(Object.keys(mapa).map(Number));
+        if (mem) NIVEIS_EXP.forEach(l => { if (l >= 10 && l <= ate) niveis.add(l); });
+        el.classList.toggle('memoria', mem);
+        el.innerHTML = [...niveis].sort((a, b) => a - b).map(l => {
+            const s = mapa[l], c = CHAMADO_STATUS[s];
+            if (!c) return mem ? `<span class="ch-marca ch-vazio" title="EXP ${l}% — sem registro (clique para marcar o que aconteceu)" onclick="marcarChamadoPassado(${l}, event)">○</span>` : '';
+            if (mem && s !== 'adiado') return `<span class="ch-marca ch-${s}" title="EXP ${l}% — ${c.t} (clique para corrigir)" onclick="marcarChamadoPassado(${l}, event)" style="cursor:pointer">${c.g}</span>`;
             return `<span class="ch-marca ch-${s}" title="EXP ${l}% — ${c.t}" ${(s === 'adiado' && dono) ? `onclick="abrirChamado(${l}, true)" style="cursor:pointer"` : ''}>${c.g}</span>`;
         }).join('');
     }
+    window.marcarChamadoPassado = function(nivel, ev) {
+        if (ev) ev.stopPropagation();
+        document.getElementById('menu-chamado-passado')?.remove();
+        const atualS = (chamadoDados.chamados || {})[nivel];
+        const m = document.createElement('div'); m.id = 'menu-chamado-passado'; m.className = 'menu-chamado-passado';
+        m.innerHTML = `<div class="mcp-tit">EXP ${nivel}%: o que aconteceu?</div>`
+            + ['atendido', 'ignorado', 'perdido'].map(s => `<button type="button" data-s="${s}" class="${s === atualS ? 'sel' : ''}"><b>${CHAMADO_STATUS[s].g}</b> ${s === 'atendido' ? 'Atendeu' : s === 'ignorado' ? 'Ignorou' : 'Perdeu'}</button>`).join('')
+            + (atualS ? '<button type="button" data-s="" class="limpar">✕ Sem registro</button>' : '');
+        document.body.appendChild(m);
+        const r = (ev && ev.target ? ev.target : document.getElementById('chamados-trilha')).getBoundingClientRect();
+        m.style.left = Math.max(8, Math.min(r.left - 70, innerWidth - m.offsetWidth - 8)) + 'px';
+        m.style.top = (r.bottom + m.offsetHeight + 8 > innerHeight ? Math.max(8, r.top - m.offsetHeight - 6) : r.bottom + 6) + 'px';
+        m.onclick = async (e) => {
+            const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); m.remove();
+            const v = b.dataset.s, up = {}; up['chamados.' + nivel] = v ? v : firebase.firestore.FieldValue.delete();
+            try { await db.collection("fichas").doc(atual).update(up); } catch (err) { console.error(err); }
+        };
+        setTimeout(() => document.addEventListener('click', function fechar(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('click', fechar); } }), 0);
+    };
 
     function checarChamado(d) {
         chamadoDados = d;
@@ -3507,17 +3545,17 @@ let filtroSubAtualAtaques = 'Todos';
     let membrosEstado = { cabeca: 'normal', 'braco-dir': 'normal', torso: 'normal', 'braco-esq': 'normal', 'perna-dir': 'normal', 'perna-esq': 'normal' };
     window.valPressaoAtaques = 0; window.valPressaoInventario = 0;
     
-    let isRevelado = false; let isHexatombe = false; let isExtremos = false; let isRestricao = false;
-    let globalRevelado = false; let globalHexatombe = false; let globalExtremos = false; let globalRestricao = false;
+    let isRevelado = false; let isHexatombe = false; let isExtremos = false; let isRestricao = false; let isMemoria = false;
+    let globalRevelado = false; let globalHexatombe = false; let globalExtremos = false; let globalRestricao = false; let globalMemoria = false;
     let prevHexatombeFinal = false; let unsubRit, unsubPod, unsubHab, unsubInv, unsubAtq;
     window.__hexBaseline = null; window.__hexSubtractions = { vida: 0, san: 0, pe: 0 };
     
     function syncPressaoVisuais() { const eC = document.getElementById('pressao-atual-combate'); const eI = document.getElementById('pressao-atual-inv'); const t = window.valPressaoAtaques + window.valPressaoInventario; if (eC) eC.innerText = t; if (eI) eI.innerText = t; }
 
-    db.collection("configuracoes").doc("globais").onSnapshot(doc => { if(doc.exists) { const data = doc.data(); globalRevelado = data.revelado || false; globalHexatombe = data.hexatombe || false; globalExtremos = data.extremos || false; globalRestricao = data.restricao || false; aplicarSegredosUI(); } });
+    db.collection("configuracoes").doc("globais").onSnapshot(doc => { if(doc.exists) { const data = doc.data(); globalRevelado = data.revelado || false; globalHexatombe = data.hexatombe || false; globalExtremos = data.extremos || false; globalRestricao = data.restricao || false; globalMemoria = data.memoria || false; aplicarSegredosUI(); } });
 
-    let cheatCode = ""; document.addEventListener('keydown', (e) => { const a = document.activeElement; if (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT') return; cheatCode += e.key.toLowerCase(); cheatCode = cheatCode.slice(-20); if (cheatCode.includes("despertar")) { ativarSegredo('revelado'); cheatCode = ""; } if (cheatCode.includes("hexatombe")) { ativarSegredo('hexatombe'); cheatCode = ""; } if (cheatCode.includes("apoteose")) { ativarSegredo('extremos'); cheatCode = ""; } if (cheatCode.includes("restricao")) { ativarSegredo('restricao'); cheatCode = ""; } });
-    function verificarCheat() { const c = document.getElementById('input-cheat').value.toLowerCase().trim(); if (c === "despertar") ativarSegredo('revelado'); else if (c === "hexatombe") ativarSegredo('hexatombe'); else if (c === "apoteose") ativarSegredo('extremos'); else if (c === "restricao") ativarSegredo('restricao'); else alert("Comando não reconhecido."); document.getElementById('input-cheat').value = ""; toggleElem('modal-config'); }
+    let cheatCode = ""; document.addEventListener('keydown', (e) => { const a = document.activeElement; if (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT') return; cheatCode += e.key.toLowerCase(); cheatCode = cheatCode.slice(-20); if (cheatCode.includes("despertar")) { ativarSegredo('revelado'); cheatCode = ""; } if (cheatCode.includes("hexatombe")) { ativarSegredo('hexatombe'); cheatCode = ""; } if (cheatCode.includes("apoteose")) { ativarSegredo('extremos'); cheatCode = ""; } if (cheatCode.includes("restricao")) { ativarSegredo('restricao'); cheatCode = ""; } if (cheatCode.includes("memoria")) { ativarSegredo('memoria'); cheatCode = ""; } });
+    function verificarCheat() { const c = document.getElementById('input-cheat').value.toLowerCase().trim(); if (c === "despertar") ativarSegredo('revelado'); else if (c === "hexatombe") ativarSegredo('hexatombe'); else if (c === "apoteose") ativarSegredo('extremos'); else if (c === "restricao") ativarSegredo('restricao'); else if (c === "memoria" || c === "memória") ativarSegredo('memoria'); else alert("Comando não reconhecido."); document.getElementById('input-cheat').value = ""; toggleElem('modal-config'); }
 
     function ativarSegredo(campo) { 
         document.body.classList.add('shake'); 
@@ -3533,6 +3571,7 @@ let filtroSubAtualAtaques = 'Todos';
                 if(campo === 'extremos') { isExtremos = !valAtual; updates.extremos = isExtremos; } 
                 if(campo === 'hexatombe') { isHexatombe = !valAtual; updates.hexatombe = isHexatombe; } 
                 if(campo === 'restricao') { isRestricao = !valAtual; updates.restricao = isRestricao; } 
+                if(campo === 'memoria') { isMemoria = !valAtual; updates.memoria = isMemoria; } 
                 await db.collection("fichas").doc(atual).update(updates); 
                 aplicarSegredosUI(); 
             } catch(err) {
@@ -3549,6 +3588,7 @@ let filtroSubAtualAtaques = 'Todos';
         if (q) q.title = desperto ? 'Habilidades' : 'Traços e Talentos';
     }
     function aplicarSegredosUI() {
+        try { renderTrilhaChamados(chamadoDados || {}); } catch (e) {}
         const rf = isRevelado || globalRevelado; const hf = isHexatombe || globalHexatombe; const ef = isExtremos || globalExtremos; const ref = isRestricao || globalRestricao;
         if (hf) document.body.classList.add('tema-hexatombe'); else document.body.classList.remove('tema-hexatombe');
         const nexStr = document.getElementById('nex-personagem').value; const bgEnc = document.getElementById('bgEncontros-container');
@@ -3984,7 +4024,7 @@ let filtroSubAtualAtaques = 'Todos';
             if(!d_raw) { window.isCarregandoFicha = false; return; }
             
             const dD = d_raw.dono; if (auth.currentUser && dD !== auth.currentUser.uid) document.getElementById('btn-assumir-posse').style.display = 'block'; else document.getElementById('btn-assumir-posse').style.display = 'none';
-            isRevelado = d_raw.revelado || false; isHexatombe = d_raw.hexatombe || false; isExtremos = d_raw.extremos || false; isRestricao = d_raw.restricao || false;
+            isRevelado = d_raw.revelado || false; isHexatombe = d_raw.hexatombe || false; isExtremos = d_raw.extremos || false; isRestricao = d_raw.restricao || false; isMemoria = d_raw.memoria || false;
             const hF = isHexatombe || globalHexatombe; let d = d_raw;
             if (hF && d_raw.hexatombe_data) { d = { ...d_raw, ...d_raw.hexatombe_data }; d.agi = d_raw.agi; d.for = d_raw.for; d.sag = d_raw.sag; d.von = d_raw.von; d.vig = d_raw.vig; d.origem = d_raw.origem; d.nivelCredito = d_raw.nivelCredito; d.fundoGastos = d_raw.fundoGastos; d.dinheiroEspecie = d_raw.dinheiroEspecie; d.patrimonioRecursos = d_raw.patrimonioRecursos; }
             if (hF && d_raw.hexatombe_data) { window.__hexBaseline = d_raw.hexatombe_data.hexatombe_current_original || window.__hexBaseline; window.__hexSubtractions = d_raw.hexatombe_data.hexatombe_subtractions || window.__hexSubtractions; window.__hexResourceTracker = { vida: parseInt(d_raw.hexatombe_data.vidaAtual) || 0, san: parseInt(d_raw.hexatombe_data.sanAtual) || 0, pe: parseInt(d_raw.hexatombe_data.peAtual) || 0 }; }
@@ -4232,7 +4272,7 @@ let filtroSubAtualAtaques = 'Todos';
             choqueAtivo: window.isChoqueActive, choqueNivel: chR,
             exaustaoAtiva: window.isExaustaoActive, exaustaoNivel: exR,
             
-            revelado: isRevelado, hexatombe: isHexatombe, extremos: isExtremos, restricao: isRestricao,
+            revelado: isRevelado, hexatombe: isHexatombe, extremos: isExtremos, restricao: isRestricao, memoria: isMemoria,
             nivelCredito: valNC, nivelCreditoNome: valNC === 9 ? (document.getElementById('nivel-credito-nome').value || '') : '', fundoGastos: document.getElementById('fundo-gastos').value, dinheiroEspecie: document.getElementById('dinheiro-especie').value, patrimonioRecursos: document.getElementById('patrimonio-recursos').value,
             campanhaId: document.getElementById('campanhaId-config').value
         };
@@ -9183,6 +9223,7 @@ let filtroSubAtualAtaques = 'Todos';
                             <span class="fq-op2-fullname" id="fq2-fullname"></span>
                         </div>
                         <div class="fq-op2-lema" id="fq2-lema"></div>
+                        <div class="fq-op2-mente" id="fq2-mente"></div>
                     </div>
                     <div class="fq-op2-right-col"><div class="fq-op2-classbar">
                         <span class="fq-op2-origin-banner" id="fq2-origem">ORIGEM</span>
@@ -9530,11 +9571,15 @@ let filtroSubAtualAtaques = 'Todos';
         if (condCont) {
             const conds = window.condicoesAtivas ? window.condicoesAtivas() : (Array.isArray(window.statusAcumulados) ? window.statusAcumulados : []);
             const fase = window.isChoqueActive ? [1, 2, 3].filter(i => document.getElementById('ch-' + i)?.classList.contains('active')).length : 0;
-            const extras = (fase ? ['Insanidade ' + ['', 'Indefinida', 'Estrutural', 'Permanente'][fase]] : [])
-                .concat((window.__lembretes || []).map(l => (l.tipo && l.tipo !== 'Outro' ? l.tipo + ': ' : '') + l.nome));
             const escFq = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-            condCont.innerHTML = conds.map(c => `<span class="fq-status-tag">${c}</span>`).join('')
-                + extras.map(c => `<span class="fq-status-tag" style="background:transparent;color:var(--san-purple,#5a3b7a);border:1px dashed currentColor">${escFq(c)}</span>`).join('');
+            condCont.innerHTML = conds.map(c => `<span class="fq-status-tag">${c}</span>`).join('');
+            // insanidade e traumas no topo, com cor (logo abaixo do nome)
+            const mente = document.getElementById('fq2-mente');
+            if (mente) {
+                const tipoCls = t => ({ Sequela: 'seq', Fobia: 'fob', Mania: 'fob', Transtorno: 'tra' }[t] || 'out');
+                mente.innerHTML = (fase ? `<span class="fq2-ins" title="Insanidade">INSANIDADE ${['', 'INDEFINIDA', 'ESTRUTURAL', 'PERMANENTE'][fase]}</span>` : '')
+                    + (window.__lembretes || []).map(l => `<span class="fq2-trm ${tipoCls(l.tipo)}">${l.tipo && l.tipo !== 'Outro' ? `<i>${escFq(l.tipo)}</i>` : ''}${escFq(l.nome)}</span>`).join('');
+            }
         }
 
         // Perícias (incluindo Subperícias e Idiomas corrigidos)
@@ -10915,6 +10960,8 @@ html.embed #grid-container > section:first-child > div:first-child{ margin-botto
 .cot-cont button:hover{ border-color:var(--op-ink); }
 .cot-st{ margin-left:auto; font:900 10px 'Inter',sans-serif; letter-spacing:.1em; text-transform:uppercase; padding:4px 8px; border:1px dashed var(--card-border); color:var(--cor-geral); }
 .cot-st.ok{ border-style:solid; border-color:var(--op-ink); background:var(--op-ink); color:var(--bg-paper); }
+.cot-box.cot-pt{ margin-top:8px; }
+.cot-st.cot-legenda{ border:none; padding:0; font-weight:700; letter-spacing:.06em; text-transform:none; font-size:10.5px; }
 body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura .cot-cont button, body.somente-leitura .cot-zerar{ display:none !important; }
 @media (max-width:600px){ .trm-row{ grid-template-columns:minmax(0,1fr) auto 24px; } .trm-tipo{ grid-column:1 / -1; } }
 </style>
@@ -10924,7 +10971,7 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
 <script id="mente-v13">
 // Livro v1.3: Treinamento Cotidiano (aba Traços e Talentos). Fobias/manias ficam no Perfil Psicológico; os títulos viram Lembretes.
 (function(){
-  var COT = { dias: 0, treinos: 0 }, salvarT = null;
+  var COT = { dias: 0, treinos: 0 }, PTS = 0, salvarT = null;
   var leitura = function(){ return document.body.classList.contains('somente-leitura'); };
   function idFicha(){ return new URLSearchParams(location.search).get('id'); }
   function gravar(campos){
@@ -10942,11 +10989,15 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
       + '<span class="cot-cont">Dias da campanha <button type="button" data-cot="dias:-1">−</button><b id="cot-dias">0</b><button type="button" data-cot="dias:1">+</button></span>'
       + '<span class="cot-cont">Dias treinados <button type="button" data-cot="treinos:-1">−</button><b id="cot-treinos">0</b><button type="button" data-cot="treinos:1">+</button></span>'
       + '<span class="cot-st" id="cot-st">—</span>'
-      + '<button type="button" class="cris-btn cot-zerar" style="padding:4px 8px; font-size:10px;" title="Nova campanha: zera a contagem">⟲</button></div>';
+      + '<button type="button" class="cris-btn cot-zerar" style="padding:4px 8px; font-size:10px;" title="Nova campanha: zera a contagem">⟲</button></div>'
+      + '<div class="cot-box cot-pt" title="Pontos de Treinamento (PT): separados dos Graus de Treinamento das perícias. Ganhe e gaste no modo de edição.">'
+      + '<span class="cot-cont">Pontos de Treinamento <button type="button" class="so-edicao" data-pt="-1">−</button><b id="pt-num">0</b><button type="button" class="so-edicao" data-pt="1">+</button></span>'
+      + '<span class="cot-st cot-legenda">1 PT = +1 Grau de Treinamento · 3 PT = +1 Habilidade · 7 PT = Redistribuição</span></div>';
     var ref = document.getElementById('sec-marcas-idade');
     tr.insertBefore(c, ref || null);
     c.addEventListener('click', function(ev){
       var b = ev.target.closest('button'); if (!b || leitura()) return;
+      if (b.dataset.pt) { PTS = Math.max(0, PTS + parseInt(b.dataset.pt)); renderCot(); gravar({ pontosTreino: PTS }); return; }
       if (b.classList.contains('cot-zerar')) { if (confirm('Zerar o treinamento cotidiano (nova campanha)?')) { COT = { dias: 0, treinos: 0 }; renderCot(); gravar({ cotidiano: COT }); } return; }
       var p = (b.dataset.cot || '').split(':'); if (p.length !== 2) return;
       COT[p[0]] = Math.max(0, (parseInt(COT[p[0]]) || 0) + parseInt(p[1]));
@@ -10957,6 +11008,7 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
   function renderCot(){
     var d = document.getElementById('cot-dias'), t = document.getElementById('cot-treinos'), s = document.getElementById('cot-st');
     if (!d) return;
+    var p = document.getElementById('pt-num'); if (p) p.textContent = PTS;
     d.textContent = COT.dias || 0; t.textContent = COT.treinos || 0;
     var ok = COT.dias > 0 && COT.treinos * 2 >= COT.dias;
     s.className = 'cot-st' + (ok ? ' ok' : '');
@@ -10967,6 +11019,7 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
     var id = idFicha(); if (!id || typeof firebase === 'undefined') return;
     firebase.firestore().collection('fichas').doc(id).onSnapshot(function(s){
       var d = s.exists ? s.data() : {}; if (!d) return;
+      PTS = Math.max(0, parseInt(d.pontosTreino) || 0);
       COT = (d.cotidiano && typeof d.cotidiano === 'object') ? { dias: parseInt(d.cotidiano.dias) || 0, treinos: parseInt(d.cotidiano.treinos) || 0 } : { dias: 0, treinos: 0 };
       renderCot();
     }, function(){});
@@ -11269,6 +11322,11 @@ body:not(.ficha-editando) .nome-view{ display:block; }
 #banner-criacao-pericias .pt-ctl button.pt-b{ width:20px !important; height:20px !important; font:900 13px/1 'Inter',sans-serif !important; color:var(--op-ink) !important; border:1px solid var(--card-border) !important; }
 #banner-criacao-pericias .pt-ctl button.pt-b::before{ content:none !important; }
 #banner-criacao-pericias.excedeu{ border-color:var(--op-red) !important; }
+#banner-criacao-pericias .pt-ctl .pt-sep{ opacity:.5; margin:0 1px; }
+#banner-criacao-pericias button.pt-acertar{ width:auto !important; height:auto !important; padding:3px 7px !important; font:700 9px 'Inter',sans-serif !important; letter-spacing:.1em; color:var(--op-red) !important; border:1px dashed var(--op-red) !important; }
+#banner-criacao-pericias button.pt-acertar::before{ content:none !important; }
+#banner-criacao-pericias button.pt-acertar:not(.on){ display:none !important; }
+body.pericias-edit-mode .treino-select.tem-gt{ outline:1px dashed var(--pe-orange); outline-offset:1px; }
 
 /* contador rápido de quantidade (inventário, visualização) */
 /* mesmo desenho dos contadores do Treinamento Cotidiano */
@@ -11336,6 +11394,21 @@ body.somente-leitura .alerta-lucidez button{ display:none; }
 .lemb-form button{ flex:0 0 24px; height:24px; padding:0; border:1px solid var(--card-border); background:transparent; color:var(--op-ink); cursor:pointer; font-weight:900; }
 .lemb-form button:hover{ border-color:var(--op-ink); }
 body.somente-leitura .lemb-add, body.somente-leitura .lemb-chip .x{ display:none !important; }
+/* fora da edição: só usa (marca/desmarca). Adicionar e excluir, só no modo de edição; vazio = some */
+body:not(.ficha-editando) #painel-rastreadores-cena:not(.tem-marcador){ display:none !important; }
+body:not(.ficha-editando) .marc-cena .sc-del, body:not(.ficha-editando) .marc-cena .sc-add-wrap{ display:none !important; }
+body:not(.ficha-editando) .lemb-add, body:not(.ficha-editando) .lemb-chip .x, body:not(.ficha-editando) .lemb-form{ display:none !important; }
+body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
+.lemb-box.no-slot{ border:none; background:none; padding:0; }
+.lemb-box.no-slot .lemb-linha{ min-height:0; }
+.lemb-box.no-slot .lemb-lista{ justify-content:flex-end; }
+/* ficha rápida: insanidade e traumas no topo */
+.fq-op2-mente{ display:flex; flex-wrap:wrap; align-items:baseline; gap:5px 14px; margin-top:7px; }
+.fq-op2-mente:empty{ display:none; }
+.fq2-ins{ display:inline-block; padding:2px 8px 1px; border:2px solid var(--san-purple, #5a3b7a); background:var(--san-purple, #5a3b7a); color:#f3ead8; font:900 10.5px 'Inter',sans-serif; letter-spacing:.12em; transform:rotate(-1.5deg); border-radius:2px; }
+.fq2-trm{ font:14px 'Special Elite',monospace; color:var(--op-ink); border-bottom:1px dotted currentColor; padding-bottom:1px; }
+.fq2-trm i{ font:900 8.5px 'Inter',sans-serif; font-style:normal; letter-spacing:.12em; text-transform:uppercase; margin-right:5px; }
+.fq2-trm.seq i{ color:var(--hp-red, #8b1c1c); } .fq2-trm.fob i{ color:var(--san-purple, #5a3b7a); } .fq2-trm.tra i{ color:var(--op-red, #a11); } .fq2-trm.out i{ color:var(--cor-geral); }
 
 /* Exaustão e Óbito: bolinhas desenhadas e pintadas à caneta no papel */
 .ex-round, .mor-round{ position:relative; width:15px !important; height:15px !important; border:none !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important; }
@@ -11385,10 +11458,10 @@ body.somente-leitura .lemb-add, body.somente-leitura .lemb-chip .x{ display:none
     window.isModoCriacaoAtivo = on;
     var ban = $('banner-criacao-pericias'); if (ban) ban.style.display = on ? 'block' : 'none';
     if (on && typeof window.calcularPontosPericias === 'function') window.calcularPontosPericias();
-    travar(!on);
+    travar(!on); posicionarTraumas();
     if (mudou && opts.render !== false) rerender();
     syncNomeView();
-    if (!on && opts.concluir) gravar({ criacaoConcluida: true });
+    if (!on && opts.concluir) { gravar({ criacaoConcluida: true }); CRIACAO_OK = true; }
   }
   window.setModoEdicaoFicha = setModo;
   window.alternarModoEdicaoFicha = function(){
@@ -11407,21 +11480,86 @@ body.somente-leitura .lemb-add, body.somente-leitura .lemb-chip .x{ display:none
   }
   window.syncNomeView = syncNomeView;
 
-  // ------------------------------------------------------------------ PT (Pontos de Treinamento) somados ao orçamento
-  var PT = 0;
+  // ------------------------------------------------------------------ GRAUS DE TREINAMENTO (só perícias; podem ser + ou −)
+  // Depois que os pontos de criação zeram, cada grau mexido numa perícia conta como Grau de Treinamento (custa 1 por grau, de I→II igual a 0→I).
+  // Os Pontos de Treinamento (PT) ficam separados, na aba Traços e Talentos.
+  var GT_TOTAL = 0, GT_MAP = {}, CRIACAO_OK = false;
   var calcOrig = window.calcularPontosPericias;
+  var ehTreino = function(s){ return s && s.tagName === 'SELECT' && /^(sub-)?treino-/.test(s.id || ''); };
+  var selsTreino = function(){ return Array.prototype.slice.call(document.querySelectorAll('select[id^="treino-"], select[id^="sub-treino-"]')); };
+  var somaGT = function(){ var n = 0; for (var k in GT_MAP) n += (parseInt(GT_MAP[k]) || 0); return n; };
+  var fmtGT = function(n){ return n > 0 ? '+' + n : n < 0 ? '−' + (-n) : '0'; };
+  // pontos de criação: conta cada perícia sem os graus que vieram de treinamento (reaproveita a conta original, com descontos de origem)
+  function criacao(){
+    var mex = [];
+    selsTreino().forEach(function(s){ var g = parseInt(GT_MAP[s.id]) || 0; if (g) { mex.push([s, s.value]); s.value = String(Math.max(0, (parseInt(s.value) || 0) - g)); } });
+    calcOrig();
+    var r = parseInt(($('pts-restantes') || {}).innerText) || 0, t = parseInt(($('pts-total') || {}).innerText) || 0;
+    mex.forEach(function(m){ m[0].value = m[1]; });
+    return { rest: r, tot: t };
+  }
+  function pintarGTnasPericias(){
+    selsTreino().forEach(function(s){
+      var g = parseInt(GT_MAP[s.id]) || 0;
+      s.classList.toggle('tem-gt', !!g);
+      if (g) s.title = 'Inclui ' + fmtGT(g) + ' Grau(s) de Treinamento'; else if (s.title && /Grau\(s\) de Treinamento/.test(s.title)) s.removeAttribute('title');
+    });
+  }
   if (typeof calcOrig === 'function') {
     window.calcularPontosPericias = function(){
-      calcOrig.apply(this, arguments);
-      if (!window.isModoCriacaoAtivo) return;
-      var r = $('pts-restantes'), t = $('pts-total'), e = $('pt-extra'); if (!r || !t) return;
-      var tot = (parseInt(t.innerText) || 0) + PT, rest = (parseInt(r.innerText) || 0) + PT;
-      t.innerText = tot; r.innerText = rest; if (e) e.textContent = PT;
-      r.style.color = rest < 0 ? 'var(--op-red)' : 'inherit'; r.style.fontWeight = rest < 0 ? 'bold' : 'normal';
-      var ban = $('banner-criacao-pericias'); if (ban) { ban.classList.toggle('excedeu', rest < 0); ban.title = rest < 0 ? 'Gastou ' + (-rest) + ' ponto(s) a mais do que tem' : ''; }
+      if (!window.isModoCriacaoAtivo) return calcOrig.apply(this, arguments);
+      var x = criacao(), r = $('pts-restantes'), t = $('pts-total'); if (!r || !t) return;
+      r.innerText = x.rest; t.innerText = x.tot;
+      r.style.color = x.rest < 0 ? 'var(--op-red)' : 'inherit'; r.style.fontWeight = x.rest < 0 ? 'bold' : 'normal';
+      var gr = GT_TOTAL - somaGT(), gR = $('gt-restantes'), gT = $('gt-total');
+      if (gR) { gR.innerText = fmtGT(gr); gR.style.color = gr < 0 ? 'var(--op-red)' : 'inherit'; gR.style.fontWeight = gr < 0 ? 'bold' : 'normal'; }
+      if (gT) gT.innerText = fmtGT(GT_TOTAL);
+      var ac = $('btn-acertar-excesso'); if (ac) ac.classList.toggle('on', x.rest < 0 && CRIACAO_OK);
+      var ban = $('banner-criacao-pericias');
+      if (ban) { ban.classList.toggle('excedeu', x.rest < 0 || gr < 0); ban.title = x.rest < 0 ? 'Gastou ' + (-x.rest) + ' ponto(s) de criação a mais' : gr < 0 ? 'Usou ' + (-gr) + ' Grau(s) de Treinamento a mais do que tem' : ''; }
+      pintarGTnasPericias();
     };
   }
-  window.ajustarPT = function(d){ if (RO) return; PT = Math.max(0, PT + d); gravar({ ptTreino: PT }); window.calcularPontosPericias && window.calcularPontosPericias(); };
+  function salvarGT(){ var m = {}; for (var k in GT_MAP) if (parseInt(GT_MAP[k])) m[k] = parseInt(GT_MAP[k]); GT_MAP = m; gravar({ grausTreinoPericias: m, grausTreino: GT_TOTAL }); }
+  window.ajustarGT = function(d){ if (RO) return; GT_TOTAL += d; salvarGT(); window.calcularPontosPericias && window.calcularPontosPericias(); };
+  // perícia alterada: decide, grau a grau, se sai dos pontos de criação ou vira Grau de Treinamento
+  function rotear(s, a, b){
+    var g = parseInt(GT_MAP[s.id]) || 0, passo = b > a ? 1 : -1, v = a;
+    while (v !== b) {
+      if (passo < 0 && g > 0) g--;            // desfaz um grau de treinamento desta perícia
+      else if (passo > 0 && g < 0) g++;       // recupera um grau perdido
+      else if (CRIACAO_OK) {
+        GT_MAP[s.id] = g; s.value = String(v); var antes = criacao().rest;
+        s.value = String(v + passo); var depois = criacao().rest;
+        if (passo > 0 ? (antes <= 0 || depois < 0) : antes === 0) g += passo;   // criação zerada (ou o grau não cabe): conta como treinamento
+      }
+      v += passo;
+    }
+    s.value = String(b); GT_MAP[s.id] = g; salvarGT();
+  }
+  document.addEventListener('focusin', function(e){ if (ehTreino(e.target)) e.target.dataset.gtAntes = e.target.value; }, true);
+  document.addEventListener('change', function(e){
+    var s = e.target; if (!ehTreino(s)) return;
+    var a = parseInt(s.dataset.gtAntes), b = parseInt(s.value) || 0; s.dataset.gtAntes = s.value;
+    if (RO || !window.fichaEditando || isNaN(a) || a === b) return;
+    rotear(s, a, b);
+  }, true);
+  // fichas antigas (evoluíram antes disso): transforma o excesso de pontos em Graus de Treinamento já usados
+  window.acertarExcessoPericias = function(){
+    if (RO) return;
+    var x = criacao(), conv = 0, guarda = 200;
+    while (x.rest < 0 && guarda-- > 0) {
+      var alvo = null, maior = 0;
+      selsTreino().forEach(function(s){ var c = (parseInt(s.value) || 0) - (parseInt(GT_MAP[s.id]) || 0); if (c > maior) { maior = c; alvo = s; } });
+      if (!alvo) break;
+      GT_MAP[alvo.id] = (parseInt(GT_MAP[alvo.id]) || 0) + 1; conv++; x = criacao();
+    }
+    if (!conv) return;
+    GT_TOTAL += conv; salvarGT(); window.calcularPontosPericias();
+    alert(conv + ' grau(s) acima do orçamento de criação passaram a contar como Graus de Treinamento já usados.');
+  };
+  var resetOrig = window.resetarPericias;
+  if (typeof resetOrig === 'function') window.resetarPericias = function(){ resetOrig.apply(this, arguments); if (selsTreino().every(function(s){ return !(parseInt(s.value) || 0); })) { GT_MAP = {}; salvarGT(); window.calcularPontosPericias(); } };
 
   // ------------------------------------------------------------------ RD
   window.salvarRD = function(v){ gravar({ resistenciaDano: String(v || '').trim() }); };
@@ -11526,11 +11664,23 @@ body.somente-leitura .lemb-add, body.somente-leitura .lemb-chip .x{ display:none
     window.__lembretes = LEMB.slice();
     var l = $('lemb-lista'); if (!l) return;
     var bx = $('lembretes-box'); if (bx) bx.classList.toggle('tem', LEMB.length > 0);
+    setTimeout(posicionarTraumas, 0);
     l.innerHTML = LEMB.map(function(x, i){
       return '<span class="lemb-chip" data-i="' + i + '" data-t="' + slug(x.tipo) + '" title="' + esc(x.tipo + ': ' + x.nome) + ' — toque para ver os detalhes no Perfil Psicológico">'
         + (x.tipo && x.tipo !== 'Outro' ? '<i>' + esc(x.tipo) + '</i>' : '') + '<span>' + esc(x.nome) + '</span><button type="button" class="x" data-x="' + i + '" title="Remover">×</button></span>';
     }).join('');
   }
+  // só um dos dois (marcador de cena ou trauma)? fica no lugar do marcador. Os dois? Marcador lá em cima, traumas embaixo.
+  function posicionarTraumas(){
+    var box = $('lembretes-box'), slot = $('slot-marcadores'), anc = $('lemb-ancora'); if (!box || !slot || !anc) return;
+    var painel = $('painel-rastreadores-cena'), temM = !!(painel && painel.classList.contains('tem-marcador'));
+    var temT = LEMB.length > 0, ed = !!window.fichaEditando, noSlot = !ed && temT && !temM;
+    if (noSlot && box.parentElement !== slot) slot.appendChild(box);
+    else if (!noSlot && box.parentElement === slot) anc.parentElement.insertBefore(box, anc);
+    box.classList.toggle('no-slot', noSlot);
+    anc.parentElement.style.display = (!noSlot && (ed || temT)) ? 'flex' : 'none';
+  }
+  window.posicionarTraumas = posicionarTraumas;
   function salvarLemb(){
     var seq = LEMB.some(function(x){ return x.tipo === 'Sequela' || x.tipo === 'Transtorno'; });
     var c = $('chk-sequela'); if (c) c.checked = seq;
@@ -11579,7 +11729,10 @@ body.somente-leitura .lemb-add, body.somente-leitura .lemb-chip .x{ display:none
 
   // ------------------------------------------------------------------ ligação com o documento da ficha
   function aoCarregar(d){
-    PT = Math.max(0, parseInt(d.ptTreino) || 0); var e = $('pt-extra'); if (e) e.textContent = PT;
+    CRIACAO_OK = d.criacaoConcluida === true;
+    GT_MAP = (d.grausTreinoPericias && typeof d.grausTreinoPericias === 'object') ? d.grausTreinoPericias : {};
+    if (d.grausTreino === undefined && parseInt(d.ptTreino)) { GT_TOTAL = parseInt(d.ptTreino) || 0; gravar({ grausTreino: GT_TOTAL }); }   // o "+PT" antigo era isto
+    else GT_TOTAL = parseInt(d.grausTreino) || 0;
     if (window.isModoCriacaoAtivo && window.calcularPontosPericias) window.calcularPontosPericias();
     var rd = $('rd-personagem'); if (rd && document.activeElement !== rd) rd.value = d.resistenciaDano || '';
     if (Array.isArray(d.lembretes)) { LEMB = d.lembretes.filter(function(x){ return x && x.nome; }).map(function(x){ return { tipo: x.tipo || 'Outro', nome: String(x.nome) }; }); renderLemb(); }
@@ -11591,6 +11744,7 @@ body.somente-leitura .lemb-add, body.somente-leitura .lemb-chip .x{ display:none
     if (RO) document.body.classList.remove('ficha-editando');
     travar(true);
     var dots = $('choque-dots'); if (dots) new MutationObserver(pintarInsanidade).observe(dots, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    var slotM = $('slot-marcadores'); if (slotM) new MutationObserver(function(){ clearTimeout(window.__posT); window.__posT = setTimeout(posicionarTraumas, 30); }).observe(slotM, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
     if (!idF() || typeof firebase === 'undefined') return;
     ref().onSnapshot(function(s){ var d = s.exists ? s.data() : null; if (d) setTimeout(function(){ aoCarregar(d); }, 0); }, function(){});
   }
