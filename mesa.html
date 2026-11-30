@@ -589,7 +589,7 @@
             <p>Perder o <b>máximo do dado</b> num evento força teste de Vontade (DT pela gravidade). Falha: o jogador escolhe ou rola 1d3: 1 Lutar, 2 Fugir, 3 Congelar (sem ações, Defesa nula). Fim de cada turno 1d6: 5–6 retoma o controle. <b>Depois do choque</b>, até o fim da cena (ou até um aliado acalmar com Persuasão): tremores, hiperventilação ou visão de túnel.</p>
             <h4>Traumas</h4>
             <p>Fobia, Mania ou Transtorno. <b>Temporário:</b> some ao fim de uma Terapia em que a Lucidez atual fique acima da metade da máxima. <b>Permanente:</b> nunca vai embora por completo.</p>
-            <h4>Fases da loucura</h4>
+            <h4>Fases da insanidade</h4>
             <ul>
                 <li><b>1. Indefinida:</b> LUC atual na metade da máxima atual → Trauma Temporário (em geral Fobia ou Mania; exposição à fobia pede Resiliência ou choque).</li>
                 <li><b>2. Estrutural:</b> LUC máxima corroída até a metade da inicial → Trauma Permanente (em geral um Transtorno).</li>
@@ -850,7 +850,10 @@
             defesa, esquiva: defesa + tr('Reflexos') + num(m.bonusEsquiva), bloqueio: defesa + tr('Fortitude') + num(m.bonusBloqueio),
             desloc: m.deslocamento || '', agi: attr.agi, von: attr.von, pro: tr('Proatividade') + bo('Proatividade'),
             conds, exaustao, obitos: m.obitoAtivo ? num(m.obitoNivel) : 0, nex: raw.nex || '', hexatombe: !!hx, membros: membrosFeridos(m),
-            traumas: Array.isArray(raw.traumas) ? raw.traumas.filter(t => t && (t.nome || t.tipo)) : [], sequela: m.condSequela ? (m.descSequela || 'Sequela') : '',
+            traumas: Array.isArray(raw.lembretes) ? [] : (Array.isArray(raw.traumas) ? raw.traumas.filter(t => t && (t.nome || t.tipo)) : []),
+            lembretes: Array.isArray(raw.lembretes) ? raw.lembretes.filter(x => x && x.nome) : null,
+            sequela: (!Array.isArray(raw.lembretes) && m.condSequela) ? (m.descSequela || 'Sequela') : '',
+            rd: String(raw.resistenciaDano || '').trim(),
             loucura: m.choqueAtivo ? num(m.choqueNivel) : 0
         };
     }
@@ -1477,14 +1480,15 @@
             + (v.obitos ? `<span class="cond leve" title="Marcadores de morte: +2 cada na DT inicial da Salvaguarda">✝ ${v.obitos}</span>` : '')
             + (v.traumas && v.traumas.length ? `<span class="cond leve trauma" title="${esc(v.traumas.map(t => `${t.tipo}${t.perm ? ' (permanente)' : ' (temporário)'}: ${t.nome || '—'}`).join('\n'))}">🧠 ${v.traumas.length} trauma${v.traumas.length > 1 ? 's' : ''}</span>` : '')
             + (v.sequela ? `<span class="cond leve" title="${esc(v.sequela)}">Sequela</span>` : '')
-            + (v.loucura ? `<span class="cond leve trauma" title="Fase da loucura marcada na ficha">🌀 ${['', 'Indefinida', 'Estrutural', 'Permanente'][v.loucura] || ''}</span>` : '')
+            + (v.lembretes && v.lembretes.length ? `<span class="cond leve trauma" title="${esc(v.lembretes.map(x => (x.tipo && x.tipo !== 'Outro' ? x.tipo + ': ' : '') + x.nome).join('\n'))}">🧠 ${v.lembretes.length === 1 ? esc(v.lembretes[0].nome) : v.lembretes.length + ' lembretes'}</span>` : '')
+            + (v.loucura ? `<span class="cond leve trauma" title="Insanidade marcada na ficha">🌀 Insanidade ${['', 'Indefinida', 'Estrutural', 'Permanente'][v.loucura] || ''}</span>` : '')
             + (v.membros || []).map(x => `<span class="cond leve${x.e === 'decepado' ? ' decepado' : ''}" title="${x.e === 'decepado' ? 'Membro decepado/destruído' : 'Membro lesionado: penalidades do local até ser tratado'}">🦴 ${esc(x.n)}${x.e === 'decepado' ? ' ✕' : ''}</span>`).join('')
             + (editavel ? `<button type="button" class="cond add" data-cond-add="${v.col}:${esc(v.id)}" title="Marcar condição">+ condição</button>` : '');
         const caido = v.pvMax > 0 && v.pv <= 0;
         let barras = barra('pv', v.pv, v.pvMax, 'PV');
         if (v.col === 'fichas') barras += `<div class="barras-duas">${barra('luc', v.luc, v.lucMax, 'LUC', true)}${barra('pf', v.pf, v.pfMax, 'FÔL', true)}</div>`;
         else if (v.mostraLuc || v.mostraPf) barras += `<div class="barras-duas">${v.mostraLuc ? barra('luc', v.luc, v.lucMax, 'LUC', true) : '<span></span>'}${v.mostraPf ? barra('pf', v.pf, v.pfMax, 'ESF', true) : ''}</div>`;
-        const nums = `<div class="ent-num"><span>DEF<b>${v.defesa}</b></span><span>ESQ<b>${v.esquiva}</b></span><span>BLQ<b>${v.bloqueio}</b></span>${v.desloc ? `<span>DESL<b>${esc(String(v.desloc).split('|')[0].trim())}</b></span>` : ''}${v.col === 'fichas' && v.nex ? `<span>EXP<b>${esc(v.nex)}</b></span>` : ''}</div>`;
+        const nums = `<div class="ent-num"><span>DEF<b>${v.defesa}</b></span><span>ESQ<b>${v.esquiva}</b></span><span>BLQ<b>${v.bloqueio}</b></span>${v.rd ? `<span title="Resistência a Dano">RD<b>${esc(v.rd)}</b></span>` : ''}${v.desloc ? `<span>DESL<b>${esc(String(v.desloc).split('|')[0].trim())}</b></span>` : ''}${v.col === 'fichas' && v.nex ? `<span>EXP<b>${esc(v.nex)}</b></span>` : ''}</div>`;
         const extras = v.col === 'ameacas' ? [v.resist && `Resist.: ${v.resist}`, v.vuln && `Vulner.: ${v.vuln}`, v.imun && `Imune: ${v.imun}`, v.presenca && `Presença: ${v.presenca}`].filter(Boolean) : [];
         let alerta = caido ? (v.conds.includes('Morrendo') ? `💀 Morrendo — Salvaguarda DT ${dtSalvaguarda(v, Math.max(1, num(COMB.rodadaAtual) || 1))}` : '⛔ Abatido') : '';
         if (!alerta && v.col === 'fichas' && v.lucMax > 0) {   // fases da loucura (livro v1.3)
