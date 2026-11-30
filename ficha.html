@@ -2610,8 +2610,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
 
         <div style="display: flex; gap: 15px; margin-top: 20px;">
             <div id="lembretes-box" class="lemb-box">
-                <div class="lemb-topo"><span class="lemb-titulo" title="Só os títulos ficam aqui; os detalhes moram no Perfil Psicológico">LEMBRETES</span><button type="button" class="lemb-add" id="lemb-add" title="Adicionar lembrete (sequela, fobia, mania, transtorno...)">+</button></div>
-                <div class="lemb-lista" id="lemb-lista"></div>
+                <div class="lemb-linha"><span class="lemb-titulo" title="Só os títulos ficam aqui; os detalhes moram no Perfil Psicológico">TRAUMAS</span><div class="lemb-lista" id="lemb-lista"></div><button type="button" class="lemb-add" id="lemb-add" title="Adicionar trauma (sequela, fobia, mania, transtorno...)">+</button></div>
                 <div class="lemb-form" id="lemb-form"><select id="lemb-tipo"><option>Sequela</option><option>Fobia</option><option>Mania</option><option>Transtorno</option><option>Outro</option></select><input type="text" id="lemb-nome" placeholder="Título curto..." maxlength="48"><button type="button" id="lemb-ok" title="Adicionar">✔</button><button type="button" id="lemb-cancel" title="Cancelar">×</button></div>
             </div>
             <div style="display:none">
@@ -2789,8 +2788,8 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
                         <option value="-2">Pobretão</option><option value="-1">Pobre</option><option value="0">Médio</option><option value="1">Abastado</option><option value="2">Rico</option>
                         <option value="outro" class="so-edicao-opt">✎ Exceção…</option>
                     </select>
-                    <input type="text" id="nivel-credito-txt" placeholder="Ex.: Ricasso" title="Só com permissão do mestre" style="display:none; margin-top:6px; font-size:15px" onchange="escreverNivelCredito(this.value)">
-                    <input type="hidden" id="nivel-credito" value="-1">
+                    <input type="text" id="nivel-credito-txt" placeholder="Nome da exceção (ex.: Ricasso)" title="Só com permissão do mestre. Ricasso já vem com valores; qualquer outro nome você preenche dinheiro e patrimônio à mão." style="display:none; margin-top:6px; font-size:15px" onchange="escreverNivelCredito(this.value)">
+                    <input type="hidden" id="nivel-credito" value="-1"><input type="hidden" id="nivel-credito-nome" value="">
                 </div>
                 <div><label>DINHEIRO ATUAL</label><input type="text" id="dinheiro-especie" onchange="salvarFicha();" value="R$ 0"></div>
                 <div><label>PATRIMÔNIO</label><input type="text" id="fundo-gastos" onchange="salvarFicha();" value="R$ 0"></div>
@@ -3430,8 +3429,9 @@ let filtroSubAtualAtaques = 'Todos';
         if (!sel || !txt) return;
         n = parseInt(n); if (isNaN(n)) n = -1;
         sel.querySelectorAll('option[data-exc]').forEach(o => o.remove());
-        if (!(n >= -2 && n <= 2)) {   // exceção (ex.: Ricasso): vira uma opção com nome, igual às outras
-            const o = document.createElement('option'); o.value = String(n); o.textContent = nomeNivelCredito(n); o.dataset.exc = '1';
+        if (!(n >= -2 && n <= 2)) {   // exceção (ex.: Ricasso ou um nome livre): vira uma opção com nome, igual às outras
+            const nomeLivre = (document.getElementById('nivel-credito-nome')?.value || '').trim();
+            const o = document.createElement('option'); o.value = String(n); o.textContent = n === NC_EXC ? (nomeLivre || 'Exceção') : nomeNivelCredito(n); o.dataset.exc = '1';
             sel.insertBefore(o, sel.querySelector('option[value="outro"]'));
         }
         sel.value = String(n); txt.style.display = 'none'; txt.value = '';
@@ -3439,16 +3439,18 @@ let filtroSubAtualAtaques = 'Todos';
     window.escolherNivelCredito = function(v) {
         const txt = document.getElementById('nivel-credito-txt');
         if (v === 'outro') { txt.style.display = ''; txt.value = ''; txt.focus(); txt.onblur = () => { if (!txt.value.trim()) mostrarNivelCredito(document.getElementById('nivel-credito').value); }; return; }
-        document.getElementById('nivel-credito').value = v;
+        if (String(v) === String(NC_EXC)) { mostrarNivelCredito(v); return; }   // exceção livre já escolhida: não mexe nos valores
+        document.getElementById('nivel-credito').value = v; document.getElementById('nivel-credito-nome').value = '';
         mostrarNivelCredito(v); atualizarCredito(); salvarFicha();
     };
+    const NC_EXC = 9;   // exceção com nome livre: dinheiro e patrimônio são digitados à mão
     window.escreverNivelCredito = function(t) {
-        const n = lerNivelCredito(t), oculto = document.getElementById('nivel-credito');
-        if (n === null) {
-            alert('Escreva um destes níveis: Pobretão, Pobre, Médio, Abastado, Rico — ou Ricasso (exceção, só com permissão do mestre).');
-            mostrarNivelCredito(oculto.value); return;
-        }
-        oculto.value = n; mostrarNivelCredito(n); atualizarCredito(); salvarFicha();
+        const oculto = document.getElementById('nivel-credito'), nome = document.getElementById('nivel-credito-nome');
+        t = String(t || '').trim();
+        if (!t) { mostrarNivelCredito(oculto.value); return; }
+        const n = lerNivelCredito(t);
+        if (n === null) { oculto.value = NC_EXC; nome.value = t.slice(0, 30); mostrarNivelCredito(NC_EXC); salvarFicha(); return; }
+        nome.value = ''; oculto.value = n; mostrarNivelCredito(n); atualizarCredito(); salvarFicha();   // nível conhecido (ex.: Ricasso): valores prontos
     };
 
     function atualizarCredito() {
@@ -4046,7 +4048,7 @@ let filtroSubAtualAtaques = 'Todos';
             if (d.ressonancia) document.getElementById('grau-ressonancia').value = d.ressonancia; 
             else { let gC = "1º Grau"; if (nx === 0) gC = "Nulo"; else if (nx >= 5 && nx <= 20) gC = "1º Grau"; else if (nx >= 25 && nx <= 40) gC = "2º Grau"; else if (nx >= 45 && nx <= 60) gC = "3º Grau"; else if (nx >= 65 && nx <= 80) gC = "4º Grau"; else if (nx >= 85 && nx <= 99) gC = "5º Grau"; else if (nx >= 100) gC = "I̵̒̅ͅṃ̴̢͇̿̔͒͝e̷̹̩̲͈̋͊n̵̥̔͛̚ṡ̷̻͟ͅu̵̳̪̯͡r̷̡̬̯̲̱̃̓͛͘̕á̵̪͇͇͈̋̑͜͝͝v̴̛̲̰̬̅̔̈e̴̫̩͎̖͆̇͝l̷̪͍̎̽͘͡"; document.getElementById('grau-ressonancia').value = gC; }
             if (typeof forcarAtualizacaoRessonancia === 'function') forcarAtualizacaoRessonancia();
-            document.getElementById('nivel-credito').value = d.nivelCredito !== undefined ? d.nivelCredito : -1; mostrarNivelCredito(document.getElementById('nivel-credito').value); document.getElementById('fundo-gastos').value = d.fundoGastos || "R$ 0"; document.getElementById('dinheiro-especie').value = d.dinheiroEspecie || "R$ 0"; document.getElementById('patrimonio-recursos').value = d.patrimonioRecursos || "R$ 0";
+            document.getElementById('nivel-credito').value = d.nivelCredito !== undefined ? d.nivelCredito : -1; document.getElementById('nivel-credito-nome').value = d.nivelCreditoNome || d_raw.nivelCreditoNome || ''; mostrarNivelCredito(document.getElementById('nivel-credito').value); document.getElementById('fundo-gastos').value = d.fundoGastos || "R$ 0"; document.getElementById('dinheiro-especie').value = d.dinheiroEspecie || "R$ 0"; document.getElementById('patrimonio-recursos').value = d.patrimonioRecursos || "R$ 0";
 
             let pLoad = hF ? (d_raw.pericias_hexa || d_raw.pericias || {}) : (d_raw.pericias || {});
             nomesPericias.forEach(p => {
@@ -4231,7 +4233,7 @@ let filtroSubAtualAtaques = 'Todos';
             exaustaoAtiva: window.isExaustaoActive, exaustaoNivel: exR,
             
             revelado: isRevelado, hexatombe: isHexatombe, extremos: isExtremos, restricao: isRestricao,
-            nivelCredito: valNC, fundoGastos: document.getElementById('fundo-gastos').value, dinheiroEspecie: document.getElementById('dinheiro-especie').value, patrimonioRecursos: document.getElementById('patrimonio-recursos').value,
+            nivelCredito: valNC, nivelCreditoNome: valNC === 9 ? (document.getElementById('nivel-credito-nome').value || '') : '', fundoGastos: document.getElementById('fundo-gastos').value, dinheiroEspecie: document.getElementById('dinheiro-especie').value, patrimonioRecursos: document.getElementById('patrimonio-recursos').value,
             campanhaId: document.getElementById('campanhaId-config').value
         };
         
@@ -4254,7 +4256,7 @@ let filtroSubAtualAtaques = 'Todos';
             window.__hexResourceTracker = { vida: iV, san: iS, pe: iP };
             rU.hexatombe_data.hexatombe_current_original = window.__hexBaseline;
             rU.hexatombe_data.hexatombe_subtractions = { ...window.__hexSubtractions };
-            rU.agi = pl.agi; rU.for = pl.for; rU.sag = pl.sag; rU.von = pl.von; rU.vig = pl.vig; rU.pericias_hexa = pO; rU.origem = pl.origem; rU.nivelCredito = pl.nivelCredito; rU.fundoGastos = pl.fundoGastos; rU.dinheiroEspecie = pl.dinheiroEspecie; rU.patrimonioRecursos = pl.patrimonioRecursos; } 
+            rU.agi = pl.agi; rU.for = pl.for; rU.sag = pl.sag; rU.von = pl.von; rU.vig = pl.vig; rU.pericias_hexa = pO; rU.origem = pl.origem; rU.nivelCredito = pl.nivelCredito; rU.nivelCreditoNome = pl.nivelCreditoNome; rU.fundoGastos = pl.fundoGastos; rU.dinheiroEspecie = pl.dinheiroEspecie; rU.patrimonioRecursos = pl.patrimonioRecursos; } 
         else { rU = { ...pl, ...rU }; rU.vidaAtual = iV; rU.sanAtual = iS; rU.peAtual = iP; rU.pericias = pO; }
         db.collection("fichas").doc(atual).update(rU); recalcularBases();
     }
@@ -4893,7 +4895,12 @@ let filtroSubAtualAtaques = 'Todos';
                 if(invArmas) {
                     const iO_inv = menusAbertos.has('inv-atq-' + id);
                     const catInv = (cat === 'Anômalo') ? 'Anômalo' : 'Arma';
-                    invArmas.innerHTML += `
+                    if (!window.fichaEditando) {
+                        const kA = 'invatq-' + id, abA = menusAbertos.has('sv-' + kA), prA = parseInt(a.pressao) || 0;
+                        invArmas.innerHTML += `<div class="d-rit item-card inv-arma-ghost${abA ? ' aberto' : ''}" id="sv-${kA}" data-categoria="${catInv}" style="border-left-color:var(--op-ink)"><div class="d-rit-h" onclick="subToggleV('${kA}')"><span style="color:var(--op-ink)">⚔️ ${ritEsc(a.nome || 'Arma')}${prA ? `<span class="d-custo">Pressão ${prA}</span>` : ''}</span><span class="d-rit-dir"><span class="rit-badges"><span class="rit-badge">${catInv}</span></span><i>▸</i></span></div>
+                        <div class="d-rit-b" id="svb-${kA}" style="display:${abA ? 'block' : 'none'}"><p>Arma equipada: dano, bônus e munição ficam na aba <b>COMBATE</b>.</p>
+                        <div class="rit-botoes"><button class="cris-btn" style="border-color:var(--san-purple) !important; color:var(--san-purple) !important; font-weight: bold;" onclick="event.stopPropagation(); abrirModalTransferencia('${id}', 'ataques')">TRANSFERIR ARMA</button></div></div></div>`;
+                    } else invArmas.innerHTML += `
                     <div class="ritual-card item-card" data-categoria="${catInv}" style="border-left-color: var(--op-ink); background: rgba(0,0,0,0.05);">
                         <div class="card-header" onclick="toggleElem('inv-atq-${id}')" style="opacity: 0.55; filter: grayscale(50%);">
                             <span style="color:var(--op-ink); font-weight:900">⚔️ ${a.nome || 'Arma'}</span>
@@ -10787,6 +10794,11 @@ body.somente-leitura .marca-op{ pointer-events:none; }
 /* telas largas: o botão de voltar não precisa ocupar uma linha inteira */
 @media (min-width:1201px){
   #grid-container > section:first-of-type > div:first-child{ margin-bottom:6px !important; }
+  #grid-container > section:first-of-type > .profile-flex{ margin-bottom:8px !important; }
+}
+/* tablet deitado / notebook (até ~1450px): sem rolagem lateral e com menos margem em cima */
+@media (min-width:1201px) and (max-width:1450px){
+  .grid-container{ min-width:0 !important; padding:28px 26px 40px !important; grid-template-columns:470px minmax(0, 1fr) !important; column-gap:30px !important; }
 }
 /* ---- painel do jogador na cena: consulta + relógio de tensão ---- */
 #mesa-jog-dock{ display:none; position:fixed; left:14px; bottom:14px; z-index:9997; flex-direction:column; align-items:flex-start; gap:8px; max-width:calc(100vw - 28px); }
@@ -11259,12 +11271,16 @@ body:not(.ficha-editando) .nome-view{ display:block; }
 #banner-criacao-pericias.excedeu{ border-color:var(--op-red) !important; }
 
 /* contador rápido de quantidade (inventário, visualização) */
-.qtd-step{ display:inline-flex; align-items:center; margin-right:8px; border:1px solid var(--card-border); border-radius:2px; height:22px; vertical-align:middle; background:var(--bg-paper); }
-.qtd-step button{ width:22px; height:20px; padding:0; border:none; background:transparent; color:var(--op-ink); font:900 13px/1 'Inter',sans-serif; cursor:pointer; }
-.qtd-step button:hover{ background:var(--op-ink); color:var(--bg-paper); }
-.qtd-step b{ min-width:20px; padding:0 3px; text-align:center; font:14px/20px 'Special Elite',monospace; color:var(--op-ink); border-left:1px dotted var(--card-border); border-right:1px dotted var(--card-border); }
+/* mesmo desenho dos contadores do Treinamento Cotidiano */
+.qtd-step{ display:inline-flex; align-items:center; gap:6px; margin-right:12px; vertical-align:middle; }
+.qtd-step button{ width:24px; height:24px; padding:0; border:1px solid var(--card-border); background:transparent; color:var(--op-ink); font-weight:900; cursor:pointer; }
+.qtd-step button:hover{ border-color:var(--op-ink); }
+.qtd-step b{ min-width:22px; text-align:center; font:18px 'Special Elite',monospace; color:var(--op-ink); }
 .qtd-step.zerado b{ color:var(--op-red); }
 body.somente-leitura .qtd-step button{ display:none; }
+@media (max-width:600px){ .d-rit-h:has(.qtd-step) .d-custo{ display:none; } .qtd-step{ gap:4px; margin-right:8px; } .qtd-step button{ width:22px; height:22px; } }
+.inv-arma-ghost{ opacity:.6; }
+.inv-arma-ghost:hover, .inv-arma-ghost.aberto{ opacity:.85; }
 .rit-badge.rit-badge-dg{ background:transparent !important; color:var(--cor-geral) !important; border:1px dashed var(--card-border) !important; font-style:italic; }
 
 /* RD */
@@ -11294,32 +11310,44 @@ body.somente-leitura .qtd-step button{ display:none; }
 @keyframes alertaLuc{ 0%,100%{ box-shadow:0 0 0 0 rgba(102,51,153,0); } 40%{ box-shadow:0 0 0 4px rgba(102,51,153,.35); } }
 body.somente-leitura .alerta-lucidez button{ display:none; }
 
-/* LEMBRETES (no lugar da caixa de Sequela) */
-.lemb-box{ flex:1; background:var(--card-bg); border:1px solid var(--card-border); padding:8px 10px; border-radius:2px; box-sizing:border-box; }
-.lemb-topo{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.lemb-titulo{ font:900 10px 'Inter',sans-serif; letter-spacing:.14em; color:var(--cor-geral); cursor:help; }
-.lemb-add{ width:22px; height:22px; padding:0; border:1px dashed var(--op-ink); background:transparent; color:var(--op-ink); font:900 14px/1 'Inter',sans-serif; cursor:pointer; border-radius:2px; }
-.lemb-add:hover{ background:var(--op-ink); color:var(--bg-paper); }
-.lemb-lista{ display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
-.lemb-lista:empty::before{ content:"Nenhum. Sequelas, fobias e manias aparecem aqui como lembrete."; font:italic 11px Georgia,serif; color:var(--cor-geral); opacity:.7; }
-.lemb-chip{ display:inline-flex; align-items:center; gap:5px; max-width:100%; padding:2px 4px 2px 6px; border:1px solid var(--op-ink); border-left-width:3px; border-radius:2px; background:var(--bg-paper); font:13px/1.25 'Special Elite',monospace; color:var(--op-ink); cursor:pointer; }
-.lemb-chip i{ font:900 8.5px 'Inter',sans-serif; font-style:normal; letter-spacing:.1em; text-transform:uppercase; color:var(--cor-geral); }
+/* TRAUMAS (títulos; no lugar da caixa de Sequela) */
+.lemb-box{ flex:1; background:var(--card-bg); border:1px solid var(--card-border); padding:7px 10px; border-radius:2px; box-sizing:border-box; }
+.lemb-linha{ display:flex; align-items:center; gap:8px; min-height:26px; }
+.lemb-titulo{ font:900 10px 'Inter',sans-serif; letter-spacing:.14em; color:var(--cor-geral); cursor:help; white-space:nowrap; }
+.lemb-box.tem .lemb-titulo{ display:none; }
+.lemb-lista{ flex:1; min-width:0; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 16px; }
+.lemb-add{ flex:0 0 24px; width:24px; height:24px; padding:0; margin-left:auto; align-self:flex-start; border:1px solid var(--card-border); background:transparent; color:var(--op-ink); font-weight:900; cursor:pointer; }
+.lemb-add:hover{ border-color:var(--op-ink); }
+.lemb-chip{ display:inline-flex; align-items:baseline; gap:6px; max-width:100%; padding:1px 1px 2px; border-bottom:1px dotted var(--card-border); font:15px/1.3 'Special Elite',monospace; color:var(--op-ink); cursor:pointer; }
+.lemb-chip i{ font:900 8.5px 'Inter',sans-serif; font-style:normal; letter-spacing:.12em; text-transform:uppercase; color:var(--cor-geral); }
 .lemb-chip span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.lemb-chip .x{ border:none; background:none; color:var(--cor-geral); cursor:pointer; font-size:13px; padding:0 2px; }
-.lemb-chip .x:hover{ color:var(--op-red); }
-.lemb-chip[data-t="sequela"]{ border-left-color:var(--hp-red); }
-.lemb-chip[data-t="fobia"], .lemb-chip[data-t="mania"]{ border-left-color:var(--san-purple); }
-.lemb-chip[data-t="transtorno"]{ border-left-color:var(--op-red); }
+.lemb-chip:hover span{ color:var(--op-red); }
+.lemb-chip .x{ border:none; background:none; color:var(--cor-geral); cursor:pointer; font-size:13px; line-height:1; padding:0 1px; opacity:.6; }
+.lemb-chip .x:hover{ color:var(--op-red); opacity:1; }
+.lemb-chip[data-t="sequela"] i{ color:var(--hp-red); }
+.lemb-chip[data-t="fobia"] i, .lemb-chip[data-t="mania"] i{ color:var(--san-purple); }
+.lemb-chip[data-t="transtorno"] i{ color:var(--op-red); }
 .lemb-form{ display:none; gap:5px; margin-top:7px; align-items:center; }
 .lemb-form.on{ display:flex; }
 .lemb-form select, .lemb-form input{ background:transparent; border:none; border-bottom:1px dotted var(--card-border); color:var(--op-ink); font:13px 'Special Elite',monospace; padding:4px 2px; outline:none; min-width:0; }
 .lemb-form select{ flex:0 0 auto; font:700 10px 'Inter',sans-serif; text-transform:uppercase; }
 .lemb-form select option{ background:var(--bg-paper); color:var(--op-ink); }
 .lemb-form input{ flex:1; }
-.lemb-form button{ flex:0 0 24px; height:24px; padding:0; border:1px solid var(--card-border); background:transparent; color:var(--op-ink); cursor:pointer; border-radius:2px; }
+.lemb-form button{ flex:0 0 24px; height:24px; padding:0; border:1px solid var(--card-border); background:transparent; color:var(--op-ink); cursor:pointer; font-weight:900; }
 .lemb-form button:hover{ border-color:var(--op-ink); }
 body.somente-leitura .lemb-add, body.somente-leitura .lemb-chip .x{ display:none !important; }
+
+/* Exaustão e Óbito: bolinhas desenhadas e pintadas à caneta no papel */
+.ex-round, .mor-round{ position:relative; width:15px !important; height:15px !important; border:none !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important; }
+.ex-round{ --tinta:var(--pe-orange); } .mor-round{ --tinta:var(--hp-red); }
+#ex-1, #ob-1{ --giro:8deg; } #ex-2, #ob-2{ --giro:52deg; } #ex-3, #ob-3{ --giro:-31deg; }
+.ex-round::before, .mor-round::before{ content:""; position:absolute; inset:0; border:1.4px solid var(--tinta); border-radius:54% 46% 57% 43% / 46% 56% 44% 54%; transform:rotate(var(--giro, 0deg)); filter:url(#caneta-tremida); opacity:.92; }
+.ex-round.active::after, .mor-round.active::after{ content:""; position:absolute; inset:-1px; border-radius:50% 45% 55% 48% / 52% 47% 53% 46%; transform:rotate(var(--giro, 0deg)) scale(1.02);
+  background-image:repeating-linear-gradient(-58deg, var(--tinta) 0 1.25px, transparent 1.25px 2.5px), repeating-linear-gradient(31deg, var(--tinta) 0 .9px, transparent .9px 3.1px);
+  filter:url(#caneta-tremida); opacity:.88; }
+.ex-round:hover::before, .mor-round:hover::before{ border-width:1.8px; }
 </style>
+<svg width="0" height="0" style="position:absolute; pointer-events:none;" aria-hidden="true"><filter id="caneta-tremida" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.16" numOctaves="2" seed="4" result="r"/><feDisplacementMap in="SourceGraphic" in2="r" scale="1.7" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <script id="edicao-v13">
 (function(){
   var $ = function(i){ return document.getElementById(i); };
@@ -11333,7 +11361,7 @@ body.somente-leitura .lemb-add, body.somente-leitura .lemb-chip .x{ display:none
   // ------------------------------------------------------------------ modo de edição universal
   // travados fora da edição (o que varia na campanha — barras, dinheiro, patrimônio, quantidades, RD, lembretes — continua livre)
   var TRAVAR = ['nome-personagem','idade-personagem','origem-personagem','classe-personagem','attr-agi','attr-for','attr-sag','attr-von','attr-vig',
-    'vida-max','san-max','pe-max','nivel-personagem','deslocamento-personagem','nivel-credito-sel','bonus-defesa','bonus-bloqueio','bonus-esquiva','bonus-dt'];
+    'vida-max','san-max','pe-max','nivel-personagem','deslocamento-personagem','nivel-credito-sel','bonus-defesa','bonus-bloqueio','bonus-esquiva','bonus-dt','grau-ressonancia'];
   function travar(sim){
     TRAVAR.forEach(function(k){
       var el = $(k); if (!el) return;
@@ -11412,7 +11440,7 @@ body.somente-leitura .lemb-add, body.somente-leitura .lemb-chip .x{ display:none
     window.isChoqueActive = n > 0;
     for (var i = 1; i <= 3; i++) { var e = $('ch-' + i); if (e) e.classList.toggle('active', n > 0 && i <= n); }
     var b = $('btn-choque'); if (b) b.classList.toggle('btn-active', n > 0);
-    pintarInsanidade(); fecharMenu();
+    pintarInsanidade(); fecharMenu(); alertaLucidez();
     if (typeof salvarFicha === 'function') salvarFicha();
   }
   window.marcarInsanidade = marcarInsanidade;
@@ -11442,7 +11470,8 @@ body.somente-leitura .lemb-add, body.somente-leitura .lemb-chip .x{ display:none
     if (n === 0) { box.className = 'alerta-lucidez'; box.innerHTML = ''; nivelLuc = 0; return; }
     var txt = n === 2 ? '⚠ Lucidez zerada — Insanidade Permanente' : '⚠ Lucidez na metade — Insanidade Indefinida';
     var alvo = n === 2 ? 3 : 1;
-    box.innerHTML = '<span>' + txt + '</span>' + (f < alvo ? '<button type="button" onclick="window.marcarInsanidade(' + alvo + ')">MARCAR</button>' : '');
+    if (f >= alvo) { box.className = 'alerta-lucidez'; box.innerHTML = ''; nivelLuc = n; return; }   // já marcada: o aviso some
+    box.innerHTML = '<span>' + txt + '</span><button type="button" onclick="window.marcarInsanidade(' + alvo + ')">MARCAR</button>';
     var subiu = nivelLuc >= 0 && n > nivelLuc;
     box.className = 'alerta-lucidez on' + (n === 2 ? ' zero' : '') + (subiu ? ' pisca' : '');
     nivelLuc = n;
@@ -11458,6 +11487,28 @@ body.somente-leitura .lemb-add, body.somente-leitura .lemb-chip .x{ display:none
       if (i >= 0) { clearTimeout(morrT); morrT = setTimeout(function(){ var j = window.statusAcumulados.indexOf('Morrendo'); if (j >= 0 && !pvZero() && window.removerStatus) window.removerStatus(j); }, 400); }
     }
   }
+  // Dano Massivo: a Vitalidade cai metade ou mais da máxima de uma vez só (valor digitado ou um único clique) -> Machucado
+  function marcarMachucado(){ var l = window.statusAcumulados || []; if (l.indexOf('Machucado') < 0 && window.adicionarStatus) window.adicionarStatus('Machucado'); }
+  function danoMassivo(antes, depois){ var m = nums('vida').m; return m > 0 && !isNaN(antes) && (antes - depois) >= m / 2; }
+  var ajOrig = window.ajustar;
+  if (typeof ajOrig === 'function') {
+    window.ajustar = function(t, v){
+      var antes = t === 'vida' ? nums('vida').c : NaN;
+      var r = ajOrig.apply(this, arguments);
+      if (t === 'vida' && v < 0 && !RO && danoMassivo(antes, nums('vida').c)) marcarMachucado();
+      return r;
+    };
+  }
+  function ligarDanoMassivo(){
+    var vi = $('vida-atual'); if (!vi || vi.dataset.dm) return; vi.dataset.dm = '1';
+    vi.addEventListener('focus', function(){ vi.dataset.antes = vi.value; });
+    vi.addEventListener('change', function(){
+      var a = parseFloat(vi.dataset.antes), d = parseFloat(vi.value) || 0;
+      if (!RO && danoMassivo(a, d)) marcarMachucado();
+      vi.dataset.antes = vi.value;
+    });
+  }
+
   var asvOrig = window.atualizarStatusVisual;
   if (typeof asvOrig === 'function') {
     window.atualizarStatusVisual = function(t){
@@ -11474,9 +11525,10 @@ body.somente-leitura .lemb-add, body.somente-leitura .lemb-chip .x{ display:none
   function renderLemb(){
     window.__lembretes = LEMB.slice();
     var l = $('lemb-lista'); if (!l) return;
+    var bx = $('lembretes-box'); if (bx) bx.classList.toggle('tem', LEMB.length > 0);
     l.innerHTML = LEMB.map(function(x, i){
       return '<span class="lemb-chip" data-i="' + i + '" data-t="' + slug(x.tipo) + '" title="' + esc(x.tipo + ': ' + x.nome) + ' — toque para ver os detalhes no Perfil Psicológico">'
-        + (x.tipo && x.tipo !== 'Outro' ? '<i>' + esc(x.tipo) + '</i>' : '') + '<span>' + esc(x.nome) + '</span><button type="button" class="x" data-x="' + i + '" title="Remover lembrete">×</button></span>';
+        + (x.tipo && x.tipo !== 'Outro' ? '<i>' + esc(x.tipo) + '</i>' : '') + '<span>' + esc(x.nome) + '</span><button type="button" class="x" data-x="' + i + '" title="Remover">×</button></span>';
     }).join('');
   }
   function salvarLemb(){
@@ -11511,7 +11563,7 @@ body.somente-leitura .lemb-add, body.somente-leitura .lemb-chip .x{ display:none
     $('lemb-nome').addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); confirmar(); } else if (e.key === 'Escape') abrirForm(false); });
     $('lemb-lista').addEventListener('click', function(e){
       var x = e.target.closest('[data-x]');
-      if (x) { e.stopPropagation(); if (RO) return; var i = parseInt(x.dataset.x); if (LEMB[i] && confirm('Remover o lembrete "' + LEMB[i].nome + '"?')) { LEMB.splice(i, 1); salvarLemb(); } return; }
+      if (x) { e.stopPropagation(); if (RO) return; var i = parseInt(x.dataset.x); if (LEMB[i] && confirm('Remover o trauma "' + LEMB[i].nome + '"?')) { LEMB.splice(i, 1); salvarLemb(); } return; }
       var c = e.target.closest('.lemb-chip'); if (c) { var it = LEMB[parseInt(c.dataset.i)]; irPerfil(it && it.tipo); }
     });
   }
@@ -11535,7 +11587,7 @@ body.somente-leitura .lemb-add, body.somente-leitura .lemb-chip .x{ display:none
     syncNomeView(); pintarInsanidade(); alertaLucidez(); checarMorrendo();
   }
   function iniciar(){
-    montarLemb(); renderLemb(); syncNomeView(); pintarInsanidade();
+    montarLemb(); renderLemb(); syncNomeView(); pintarInsanidade(); ligarDanoMassivo();
     if (RO) document.body.classList.remove('ficha-editando');
     travar(true);
     var dots = $('choque-dots'); if (dots) new MutationObserver(pintarInsanidade).observe(dots, { subtree: true, attributes: true, attributeFilter: ['class'] });
