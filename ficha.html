@@ -2217,11 +2217,11 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         </div>
         <div style="margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px dotted var(--card-border);">
             <strong style="color: var(--op-ink); font-size: 13px; font-family: 'Crimson Text', serif; display: block;">4. PONTOS DE PERÍCIA</strong>
-            <p style="margin: 0; font-size: 11px; color: var(--cor-geral); font-family: 'Inter', sans-serif;">Sua reserva total de pontos é: <code>10 + (4 × SAG) + (2 × VON)</code>.<br>• Grau I (Iniciante, +1) custa <strong>1 Ponto</strong>.<br>• Grau II (Amador, +2) custa <strong>3 Pontos</strong> (limite inicial por perícia).</p>
+            <p style="margin: 0; font-size: 11px; color: var(--cor-geral); font-family: 'Inter', sans-serif;">Sua reserva total de pontos é: <code>10 + (4 × SAG) + (2 × VON)</code>.<br>• Grau I (Iniciante, +1) custa <strong>1 Ponto</strong>.<br>• Grau II (Amador, +2) custa <strong>3 Pontos</strong> (limite inicial por perícia).<br>• <strong>Graus de Treinamento</strong> (no contador, ao lado dos pontos): o que a persona ganha ou perde ao evoluir. Depois que os pontos de criação acabam, cada grau mexido numa perícia sai daqui (1 por grau).</p>
         </div>
          <div style="margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px dotted var(--card-border);">
             <strong style="color: var(--op-ink); font-size: 13px; font-family: 'Crimson Text', serif; display: block;">5. FINALIZAÇÃO</strong>
-            <p style="margin: 0; font-size: 11px; color: var(--cor-geral); font-family: 'Inter', sans-serif;">Ao terminar de gastar os pontos, clique em <strong>[ ✔️ CONCLUIR ]</strong> no banner do topo para travar a criação.</p>
+            <p style="margin: 0; font-size: 11px; color: var(--cor-geral); font-family: 'Inter', sans-serif;">Ao terminar, clique no <strong>✔</strong> lá em cima (ao lado do botão de tema) para sair do modo de edição e concluir a criação.</p>
         </div>
     </div>
     <button onclick="toggleElem('modal-guia-criacao')" class="cris-btn" style="width:100%;">ENTENDIDO</button>
@@ -2654,7 +2654,6 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         <div style="display: flex; gap: 8px;">
             <button onclick="toggleElem('modal-guia-criacao')" style="background: transparent; border: 1px solid var(--op-ink); color: var(--op-ink); font-size: 11px; font-family: 'Inter', sans-serif; font-weight: bold; padding: 6px 10px; cursor: pointer; border-radius: 2px; text-transform: uppercase;">📜 Guia</button>
             <button onclick="resetarPericias()" style="background: transparent; border: 1px solid var(--op-red); color: var(--op-red); font-size: 11px; font-family: 'Inter', sans-serif; font-weight: bold; padding: 6px 10px; cursor: pointer; border-radius: 2px; text-transform: uppercase; margin-left: 8px;">🔄 Zerar</button>
-            <button onclick="concluirCriacaoFicha()" style="background: transparent; border: 1px solid var(--op-red); color: var(--op-red); font-size: 11px; font-family: 'Inter', sans-serif; font-weight: bold; padding: 6px 10px; cursor: pointer; border-radius: 2px; text-transform: uppercase;">✔️ Concluir</button>
         </div>
     </div>
 </div>
@@ -3085,8 +3084,8 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         const el = document.getElementById('chamados-trilha'); if (!el) return;
         const mapa = d.chamados || {};
         const dono = auth.currentUser && d.dono === auth.currentUser.uid;
-        // MEMÓRIA (comando secreto "memoria" ou botão do Mestre): permite registrar os chamados de EXP já passados (10% em diante; 5% todo mundo tem)
-        const mem = (isMemoria || globalMemoria) && new URLSearchParams(location.search).get('view') !== 'true';
+        // modo de edição: dá para registrar os chamados de EXP já passados (10% em diante; 5% todo mundo tem) e corrigir os marcados
+        const mem = !!window.fichaEditando && new URLSearchParams(location.search).get('view') !== 'true';
         const nex = parseInt(d.nex) || 0, ate = Math.min(nex, d.chamadoUltimo === undefined ? nex : (parseInt(d.chamadoUltimo) || 0));
         const niveis = new Set(Object.keys(mapa).map(Number));
         if (mem) NIVEIS_EXP.forEach(l => { if (l >= 10 && l <= ate) niveis.add(l); });
@@ -3095,9 +3094,10 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
             const s = mapa[l], c = CHAMADO_STATUS[s];
             if (!c) return mem ? `<span class="ch-marca ch-vazio" title="EXP ${l}% — sem registro (clique para marcar o que aconteceu)" onclick="marcarChamadoPassado(${l}, event)">○</span>` : '';
             if (mem && s !== 'adiado') return `<span class="ch-marca ch-${s}" title="EXP ${l}% — ${c.t} (clique para corrigir)" onclick="marcarChamadoPassado(${l}, event)" style="cursor:pointer">${c.g}</span>`;
-            return `<span class="ch-marca ch-${s}" title="EXP ${l}% — ${c.t}" ${(s === 'adiado' && dono) ? `onclick="abrirChamado(${l}, true)" style="cursor:pointer"` : ''}>${c.g}</span>`;
+            return `<span class="ch-marca ch-${s}" title="EXP ${l}% — ${c.t}" ${(s === 'adiado' && dono && (isChamado || globalChamado)) ? `onclick="abrirChamado(${l}, true)" style="cursor:pointer"` : ''}>${c.g}</span>`;
         }).join('');
     }
+    window.rerenderTrilhaChamados = () => { try { renderTrilhaChamados(chamadoDados || {}); } catch (e) {} };
     window.marcarChamadoPassado = function(nivel, ev) {
         if (ev) ev.stopPropagation();
         document.getElementById('menu-chamado-passado')?.remove();
@@ -3124,6 +3124,10 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         if (!(isRevelado || globalRevelado)) return;                        // só quando a exposição está revelada ao jogador
         const cu = auth.currentUser; if (!cu || d.dono !== cu.uid) return;   // só para quem é o dono da ficha
         const nex = parseInt(d.nex) || 0;
+        if (!(isChamado || globalChamado)) {   // chamado desligado (comando secreto "chamado" ou botão do Mestre): só acompanha o EXP em silêncio
+            if (globaisOk && (d.chamadoUltimo === undefined || parseInt(d.chamadoUltimo) < nex)) db.collection("fichas").doc(atual).update({ chamadoUltimo: nex }).catch(() => {});
+            return;
+        }
         if (d.chamadoUltimo === undefined) { db.collection("fichas").doc(atual).update({ chamadoUltimo: nex }).catch(() => {}); return; }   // fichas existentes: ponto de partida silencioso
         const pend = NIVEIS_EXP.filter(l => l > d.chamadoUltimo && l <= nex);
         if (pend.length && !chamadoAberto) abrirChamado(pend[pend.length - 1], false, pend.slice(0, -1));
@@ -3545,17 +3549,17 @@ let filtroSubAtualAtaques = 'Todos';
     let membrosEstado = { cabeca: 'normal', 'braco-dir': 'normal', torso: 'normal', 'braco-esq': 'normal', 'perna-dir': 'normal', 'perna-esq': 'normal' };
     window.valPressaoAtaques = 0; window.valPressaoInventario = 0;
     
-    let isRevelado = false; let isHexatombe = false; let isExtremos = false; let isRestricao = false; let isMemoria = false;
-    let globalRevelado = false; let globalHexatombe = false; let globalExtremos = false; let globalRestricao = false; let globalMemoria = false;
+    let isRevelado = false; let isHexatombe = false; let isExtremos = false; let isRestricao = false; let isChamado = false;
+    let globalRevelado = false; let globalHexatombe = false; let globalExtremos = false; let globalRestricao = false; let globalChamado = false; let globaisOk = false;
     let prevHexatombeFinal = false; let unsubRit, unsubPod, unsubHab, unsubInv, unsubAtq;
     window.__hexBaseline = null; window.__hexSubtractions = { vida: 0, san: 0, pe: 0 };
     
     function syncPressaoVisuais() { const eC = document.getElementById('pressao-atual-combate'); const eI = document.getElementById('pressao-atual-inv'); const t = window.valPressaoAtaques + window.valPressaoInventario; if (eC) eC.innerText = t; if (eI) eI.innerText = t; }
 
-    db.collection("configuracoes").doc("globais").onSnapshot(doc => { if(doc.exists) { const data = doc.data(); globalRevelado = data.revelado || false; globalHexatombe = data.hexatombe || false; globalExtremos = data.extremos || false; globalRestricao = data.restricao || false; globalMemoria = data.memoria || false; aplicarSegredosUI(); } });
+    db.collection("configuracoes").doc("globais").onSnapshot(doc => { globaisOk = true; if(!doc.exists) aplicarSegredosUI(); if(doc.exists) { const data = doc.data(); globalRevelado = data.revelado || false; globalHexatombe = data.hexatombe || false; globalExtremos = data.extremos || false; globalRestricao = data.restricao || false; globalChamado = data.chamado || false; aplicarSegredosUI(); } });
 
-    let cheatCode = ""; document.addEventListener('keydown', (e) => { const a = document.activeElement; if (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT') return; cheatCode += e.key.toLowerCase(); cheatCode = cheatCode.slice(-20); if (cheatCode.includes("despertar")) { ativarSegredo('revelado'); cheatCode = ""; } if (cheatCode.includes("hexatombe")) { ativarSegredo('hexatombe'); cheatCode = ""; } if (cheatCode.includes("apoteose")) { ativarSegredo('extremos'); cheatCode = ""; } if (cheatCode.includes("restricao")) { ativarSegredo('restricao'); cheatCode = ""; } if (cheatCode.includes("memoria")) { ativarSegredo('memoria'); cheatCode = ""; } });
-    function verificarCheat() { const c = document.getElementById('input-cheat').value.toLowerCase().trim(); if (c === "despertar") ativarSegredo('revelado'); else if (c === "hexatombe") ativarSegredo('hexatombe'); else if (c === "apoteose") ativarSegredo('extremos'); else if (c === "restricao") ativarSegredo('restricao'); else if (c === "memoria" || c === "memória") ativarSegredo('memoria'); else alert("Comando não reconhecido."); document.getElementById('input-cheat').value = ""; toggleElem('modal-config'); }
+    let cheatCode = ""; document.addEventListener('keydown', (e) => { const a = document.activeElement; if (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT') return; cheatCode += e.key.toLowerCase(); cheatCode = cheatCode.slice(-20); if (cheatCode.includes("despertar")) { ativarSegredo('revelado'); cheatCode = ""; } if (cheatCode.includes("hexatombe")) { ativarSegredo('hexatombe'); cheatCode = ""; } if (cheatCode.includes("apoteose")) { ativarSegredo('extremos'); cheatCode = ""; } if (cheatCode.includes("restricao")) { ativarSegredo('restricao'); cheatCode = ""; } if (cheatCode.includes("chamado")) { ativarSegredo('chamado'); cheatCode = ""; } });
+    function verificarCheat() { const c = document.getElementById('input-cheat').value.toLowerCase().trim(); if (c === "despertar") ativarSegredo('revelado'); else if (c === "hexatombe") ativarSegredo('hexatombe'); else if (c === "apoteose") ativarSegredo('extremos'); else if (c === "restricao") ativarSegredo('restricao'); else if (c === "chamado") ativarSegredo('chamado'); else alert("Comando não reconhecido."); document.getElementById('input-cheat').value = ""; toggleElem('modal-config'); }
 
     function ativarSegredo(campo) { 
         document.body.classList.add('shake'); 
@@ -3571,7 +3575,7 @@ let filtroSubAtualAtaques = 'Todos';
                 if(campo === 'extremos') { isExtremos = !valAtual; updates.extremos = isExtremos; } 
                 if(campo === 'hexatombe') { isHexatombe = !valAtual; updates.hexatombe = isHexatombe; } 
                 if(campo === 'restricao') { isRestricao = !valAtual; updates.restricao = isRestricao; } 
-                if(campo === 'memoria') { isMemoria = !valAtual; updates.memoria = isMemoria; } 
+                if(campo === 'chamado') { isChamado = !valAtual; updates.chamado = isChamado; } 
                 await db.collection("fichas").doc(atual).update(updates); 
                 aplicarSegredosUI(); 
             } catch(err) {
@@ -3588,7 +3592,7 @@ let filtroSubAtualAtaques = 'Todos';
         if (q) q.title = desperto ? 'Habilidades' : 'Traços e Talentos';
     }
     function aplicarSegredosUI() {
-        try { renderTrilhaChamados(chamadoDados || {}); } catch (e) {}
+        try { if (chamadoDados && chamadoDados.dono !== undefined) checarChamado(chamadoDados); } catch (e) {}
         const rf = isRevelado || globalRevelado; const hf = isHexatombe || globalHexatombe; const ef = isExtremos || globalExtremos; const ref = isRestricao || globalRestricao;
         if (hf) document.body.classList.add('tema-hexatombe'); else document.body.classList.remove('tema-hexatombe');
         const nexStr = document.getElementById('nex-personagem').value; const bgEnc = document.getElementById('bgEncontros-container');
@@ -4024,7 +4028,7 @@ let filtroSubAtualAtaques = 'Todos';
             if(!d_raw) { window.isCarregandoFicha = false; return; }
             
             const dD = d_raw.dono; if (auth.currentUser && dD !== auth.currentUser.uid) document.getElementById('btn-assumir-posse').style.display = 'block'; else document.getElementById('btn-assumir-posse').style.display = 'none';
-            isRevelado = d_raw.revelado || false; isHexatombe = d_raw.hexatombe || false; isExtremos = d_raw.extremos || false; isRestricao = d_raw.restricao || false; isMemoria = d_raw.memoria || false;
+            isRevelado = d_raw.revelado || false; isHexatombe = d_raw.hexatombe || false; isExtremos = d_raw.extremos || false; isRestricao = d_raw.restricao || false; isChamado = d_raw.chamado || false;
             const hF = isHexatombe || globalHexatombe; let d = d_raw;
             if (hF && d_raw.hexatombe_data) { d = { ...d_raw, ...d_raw.hexatombe_data }; d.agi = d_raw.agi; d.for = d_raw.for; d.sag = d_raw.sag; d.von = d_raw.von; d.vig = d_raw.vig; d.origem = d_raw.origem; d.nivelCredito = d_raw.nivelCredito; d.fundoGastos = d_raw.fundoGastos; d.dinheiroEspecie = d_raw.dinheiroEspecie; d.patrimonioRecursos = d_raw.patrimonioRecursos; }
             if (hF && d_raw.hexatombe_data) { window.__hexBaseline = d_raw.hexatombe_data.hexatombe_current_original || window.__hexBaseline; window.__hexSubtractions = d_raw.hexatombe_data.hexatombe_subtractions || window.__hexSubtractions; window.__hexResourceTracker = { vida: parseInt(d_raw.hexatombe_data.vidaAtual) || 0, san: parseInt(d_raw.hexatombe_data.sanAtual) || 0, pe: parseInt(d_raw.hexatombe_data.peAtual) || 0 }; }
@@ -4080,7 +4084,7 @@ let filtroSubAtualAtaques = 'Todos';
             lblNJ.innerText = `JOGADOR(A): ${d_raw.nomeJogador || 'DESCONHECIDO'}`;
             resolverNomeDono(d_raw).then(n => { if (n) lblNJ.innerText = `JOGADOR(A): ${n}`; });   // nome atual do perfil do dono (o editado no hub)
             document.getElementById('nome-personagem').value = d.nome || ""; document.getElementById('origem-personagem').value = d.origem || ""; document.getElementById('classe-personagem').value = d.classe || ""; document.getElementById('idade-personagem').value = d.idade || 0;
-            if (d.portrait) { const img = document.getElementById('display-portrait'); img.src = d.portrait; img.style.display = 'block'; img.style.objectPosition = `${d.pX || 50}% ${d.pY || 50}%`; img.style.transform = `scale(${d.pZ || 1})`; document.getElementById('label-portrait').style.display = 'none'; }
+            if (d.portrait) { const img = document.getElementById('display-portrait'); if (img.getAttribute('src') !== d.portrait) img.src = d.portrait; img.style.display = 'block'; img.style.objectPosition = `${d.pX || 50}% ${d.pY || 50}%`; img.style.transform = `scale(${d.pZ || 1})`; document.getElementById('label-portrait').style.display = 'none'; }
             ['agi','for','sag','von','vig'].forEach(a => { if(document.getElementById(`attr-${a}`)) { if (a === 'von') document.getElementById(`attr-von`).value = d.von !== undefined ? d.von : (d.pre !== undefined ? d.pre : 0); else if (a === 'sag') document.getElementById(`attr-sag`).value = d.sag !== undefined ? d.sag : (d.int !== undefined ? d.int : 0); else document.getElementById(`attr-${a}`).value = d[a] !== undefined ? d[a] : 0; } });
             const nv = parseInt(d.nivel) || 0; document.getElementById('nivel-personagem').value = nv; document.getElementById('nex-personagem').value = d.nex || "5%"; document.getElementById('deslocamento-personagem').value = d.deslocamento || "9 m / 6 q";
             const dA = document.getElementById('grupo-arquetipo'); if (nv >= 2) dA.style.display = 'flex'; else dA.style.display = 'none';
@@ -4272,7 +4276,7 @@ let filtroSubAtualAtaques = 'Todos';
             choqueAtivo: window.isChoqueActive, choqueNivel: chR,
             exaustaoAtiva: window.isExaustaoActive, exaustaoNivel: exR,
             
-            revelado: isRevelado, hexatombe: isHexatombe, extremos: isExtremos, restricao: isRestricao, memoria: isMemoria,
+            revelado: isRevelado, hexatombe: isHexatombe, extremos: isExtremos, restricao: isRestricao, chamado: isChamado,
             nivelCredito: valNC, nivelCreditoNome: valNC === 9 ? (document.getElementById('nivel-credito-nome').value || '') : '', fundoGastos: document.getElementById('fundo-gastos').value, dinheiroEspecie: document.getElementById('dinheiro-especie').value, patrimonioRecursos: document.getElementById('patrimonio-recursos').value,
             campanhaId: document.getElementById('campanhaId-config').value
         };
@@ -9223,7 +9227,6 @@ let filtroSubAtualAtaques = 'Todos';
                             <span class="fq-op2-fullname" id="fq2-fullname"></span>
                         </div>
                         <div class="fq-op2-lema" id="fq2-lema"></div>
-                        <div class="fq-op2-mente" id="fq2-mente"></div>
                     </div>
                     <div class="fq-op2-right-col"><div class="fq-op2-classbar">
                         <span class="fq-op2-origin-banner" id="fq2-origem">ORIGEM</span>
@@ -9263,6 +9266,7 @@ let filtroSubAtualAtaques = 'Todos';
 
                 <!-- COLUNA DIREITA: PV, LUC (RABISCO), FÔL + HABILIDADES -->
                 <section class="fq-op2-right">
+                    <div class="fq-op2-mente" id="fq2-mente"></div>
                     <div class="fq-op2-tracks">
                         <div class="fq-op2-track-row">
                             <span class="fq-op2-track-tag pv">PV</span>
@@ -9563,7 +9567,7 @@ let filtroSubAtualAtaques = 'Todos';
         const portSrc = document.getElementById('display-portrait')?.src || '';
         const fqPort = document.getElementById('fq2-portrait');
         if (fqPort) {
-            fqPort.src = portSrc;
+            if (fqPort.dataset.fonte !== portSrc) { fqPort.dataset.fonte = portSrc; fqPort.src = portSrc; }
             fqPort.style.display = portSrc ? 'block' : 'none';
         }
 
@@ -9576,9 +9580,18 @@ let filtroSubAtualAtaques = 'Todos';
             // insanidade e traumas no topo, com cor (logo abaixo do nome)
             const mente = document.getElementById('fq2-mente');
             if (mente) {
-                const tipoCls = t => ({ Sequela: 'seq', Fobia: 'fob', Mania: 'fob', Transtorno: 'tra' }[t] || 'out');
+                // tela larga: no topo da coluna direita, antes do PV | celular (colunas desmontadas): embaixo da idade
+                const dir = document.querySelector('#ficha-rapida .fq-op2-right'), cab = document.querySelector('#ficha-rapida .fq-op2-right-col');
+                const alvo = (dir && getComputedStyle(dir).display === 'contents') ? cab : dir;
+                if (alvo && mente.parentElement !== alvo) { if (alvo === dir) dir.insertBefore(mente, dir.firstChild); else alvo.appendChild(mente); }
+                // carimbos: só a contagem (os nomes ficam na ficha completa); transtornos contam como sequela
+                const L = window.__lembretes || [], conta = f => L.filter(f);
+                const carimbo = (cls, sing, plur, lista) => lista.length ? `<span class="fq2-ins ${cls}" title="${escFq(lista.map(l => l.nome).join(' · '))}">${lista.length > 1 ? `${plur} (${lista.length})` : sing}</span>` : '';
                 mente.innerHTML = (fase ? `<span class="fq2-ins" title="Insanidade">INSANIDADE ${['', 'INDEFINIDA', 'ESTRUTURAL', 'PERMANENTE'][fase]}</span>` : '')
-                    + (window.__lembretes || []).map(l => `<span class="fq2-trm ${tipoCls(l.tipo)}">${l.tipo && l.tipo !== 'Outro' ? `<i>${escFq(l.tipo)}</i>` : ''}${escFq(l.nome)}</span>`).join('');
+                    + carimbo('seq', 'SEQUELA', 'SEQUELAS', conta(l => l.tipo === 'Sequela' || l.tipo === 'Transtorno'))
+                    + carimbo('fob', 'FOBIA', 'FOBIAS', conta(l => l.tipo === 'Fobia'))
+                    + carimbo('fob', 'MANIA', 'MANIAS', conta(l => l.tipo === 'Mania'))
+                    + carimbo('out', 'TRAUMA', 'TRAUMAS', conta(l => !/^(Sequela|Transtorno|Fobia|Mania)$/.test(l.tipo)));
             }
         }
 
@@ -10990,7 +11003,7 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
       + '<span class="cot-cont">Dias treinados <button type="button" data-cot="treinos:-1">−</button><b id="cot-treinos">0</b><button type="button" data-cot="treinos:1">+</button></span>'
       + '<span class="cot-st" id="cot-st">—</span>'
       + '<button type="button" class="cris-btn cot-zerar" style="padding:4px 8px; font-size:10px;" title="Nova campanha: zera a contagem">⟲</button></div>'
-      + '<div class="cot-box cot-pt" title="Pontos de Treinamento (PT): separados dos Graus de Treinamento das perícias. Ganhe e gaste no modo de edição.">'
+      + '<div class="cot-box cot-pt so-edicao" title="Pontos de Treinamento (PT): separados dos Graus de Treinamento das perícias. Ganhe e gaste no modo de edição.">'
       + '<span class="cot-cont">Pontos de Treinamento <button type="button" class="so-edicao" data-pt="-1">−</button><b id="pt-num">0</b><button type="button" class="so-edicao" data-pt="1">+</button></span>'
       + '<span class="cot-st cot-legenda">1 PT = +1 Grau de Treinamento · 3 PT = +1 Habilidade · 7 PT = Redistribuição</span></div>';
     var ref = document.getElementById('sec-marcas-idade');
@@ -11403,7 +11416,13 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
 .lemb-box.no-slot .lemb-linha{ min-height:0; }
 .lemb-box.no-slot .lemb-lista{ justify-content:flex-end; }
 /* ficha rápida: insanidade e traumas no topo */
-.fq-op2-mente{ display:flex; flex-wrap:wrap; align-items:baseline; gap:5px 14px; margin-top:7px; }
+#ficha-rapida .fq-op2-right-col .fq-op2-mente{ margin:2px 0 0; gap:4px 5px; }
+#ficha-rapida .fq-op2-right-col .fq2-ins{ font-size:8.5px; padding:1px 5px 0; letter-spacing:.08em; white-space:nowrap; }
+#ficha-rapida .fq-op2-right-col .fq-op2-mente{ justify-content:flex-end; max-width:52vw; }
+.fq-op2-mente{ display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px 8px; margin:2px 0 10px; }
+.fq2-ins.seq{ border-color:var(--hp-red, #8b1c1c); background:var(--hp-red, #8b1c1c); transform:rotate(1.2deg); }
+.fq2-ins.fob{ background:transparent; color:var(--san-purple, #5a3b7a); transform:rotate(-.6deg); }
+.fq2-ins.out{ background:transparent; border-color:var(--cor-geral); color:var(--cor-geral); transform:rotate(.8deg); }
 .fq-op2-mente:empty{ display:none; }
 .fq2-ins{ display:inline-block; padding:2px 8px 1px; border:2px solid var(--san-purple, #5a3b7a); background:var(--san-purple, #5a3b7a); color:#f3ead8; font:900 10.5px 'Inter',sans-serif; letter-spacing:.12em; transform:rotate(-1.5deg); border-radius:2px; }
 .fq2-trm{ font:14px 'Special Elite',monospace; color:var(--op-ink); border-bottom:1px dotted currentColor; padding-bottom:1px; }
@@ -11458,7 +11477,7 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
     window.isModoCriacaoAtivo = on;
     var ban = $('banner-criacao-pericias'); if (ban) ban.style.display = on ? 'block' : 'none';
     if (on && typeof window.calcularPontosPericias === 'function') window.calcularPontosPericias();
-    travar(!on); posicionarTraumas();
+    travar(!on); posicionarTraumas(); if (window.rerenderTrilhaChamados) window.rerenderTrilhaChamados();
     if (mudou && opts.render !== false) rerender();
     syncNomeView();
     if (!on && opts.concluir) { gravar({ criacaoConcluida: true }); CRIACAO_OK = true; }
