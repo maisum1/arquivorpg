@@ -2187,6 +2187,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
 
 <input type="file" id="fileUploader" accept="image/*" style="display:none" onchange="processarArquivo(this)">
 
+<button class="btn-edit-ficha" id="btn-edit-ficha" type="button" onclick="window.alternarModoEdicaoFicha()" title="Modo de edição (criação, evolução e ajustes)">✎</button>
 <button class="btn-theme" onclick="alternarTema()" title="Alternar Modo Escuro/Claro">🌗</button>
 <button class="btn-config" onclick="toggleElem('modal-config')" title="Configurações e Comandos">⚙️</button>
 
@@ -2442,7 +2443,8 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
                 <div style="display:flex; gap:15px; align-items:flex-end; margin-bottom: 15px;">
                     <div style="flex: 1; display: flex; flex-direction: column; min-width: 0;">
                         <span id="label-nome-jogador" style="font-size: 10px; color: var(--op-red); font-family: 'Inter', sans-serif; text-transform: uppercase; letter-spacing: 1px; font-weight: bold; margin-bottom: -5px; z-index: 5;">JOGADOR: CONECTANDO...</span>
-                        <input type="text" id="nome-personagem" class="header-name" placeholder="IDENTIFICAÇÃO DO SUJEITO" onchange="salvarFicha()" style="width: 100%; margin-bottom:0; min-width: 0;">
+                        <input type="text" id="nome-personagem" class="header-name" placeholder="IDENTIFICAÇÃO DO SUJEITO" onchange="salvarFicha()" oninput="window.syncNomeView && window.syncNomeView()" style="width: 100%; margin-bottom:0; min-width: 0;">
+                        <div id="nome-view" class="header-name nome-view" aria-hidden="true"></div>
                     </div>
                     <div style="display:flex; flex-direction:column; width:45px; flex-shrink: 0;">
                         <label style="font-size:10px; color:var(--op-ink); font-weight:900; margin-bottom:5px; text-transform:uppercase; letter-spacing: 1px; font-family: 'Inter', sans-serif; text-align: center;">IDADE</label>
@@ -2451,7 +2453,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
                 </div>
                 <div class="header-sub-row">
                     <div class="sub-input-group" style="flex: 1.5;">
-                        <label>PROFISSÃO/ORIGEM <button onclick="toggleElem('modal-tpl-origem')" style="background:transparent; border:1px dashed var(--card-border); color:var(--cor-geral); cursor:pointer; font-size:10px; font-weight:bold;">+ LISTA</button></label>
+                        <label class="so-edicao">PROFISSÃO/ORIGEM <button onclick="toggleElem('modal-tpl-origem')" style="background:transparent; border:1px dashed var(--card-border); color:var(--cor-geral); cursor:pointer; font-size:10px; font-weight:bold;">+ LISTA</button></label>
                         <input type="text" id="origem-personagem" onchange="salvarFicha()" placeholder="...">
                     </div>
                     <div class="sub-input-group" id="grupo-arquetipo" style="display: none; flex: 1;">
@@ -2551,7 +2553,8 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
                     <div class="cho-round" id="ch-2" onclick="marcarChoque(2)" title="2. Insanidade Estrutural: LUC máxima caiu à metade da inicial → Trauma Permanente"></div>
                     <div class="cho-round" id="ch-3" onclick="marcarChoque(3)" title="3. Insanidade Permanente: LUC 0 → a persona vira NPC do Mestre (sem Salvaguarda)"></div>
                 </div>
-                <button id="btn-choque" class="btn-status-action" onclick="toggleChoque()" title="Fases da loucura (livro v1.3): 1 Indefinida · 2 Estrutural · 3 Permanente">LOUCURA</button>
+                <button id="btn-choque" class="btn-status-action" onclick="toggleChoque()" title="Insanidade (livro v1.3): Indefinida · Estrutural · Permanente">INSANIDADE</button>
+                <div id="menu-insanidade" class="menu-insanidade" role="menu"></div>
             </div>
             <div class="bar-bg">
                 <div id="bar-san" class="bar-fill" style="background:var(--san-purple)"></div>
@@ -2572,6 +2575,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
                 </div>
                 <div class="zero-state" id="zero-san" style="border-color: var(--san-purple);"><span style="color:var(--san-purple); letter-spacing: 2px;">COLAPSO MENTAL</span><button class="btn-curar" onclick="estabilizarStatus('san')">ACALMAR</button></div>
             </div>
+            <div id="alerta-lucidez" class="alerta-lucidez" role="status"></div>
         </div>
 
         <div class="status-container">
@@ -2605,10 +2609,14 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         </div>
 
         <div style="display: flex; gap: 15px; margin-top: 20px;">
-            <div style="flex: 1; background: var(--card-bg); border: 1px solid var(--card-border); padding: 12px; border-radius: 2px; box-sizing: border-box;">
-                <input type="checkbox" id="chk-sequela" class="mini-cond-chk" onchange="toggleMiniCond('sequela'); salvarFicha();">
+            <div id="lembretes-box" class="lemb-box">
+                <div class="lemb-topo"><span class="lemb-titulo" title="Só os títulos ficam aqui; os detalhes moram no Perfil Psicológico">LEMBRETES</span><button type="button" class="lemb-add" id="lemb-add" title="Adicionar lembrete (sequela, fobia, mania, transtorno...)">+</button></div>
+                <div class="lemb-lista" id="lemb-lista"></div>
+                <div class="lemb-form" id="lemb-form"><select id="lemb-tipo"><option>Sequela</option><option>Fobia</option><option>Mania</option><option>Transtorno</option><option>Outro</option></select><input type="text" id="lemb-nome" placeholder="Título curto..." maxlength="48"><button type="button" id="lemb-ok" title="Adicionar">✔</button><button type="button" id="lemb-cancel" title="Cancelar">×</button></div>
+            </div>
+            <div style="display:none">
+                <input type="checkbox" id="chk-sequela" class="mini-cond-chk" onchange="salvarFicha();">
                 <label for="chk-sequela" class="mini-cond-label" title="Quem volta de Morrendo ganha uma Sequela. O Mestre sabe se é temporária ou permanente; a cada Descanso Longo, 6 no 1d6 conta um sucesso de recuperação (5–6 com cuidado médico).">SEQUELA</label>
-                <textarea id="desc-sequela" class="condicao-text" placeholder="Qual sequela e como ela se manifesta..." onchange="salvarFicha()" rows="1" style="display:none; margin-top:8px; min-height: 28px;"></textarea>
             </div>
         </div>
     </section>
@@ -2628,9 +2636,10 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
             <div id="banner-criacao-pericias" style="display: none; background: var(--card-bg); border: 1px dashed var(--op-ink); padding: 10px 15px; margin-bottom: 20px; border-radius: 2px; font-family: 'Courier Prime', monospace;">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-            <span style="font-size: 13px; font-weight: bold; color: var(--op-ink);">CRIAÇÃO:</span>
+            <span style="font-size: 13px; font-weight: bold; color: var(--op-ink);">PERÍCIAS:</span>
             <span style="font-size: 14px; font-weight: bold; color: var(--op-ink);">PONTOS: <span id="pts-restantes">0</span> / <span id="pts-total">0</span></span>
-            <span style="font-size: 10px; color: var(--cor-geral); font-family: 'Inter', sans-serif;">(Grau I = 1 pt · Grau II = 3 pts)</span>
+            <span class="pt-ctl" title="Pontos de Treinamento recebidos ao longo da campanha (1 PT = +1 grau). Somam ao orçamento para o contador não ficar negativo ao evoluir."><span class="pt-lbl">+PT</span><button type="button" class="pt-b" onclick="window.ajustarPT(-1)">−</button><b id="pt-extra">0</b><button type="button" class="pt-b" onclick="window.ajustarPT(1)">+</button></span>
+            <span style="font-size: 10px; color: var(--cor-geral); font-family: 'Inter', sans-serif;">(Grau I = 1 pt · Grau II = 3 pts · acima: +1 por grau)</span>
         </div>
         <div style="display: flex; gap: 8px;">
             <button onclick="toggleElem('modal-guia-criacao')" style="background: transparent; border: 1px solid var(--op-ink); color: var(--op-ink); font-size: 11px; font-family: 'Inter', sans-serif; font-weight: bold; padding: 6px 10px; cursor: pointer; border-radius: 2px; text-transform: uppercase;">📜 Guia</button>
@@ -2669,7 +2678,13 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
                         <span id="display-esquiva">0</span>
                     </div>
                 </div>
-                <div class="combat-stat-box" style="border-color: var(--hp-red); background: rgba(139, 28, 28, 0.05);">
+                <div class="combat-stat-box combat-stat-rd" title="Resistência a Dano: reduz o dano de cada golpe (proteções, coletes, traços...)">
+                    <label class="combat-stat-label">RD <span class="combat-stat-sub">(RESISTÊNCIA A DANO)</span></label>
+                    <div class="combat-stat-val">
+                        <input type="text" id="rd-personagem" class="rd-input" placeholder="0" maxlength="24" onchange="window.salvarRD && window.salvarRD(this.value)">
+                    </div>
+                </div>
+                <div class="combat-stat-box combat-stat-pressao" style="border-color: var(--hp-red); background: rgba(139, 28, 28, 0.05);">
                     <label class="combat-stat-label" style="color: var(--hp-red) !important;">PRESSÃO</label>
                     <div class="combat-stat-val" style="margin-top: 4px;">
                         <span id="pressao-atual-combate">0</span><span style="color: var(--cor-geral); font-size: 16px; margin: 0 4px;">/</span><span id="pressao-max-combate" style="color: var(--hp-red);">2</span>
@@ -2772,7 +2787,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
                 <div><label>NÍVEL DE CRÉDITO</label>
                     <select id="nivel-credito-sel" onchange="escolherNivelCredito(this.value)" title="Define o padrão de vida e preenche os valores ao lado">
                         <option value="-2">Pobretão</option><option value="-1">Pobre</option><option value="0">Médio</option><option value="1">Abastado</option><option value="2">Rico</option>
-                        <option value="outro">✎ Exceção…</option>
+                        <option value="outro" class="so-edicao-opt">✎ Exceção…</option>
                     </select>
                     <input type="text" id="nivel-credito-txt" placeholder="Ex.: Ricasso" title="Só com permissão do mestre" style="display:none; margin-top:6px; font-size:15px" onchange="escreverNivelCredito(this.value)">
                     <input type="hidden" id="nivel-credito" value="-1">
@@ -2812,6 +2827,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
                 <div class="bg-section"><label class="section-header" style="font-size: 12px; letter-spacing: 1px; padding: 4px 8px; margin-bottom: 10px;">CARACTERÍSTICAS MARCANTES</label><textarea id="bgTracos" class="cris-textarea" onchange="salvarFicha()" placeholder="Personalidade, tiques, hábitos..."></textarea></div>
                 <div class="bg-section"><label class="section-header" style="font-size: 12px; letter-spacing: 1px; padding: 4px 8px; margin-bottom: 10px;">FERIMENTOS E CICATRIZES</label><textarea id="bgCicatrizes" class="cris-textarea" onchange="salvarFicha()" placeholder="Marcas físicas, amputações..."></textarea></div>
                 <div class="bg-section"><label class="section-header" style="font-size: 12px; letter-spacing: 1px; padding: 4px 8px; margin-bottom: 10px;">FOBIAS E MANIAS</label><textarea id="bgFobias" class="cris-textarea" onchange="salvarFicha()" placeholder="Medos irracionais, traumas..."></textarea></div>
+                <div class="bg-section" style="grid-column: 1 / -1;"><label class="section-header" style="font-size: 12px; letter-spacing: 1px; padding: 4px 8px; margin-bottom: 10px;">SEQUELAS E TRANSTORNOS</label><textarea id="desc-sequela" class="cris-textarea" onchange="salvarFicha()" placeholder="Ex.: Tremor nas mãos (temporária) — falha em Pontaria com 1-2 no d20... · Paranoia (permanente)..."></textarea></div>
                 <div class="bg-section" id="bgEncontros-container" style="grid-column: span 2; display: none; border-color: var(--hp-red);"><label class="section-header" style="color: var(--bg-paper) !important; background: var(--hp-red) !important; font-size: 12px; letter-spacing: 1px; padding: 4px 8px; margin-bottom: 10px;">ENCONTROS COM O DESCONHECIDO</label><textarea id="bgEncontros" class="cris-textarea" onchange="salvarFicha()" style="min-height: 120px; border-color: var(--hp-red); background: rgba(139, 28, 28, 0.05);" placeholder="Relatos de atividades paranormais prévias..."></textarea></div>
             </div>
         </div>
@@ -2886,7 +2902,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
     "Analista": { nome: "Analista", descricao: "Voce observa, entende e se prepara, para so então agir com precisão. Você pode gastar uma ação e 2 PF para observar um ser ou um ambiente. Você recebe +1d3 que pode usar em testes relativos àquele ser ou ambiente até o fim da cena." },
     "Vigilante": { nome: "Vigilante", descricao: "Você está sempre atento aos arredores, aproveitando brechas perfeitas para agir e não tem problemas em tomar decisões sob pressão. No início de qualquer conflito, você pode gastar 2 PF para ganhar uma rodada na qual pode agir antes dos demais personagens e NPCs." },
     // ---- Livro v1.2: traço de exemplo e modificadores de idade ----
-    "FocoDeterminado": { nome: "Foco Determinado", descricao: "Pré-requisito: SAG 2.\nVocê é um especialista obsessivo que abdicou de seus conhecimentos gerais para focar em um assunto. Você tem −4 pontos para as perícias iniciais, mas sua Perícia Principal de Origem começa direto no Grau V (Especialista, +5), e você pode rerrolar resultados 1 nos dados sempre que usá-la." },
+    "FocoDeterminado": { nome: "Foco Determinado", preRequisito: "SAG 2", descricao: "Você é um especialista obsessivo que abdicou de seus conhecimentos gerais para focar em um assunto. Você tem −4 pontos para as perícias iniciais, mas sua Perícia Principal de Origem começa direto no Grau V (Especialista, +5), e você pode rerrolar resultados 1 nos dados sempre que usá-la." },
     "IdadePequeno": { marcaIdade: true, idadeMin: 9, idadeMax: 13, nome: "Marca da Idade: Pequeno", descricao: "Criança (9 a 13 anos) — obrigatória. +2 em Furtividade, mas o limite de FOR e VIG é 1." },
     "IdadeIngenuo": { marcaIdade: true, idadeMin: 9, idadeMax: 17, nome: "Marca da Idade: Ingênuo", descricao: "Criança e adolescente (9 a 17 anos) — obrigatória. Sua Perícia Principal de Origem concede Grau I, ao invés de III." },
     "IdadeImpeto": { marcaIdade: true, idadeMin: 14, idadeMax: 17, nome: "Marca da Idade: Ímpeto Juvenil", descricao: "Adolescente (14 a 17 anos) — obrigatória. +3 PF máximos: a confiança exagerada permite forçar o corpo um pouco mais antes de ceder." },
@@ -2908,7 +2924,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         "Aspirina": { nome: "Comprimido de Aspirina", categoria: "Consumível", pressao: 0, quantidade: 1, descricao: "Ação de Movimento. Alivia dores de cabeça e estresse mental, recuperando 1d3 de Lucidez. Tolerância: 1 vez por dia; antes de um Descanso Longo, cada nova aplicação exige uma dose a mais." },
         "Bandagem": { nome: "Bandagem", categoria: "Consumível", pressao: 0, quantidade: 1, descricao: "Ação Padrão, uso único. Esterilização rápida e tampão: concede Vantagem em Medicina e cura 1d3 PV." },
         "CantilBebida": { nome: "Cantil com Uísque", categoria: "Consumível", pressao: 0, quantidade: 1, descricao: "Um gole para acalmar os nervos. Recupera 1d4 de Lucidez (conta na mesma tolerância dos remédios), mas você sofre −1 em testes de AGI e SAG por 1 hora." },
-        "GalaoGasolina": { nome: "Galão de Gasolina", categoria: "Consumível", pressao: 0, quantidade: 1, descricao: "Combustível (ex.: Motosserra). Role o Desgaste (1d6) ao fim de cada cena em que for usado: com 1 ou 2, o tanque seca. Também pode ser derramado (Ação Padrão) para incendiar uma área: quem estiver nela quando pegar fogo entra Em Chamas." },
+        "GalaoGasolina": { nome: "Galão de Gasolina", categoria: "Consumível", pressao: 0, quantidade: 1, desgaste: "1-2", descricao: "Combustível (ex.: Motosserra). Role o Desgaste (1d6) ao fim de cada cena em que for usado: com 1 ou 2, o tanque seca. Também pode ser derramado (Ação Padrão) para incendiar uma área: quem estiver nela quando pegar fogo entra Em Chamas." },
         "MunicaoPontaOca": { nome: "Munição Ponta Oca", categoria: "Consumível", pressao: 0, quantidade: 1, descricao: "+2 de dano contra alvos de Carne, mas o dano é cortado pela metade se o alvo tiver Proteção ou Cobertura de RD 4 ou mais." },
         "MunicaoPerfurante": { nome: "Munição Perfurante", categoria: "Consumível", pressao: 0, quantidade: 1, descricao: "Penetração 4. Atravessa: o dano que passar da vida restante do alvo segue para o próximo ser adjacente na linha de tiro (descontando RD 2)." },
         "Algemas": { nome: "Algemas Táticas", categoria: "Equipamento", pressao: 0, quantidade: 1, descricao: "Feitas de aço reforçado. Exigem um teste de Força DT 24 ou Crime DT 20 para escapar." },
@@ -2918,9 +2934,9 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         "ColetePesado": { nome: "Colete Tático Pesado", categoria: "Equipamento", pressao: 0, quantidade: 1, descricao: "Requisito: FOR 1. RD 8 no tronco. O dano que passa chega como Impacto. Reduz o Deslocamento do usuário pela metade." },
         "ComputadorTatico": { nome: "Computador Portátil Tático", categoria: "Equipamento", pressao: 0, quantidade: 1, descricao: "Bateria de longa duração e resistente a quedas. Concede Vantagem em testes de Tecnologia em campo." },
         "KitArrombamento": { nome: "Kit de Arrombamento", categoria: "Equipamento", pressao: 0, quantidade: 1, descricao: "Gazuas, clipes de tensão e chaves-mestras. Concede Vantagem em testes de Crime para abrir fechaduras." },
-        "KitPrimeirosSocorros": { nome: "Kit de Primeiros Socorros", categoria: "Equipamento", pressao: 0, quantidade: 1, descricao: "Concede Vantagem em Medicina (role o Desgaste após o uso: com 1 ou 2, vira sucata) ou pode ser consumido inteiro, fora de combate e em alguns minutos de cuidado, para curar 1d3+2 PV." },
-        "KitForense": { nome: "Kit Forense Avançado", categoria: "Equipamento", pressao: 0, quantidade: 1, descricao: "Contém luz UV, reagente de luminol, pinças e pó para impressões digitais. Concede Vantagem em testes de Investigação. Recurso abstrato: role o Desgaste após o uso (1 ou 2: acabou)." },
-        "KitInvestigacao": { nome: "Maleta de Investigação", categoria: "Equipamento", pressao: 0, quantidade: 1, descricao: "Luvas, pinças, pó de digital e luz UV. Concede Vantagem em Investigação (role o Desgaste após o uso)." },
+        "KitPrimeirosSocorros": { nome: "Kit de Primeiros Socorros", categoria: "Equipamento", pressao: 0, quantidade: 1, desgaste: "1-2", descricao: "Concede Vantagem em Medicina (role o Desgaste após o uso: com 1 ou 2, vira sucata) ou pode ser consumido inteiro, fora de combate e em alguns minutos de cuidado, para curar 1d3+2 PV." },
+        "KitForense": { nome: "Kit Forense Avançado", categoria: "Equipamento", pressao: 0, quantidade: 1, desgaste: "1-2", descricao: "Contém luz UV, reagente de luminol, pinças e pó para impressões digitais. Concede Vantagem em testes de Investigação. Recurso abstrato: role o Desgaste após o uso (1 ou 2: acabou)." },
+        "KitInvestigacao": { nome: "Maleta de Investigação", categoria: "Equipamento", pressao: 0, quantidade: 1, desgaste: "1-2", descricao: "Luvas, pinças, pó de digital e luz UV. Concede Vantagem em Investigação (role o Desgaste após o uso)." },
         "Lanterna": { nome: "Lanterna Tática", categoria: "Equipamento", pressao: 0, quantidade: 1, descricao: "Ilumina áreas. Permite gastar uma Ação de Movimento para apontar o foco nos olhos de um alvo em alcance curto: ele fica Cego por 1 rodada (ficando imune a este efeito pelo resto da cena)." },
         "Luvas": { nome: "Luvas Táticas / Cirúrgicas", categoria: "Equipamento", pressao: 0, quantidade: 1, descricao: "Evitam deixar impressões digitais em cenas de crime e protegem as mãos contra contaminação leiga." },
         "MascaraGas": { nome: "Máscara de Gás", categoria: "Equipamento", pressao: 0, quantidade: 1, descricao: "Protege os olhos e vias respiratórias. Torna o utilizador imune a gases lacrimogêneos, fumo denso e toxinas inaláveis." },
@@ -2950,33 +2966,33 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         "Avaliação": { attr: "SAG", tipo: "profissao", desc: "Extrair valor e informações de objetos e documentos: analisar papéis antigos, atestar autenticidade e pesquisar em arquivos." },
         "Balística": { attr: "AGI", tipo: "profissao", subs: ["Pistolas", "Rifles", "Espingardas", "Artilharia"], desc: "Domínio técnico das armas de disparo: mirar, atirar e manter o armamento. Sem armas de fogo, cobre arcos e bestas." },
         "Briga": { attr: "FOR", tipo: "pessoal", desc: "Luta instintiva, sem técnica formal: socos, chutes, agarrões e objetos improvisados. Vale a força e a agressividade." },
-        "Ciências": { attr: "SAG", tipo: "profissao", desc: "Biologia, química, física, matemática e astronomia, da teoria à aplicação." },
+        "Ciências": { attr: "SAG", tipo: "profissao", desc: "Biologia, química, física, matemática e astronomia." },
         "Ciências Ocultas": { attr: "SAG", tipo: "profissao", desc: "Tradições místicas, astrologia, alquimia, rituais, entidades e lendas tratadas como ocultas ou proibidas." },
-        "Combate": { attr: "FOR", tipo: "profissao", subs: ["Artes Marciais", "Armas Leves", "Armas Pesadas", "Armas Exóticas"], desc: "Treinamento marcial disciplinado: técnica corporal, antecipação dos golpes inimigos e domínio de armas brancas." },
+        "Combate": { attr: "FOR", tipo: "profissao", subs: ["Artes Marciais", "Armas Leves", "Armas Pesadas", "Armas Exóticas"], desc: "Domínio tático do confronto corpo a corpo. Engloba a execução de ataques letais e a leitura de inimigos e situações de perigo." },
         "Crime": { attr: "AGI", tipo: "profissao", desc: "Artes ilícitas: abrir fechaduras, sabotar, furtar com prestidigitação e apagar rastros." },
         "Direção": { attr: "AGI", tipo: "pessoal", desc: "Conduzir veículos terrestres comuns sob risco: manobrar em alta velocidade, fugir ou perseguir." },
-        "Direito": { attr: "SAG", tipo: "profissao", desc: "Leis, processos e burocracia: interpretar normas e usar a máquina jurídica a favor (ou contra) alguém." },
-        "Educação": { attr: "SAG", tipo: "profissao", subs: ["Humanas", "Biológicas", "Exatas"], desc: "Formação acadêmica: o conhecimento teórico aprofundado de quem estudou formalmente uma área." },
-        "Engenharia": { attr: "SAG", tipo: "profissao", desc: "Projetar, construir e consertar: arquitetura, estruturas, mecanismos e máquinas." },
+        "Direito": { attr: "SAG", tipo: "profissao", desc: "Conhecimento de leis, processos penais, burocracia e advocacia." },
+        "Educação": { attr: "SAG", tipo: "profissao", subs: ["Humanas", "Biológicas", "Exatas"], desc: "Formação acadêmica específica e conhecimentos teóricos aprofundados." },
+        "Engenharia": { attr: "SAG", tipo: "profissao", desc: "Construção, arquitetura, eletrônica e consertos complexos." },
         "Fortitude": { attr: "VIG", tipo: "pessoal", desc: "Robustez do corpo: resistir à fadiga, tolerar dor extrema e lutar contra doenças, venenos e toxinas." },
         "Furtividade": { attr: "AGI", tipo: "pessoal", desc: "Passar despercebido: esgueirar-se sem barulho, esconder-se e seguir um alvo sem ser notado." },
-        "Gastronomia": { attr: "SAG", tipo: "profissao", desc: "Culinária e técnica dos alimentos: preparar refeições, conservar suprimentos, identificar toxinas e cortar com precisão." },
+        "Gastronomia": { attr: "SAG", tipo: "profissao", desc: "Culinária, conservação de alimentos, identificação de toxinas e cortes precisos." },
         "Idiomas": { attr: "SAG", tipo: "profissao", subsInputs: true, desc: "Compreender, ler, escrever e falar línguas e dialetos. Escolha cada idioma como subperícia." },
-        "Intuição": { attr: "SAG", tipo: "pessoal", desc: "Ler sinais sutis: inconsistências, expressões e linguagem corporal. Não é leitura de mentes, é perspicácia investigativa." },
-        "Intimidação": { attr: "FOR", tipo: "pessoal", desc: "Coagir pelo medo: agressividade, postura, presença autoritária ou ameaças." },
+        "Intuição": { attr: "SAG", tipo: "pessoal", desc: "Perceber sinais sutis, padrões e inconsistências antes mesmo da mente conseguir processá-los conscientemente." },
+        "Intimidação": { attr: "FOR", tipo: "pessoal", desc: "Usar de força, postura, presença ou ameaças verbais para coagir alguém a fazer o que deseja." },
         "Investigação": { attr: "SAG", tipo: "pessoal", desc: "Raciocínio lógico e atenção metódica para buscar pistas e juntar fragmentos. O jogador descreve como e onde procura." },
-        "Medicina": { attr: "SAG", tipo: "profissao", desc: "A fronteira entre a vida e a morte: primeiros socorros, cirurgias, envenenamentos e diagnósticos." },
-        "Natação": { attr: "VIG", tipo: "pessoal", desc: "Mover-se e sobreviver na água: atravessar correntezas, mergulhar e prender o fôlego." },
+        "Medicina": { attr: "SAG", tipo: "profissao", desc: "Primeiros socorros, cirurgias, tratar venenos e doenças." },
+        "Natação": { attr: "VIG", tipo: "pessoal", desc: "Nadar em condições adversas, prender o fôlego e mergulhar." },
         "Percepção": { attr: "SAG", tipo: "pessoal", desc: "Agudeza dos sentidos e estado de alerta. Diferente da Investigação, é o que você capta sem procurar." },
-        "Persuasão": { attr: "SAG", tipo: "pessoal", desc: "Influência ampla: convencer, mentir e negociar. Com SAG constrói uma mentira complexa; com VON impõe a sua versão com autoridade." },
-        "Pilotagem": { attr: "AGI", tipo: "profissao", subs: ["Esportiva", "Aérea", "Aquática", "Pesada"], desc: "Meios de locomoção além dos comuns, de um veleiro a uma aeronave." },
+        "Persuasão": { attr: "SAG", tipo: "pessoal", desc: "Compreender e conduzir interações sociais, utilizando comunicação, comportamento e leitura das reações alheias para influenciar outras pessoas." },
+        "Pilotagem": { attr: "AGI", tipo: "profissao", subs: ["Esportiva", "Aérea", "Aquática", "Pesada"], desc: "Operação de veículos especiais, tratores, trens, barcos ou aeronaves." },
         "Pontaria": { attr: "AGI", tipo: "pessoal", desc: "Precisão à distância com o próprio braço: arremessar objetos e calcular trajetórias. Disparar armas é Balística." },
-        "Proatividade": { attr: "VON", tipo: "pessoal", subsInputs: false, desc: "Prontidão para agir: perceber uma oportunidade e tomar a iniciativa antes que ela desapareça. É a perícia da Iniciativa." },
+        "Proatividade": { attr: "VON", tipo: "pessoal", subsInputs: false, desc: "A capacidade de perceber rapidamente uma oportunidade de ação e tomar a iniciativa antes que ela desapareça." },
         "Reflexos": { attr: "AGI", tipo: "pessoal", desc: "Resposta instintiva ao perigo: esquivar, saltar para longe de um desabamento, reagir antes de uma armadilha." },
-        "Religião": { attr: "SAG", tipo: "profissao", desc: "Erudição sobre o divino e a fé: dogmas, crenças atuais, seitas obscuras e mitologias." },
-        "Sobrevivência": { attr: "SAG", tipo: "profissao", subs: ["Urbana", "Selva", "Deserto", "Polar"], desc: "Prevalecer contra os elementos e a escassez: orientação, caça, abrigo e rastreamento, conforme o ambiente." },
+        "Religião": { attr: "SAG", tipo: "profissao", desc: "Conhecimento sobre dogmas, crenças, seitas e mitologia." },
+        "Sobrevivência": { attr: "SAG", tipo: "profissao", subs: ["Urbana", "Selva", "Deserto", "Polar"], desc: "Orientação, caça, encontrar abrigo e rastrear na natureza." },
         "Tecnologia": { attr: "SAG", tipo: "profissao", desc: "Aparelhos de informação e comunicação de cada época: operar, consertar e burlar sistemas, interceptar e extrair dados." },
-        "Resiliência": { attr: "VON", tipo: "pessoal", desc: "Força mental: resistir a medos paralisantes, manter o sangue frio e não ceder a traumas. É a Fortitude da mente." }
+        "Resiliência": { attr: "VON", tipo: "pessoal", desc: "Resistir a traumas mentais, manter a concentração e coragem em momentos de estresse." }
     };
 
     // =========================================================
@@ -3413,12 +3429,16 @@ let filtroSubAtualAtaques = 'Todos';
         const sel = document.getElementById('nivel-credito-sel'), txt = document.getElementById('nivel-credito-txt');
         if (!sel || !txt) return;
         n = parseInt(n); if (isNaN(n)) n = -1;
-        if (n >= -2 && n <= 2) { sel.value = String(n); txt.style.display = 'none'; txt.value = ''; }
-        else { sel.value = 'outro'; txt.style.display = ''; txt.value = nomeNivelCredito(n); }
+        sel.querySelectorAll('option[data-exc]').forEach(o => o.remove());
+        if (!(n >= -2 && n <= 2)) {   // exceção (ex.: Ricasso): vira uma opção com nome, igual às outras
+            const o = document.createElement('option'); o.value = String(n); o.textContent = nomeNivelCredito(n); o.dataset.exc = '1';
+            sel.insertBefore(o, sel.querySelector('option[value="outro"]'));
+        }
+        sel.value = String(n); txt.style.display = 'none'; txt.value = '';
     }
     window.escolherNivelCredito = function(v) {
         const txt = document.getElementById('nivel-credito-txt');
-        if (v === 'outro') { txt.style.display = ''; txt.value = ''; txt.focus(); return; }
+        if (v === 'outro') { txt.style.display = ''; txt.value = ''; txt.focus(); txt.onblur = () => { if (!txt.value.trim()) mostrarNivelCredito(document.getElementById('nivel-credito').value); }; return; }
         document.getElementById('nivel-credito').value = v;
         mostrarNivelCredito(v); atualizarCredito(); salvarFicha();
     };
@@ -3459,7 +3479,7 @@ let filtroSubAtualAtaques = 'Todos';
                 let txtClasse = (d.categoria === 'Corpo a Corpo' || !d.categoria) && d.classificacao ? ` | <strong>Classe:</strong> ${d.classificacao}` : '';
                 p.innerHTML = `<strong>Dano:</strong> ${d.dano} | <strong>Tipo:</strong> ${d.tipo}<br><strong>Alcance:</strong> ${d.alcance}${txtClasse}${d.efeito ? `<br><strong>Efeito:</strong> ${d.efeito}` : ''}`; 
             }
-        }        else if (tipo === 'traco') { d = templatesTracos[val]; if(d) p.innerHTML = `<strong>Descrição:</strong> ${d.descricao}`; }
+        }        else if (tipo === 'traco') { d = templatesTracos[val]; if(d) p.innerHTML = `${d.preRequisito ? `<strong>Pré-requisito:</strong> ${d.preRequisito}<br>` : ''}<strong>Descrição:</strong> ${d.descricao}`; }
         else if (tipo === 'espec') { d = templatesEspecializacoes[val]; if(d) p.innerHTML = `<strong>Elemento:</strong> ${d.elemento}<br><strong>Efeito:</strong> ${d.descricao}`; }
         else if (tipo === 'anomalia') { d = templatesAnomalias[val]; if(d) p.innerHTML = `<strong>Elemento:</strong> ${d.elemento}${d.preRequisitos ? '<br><strong>Pré-requisitos:</strong> ' + d.preRequisitos : ''}<br><strong>Efeito:</strong> ${d.efeito || d.descricao}`; }
         else if (tipo === 'item') { d = templatesInventario[val]; if(d) p.innerHTML = `<strong>Categoria:</strong> ${d.categoria} | <strong>Efeito:</strong> ${d.descricao}`; }
@@ -4442,7 +4462,7 @@ let filtroSubAtualAtaques = 'Todos';
         }
     }
 
-    function toggleMiniCond(t) { if (t === 'sequela') document.getElementById('desc-sequela').style.display = document.getElementById('chk-sequela').checked ? 'block' : 'none'; }
+    function toggleMiniCond(t) { /* sequelas agora ficam no Perfil Psicológico (sempre visível); os títulos viram Lembretes */ }
 
     // === FUNÇÕES DE CARREGAMENTO QUE HAVIAM SUMIDO ===
 
@@ -4618,12 +4638,12 @@ let filtroSubAtualAtaques = 'Todos';
                 const btnGithubCopy = isSuperAdmin ? `<button class="cris-btn" style="border-color:var(--san-purple); color:var(--san-purple); margin-right: 5px; font-weight: bold;" onclick="event.stopPropagation(); window.copiarRitualParaSite('${id}')" title="Exportar código para o GitHub">[ 📋 GITHUB ]</button>` : '';
 
                 // ritual concluído: visualização simplificada (igual ao dossiê da ficha de ameaça)
-                if (r.concluido !== false) {
+                if (!window.fichaEditando) {
                     c.innerHTML += ritViewHTML({ id, v: rView, cor, aberto: menusAbertos.has('rv-' + id), afin: nexAtual >= 50,
-                        extra: `<button class="cris-btn" style="margin-right:5px; font-weight:bold;" onclick="event.stopPropagation(); window.ritEditar('${id}')">✎ EDITAR</button>` + btnMestreCopy + btnGithubCopy });
+                        extra: btnMestreCopy + btnGithubCopy });
                     return;
                 }
-                const btnConcluir = `<button class="cris-btn" style="margin-right:5px; font-weight:bold;" onclick="event.stopPropagation(); window.ritConcluir('${id}')">✔ CONCLUIR RITUAL</button>`;
+                const btnConcluir = '';
                 const btnApagar = `<button class="cris-btn" style="border-color:var(--op-red); color:var(--op-red);" onclick="event.stopPropagation(); removerSub('${id}', 'rituais')">APAGAR REGISTRO</button>`;
                 c.innerHTML += ritCardHTML({ id, r, v: rView, buf: isBuffado, cor, aberto: iO, afin: nexAtual >= 50, btns: btnConcluir + btnMestreCopy + btnGithubCopy + btnApagar,
                     toggleJs: `toggleElem('rit-${id}')`, symbolJs: `abrirUpload('ritual', '${id}')` });
@@ -4649,7 +4669,7 @@ let filtroSubAtualAtaques = 'Todos';
                 const ehVinc = po.tipoPoder === 'vinculo', custoTxt = fmtCustoTalento(po);
                 const btnCopiar = subBtnCopiar('poderes', id);
                 window.__podFq.push({ nome: po.nome || (ehVinc ? 'Vínculo' : 'Especialização'), custo: custoTxt, desc: po.descricao || po.efeito || '' });
-                if (po.concluido !== false) {   // concluído: visualização simplificada
+                if (!window.fichaEditando) {   // concluído: visualização simplificada
                     c.innerHTML += subViewHTML({ col: 'poderes', id, v: po, cor, aberto: menusAbertos.has('sv-poderes-' + id), extra: subBtnEditar('poderes', id) + btnCopiar + btnAdminCopy });
                     return;
                 }
@@ -4782,7 +4802,7 @@ let filtroSubAtualAtaques = 'Todos';
                 const ehMarca = ehMarcaIdade(h) && cMarcas;
                 if (ehMarca) window.__marcasIdade.push({ id, nome: nomeMarca(h.nome) });
                 const alvo = ehMarca ? cMarcas : c;
-                if (h.concluido !== false) {   // concluído: visualização simplificada
+                if (!window.fichaEditando) {   // concluído: visualização simplificada
                     alvo.innerHTML += subViewHTML({ col: 'habilidades', id, v: ehMarca ? { ...h, nome: nomeMarca(h.nome) } : h, cor: 'var(--op-ink)', aberto: menusAbertos.has('sv-habilidades-' + id), extra: subBtnEditar('habilidades', id) + btnCopiar + btnAdminCopy });
                     return;
                 }
@@ -4794,6 +4814,7 @@ let filtroSubAtualAtaques = 'Todos';
                     </div>
                     <div class="card-body" id="hab-${id}" style="display:${iO ? 'block' : 'none'}">
                         <input type="text" class="treino-select" value="${h.nome || ''}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'habilidades', 'nome', this.value)" style="width:100%; text-align:left; padding:5px; margin-bottom:10px; border: none; border-bottom: 1px dotted var(--card-border); font-family: 'Special Elite', monospace; font-size: 16px; font-weight: bold;">
+                        <div class="rit-field" style="margin-bottom:10px;"><span class="rit-label" style="color:var(--op-ink)">Pré-requisito <small style="opacity:.6; text-transform:none; letter-spacing:0">(opcional)</small></span><input type="text" class="rit-input" placeholder="Ex.: SAG 2, Ocultismo Grau I..." value="${ritEsc(h.preRequisito || '')}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'habilidades', 'preRequisito', this.value)"></div>
                         <div class="rit-grid-2" style="margin-bottom:10px;"><div class="rit-field"><span class="rit-label" style="color:var(--op-ink)">Custo de Fôlego (PF)</span><input type="text" class="rit-input" placeholder="Ex: 2" value="${(h.custoPf || '').toString().replace(/"/g, '&quot;')}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'habilidades', 'custoPf', this.value)"></div><div class="rit-field"><span class="rit-label" style="color:var(--op-ink)">Custo de Lucidez (PL)</span><input type="text" class="rit-input" placeholder="Ex: 1" value="${(h.custoPl || '').toString().replace(/"/g, '&quot;')}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'habilidades', 'custoPl', this.value)"></div><div class="rit-field" style="grid-column: span 2;"><span class="rit-label" style="color:var(--op-ink)">Custo adicional</span><input type="text" class="rit-input" placeholder="Ex: 1 vela, sangue de animal..." value="${(h.custoAdicional || '').toString().replace(/"/g, '&quot;')}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'habilidades', 'custoAdicional', this.value)"></div></div>
                         <textarea class="cris-textarea" onclick="event.stopPropagation()" placeholder="Descrição..." onchange="updateSub('${id}', 'habilidades', 'descricao', this.value)">${h.descricao || ""}</textarea>
                         <div style="text-align:right; margin-top:10px;">
@@ -4820,7 +4841,7 @@ let filtroSubAtualAtaques = 'Todos';
                 const btnAdminCopy = isSuperAdmin ? `<button class="cris-btn" style="border-color:var(--san-purple); color:var(--san-purple); margin-right: 10px; font-weight: bold;" onclick="event.stopPropagation(); window.copiarAtaqueParaSite('${id}')">[ 📋 EXPORTAR PARA GITHUB ]</button>` : '';
 
                 // CARD PRINCIPAL NA ABA COMBATE
-                if (a.concluido !== false) {   // concluída: visualização simplificada (mantém classe e data-* para os filtros)
+                if (!window.fichaEditando) {   // concluída: visualização simplificada (mantém classe e data-* para os filtros)
                     l.innerHTML += subViewHTML({ col: 'ataques', id, v: a, cor: 'var(--op-ink)', aberto: menusAbertos.has('sv-ataques-' + id), cls: 'ataque-card',
                         attrs: `data-categoria="${cat}" data-alcance="${a.alcance || ''}" data-pericia="${a.pericia || ''}"`, extra: subBtnEditar('ataques', id) + btnAdminCopy });
                 } else l.innerHTML += `<div class="ritual-card ataque-card" data-categoria="${cat}" data-alcance="${a.alcance || ''}" data-pericia="${a.pericia || ''}" style="border-left-color: var(--op-ink);">
@@ -4910,7 +4931,7 @@ let filtroSubAtualAtaques = 'Todos';
                 let cat = i.categoria || 'Geral'; 
                 const btnAdminCopy = isSuperAdmin ? `<button class="cris-btn" style="border-color:var(--san-purple); color:var(--san-purple); margin-right: 10px; font-weight: bold;" onclick="event.stopPropagation(); window.copiarItemParaSite('${id}')">[ 📋 EXPORTAR PARA GITHUB ]</button>` : '';
 
-                if (i.concluido !== false) {   // concluído: visualização simplificada
+                if (!window.fichaEditando) {   // concluído: visualização simplificada
                     c.innerHTML += subViewHTML({ col: 'inventario', id, v: i, cor: 'var(--op-ink)', aberto: menusAbertos.has('sv-inventario-' + id), cls: 'item-card', attrs: `data-categoria="${cat}"`,
                         extra: subBtnEditar('inventario', id) + `<button class="cris-btn" style="border-color:var(--san-purple) !important; color:var(--san-purple) !important; margin-right:5px; font-weight: bold;" onclick="event.stopPropagation(); abrirModalTransferencia('${id}', 'inventario')">TRANSFERIR ITEM</button>` + btnAdminCopy });
                 } else c.innerHTML += `<div class="ritual-card item-card" data-categoria="${cat}" style="border-left-color: var(--cor-geral);">
@@ -4935,8 +4956,9 @@ let filtroSubAtualAtaques = 'Todos';
         </div>
         <div class="rit-grid-2" style="margin-bottom:10px;">
             <div class="rit-field"><span class="rit-label">Pressão (Por unidade)</span><input type="number" class="rit-input" value="${i.pressao !== undefined ? i.pressao : 0}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'inventario', 'pressao', this.value)"></div>
-            <div class="rit-field"><span class="rit-label">Quantidade</span><input type="number" class="rit-input" value="${i.quantidade !== undefined ? i.quantidade : 1}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'inventario', 'quantidade', this.value)"></div>
+            <div class="rit-field"><span class="rit-label">Quantidade</span><input type="number" class="rit-input" value="${i.quantidade !== undefined ? i.quantidade : 1}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'inventario', 'quantidade', parseInt(this.value) || 0)"></div>
         </div>
+        <div class="rit-field" style="margin-bottom:10px;"><span class="rit-label">Desgaste <small style="opacity:.6; text-transform:none; letter-spacing:0">(1d6 após o uso; vazio = não usa)</small></span><input type="text" class="rit-input" placeholder="Ex.: 1-2" value="${ritEsc(itemDesgaste(i))}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'inventario', 'desgaste', this.value.trim())"></div>
         <div class="rit-field">
             <span class="rit-label">Anotações</span>
             <textarea class="cris-textarea" placeholder="Detalhes adicionais, regras ou características do item..." onclick="event.stopPropagation()" onchange="updateSub('${id}', 'inventario', 'descricao', this.value)">${i.descricao || ""}</textarea>
@@ -6264,8 +6286,9 @@ let filtroSubAtualAtaques = 'Todos';
     const SUB_TAGS = { habilidades: ['TALENTO_ARQUIVO', 'traço/talento', 'COLAR TRAÇO / TALENTO'], poderes: ['PODER_ARQUIVO', 'vínculo/especialização', 'COLAR VÍNCULO / ESPECIALIZAÇÃO'] };
     const subBtnColar = col => `<div style="margin-bottom: 12px; text-align: center;"><button class="cris-btn" style="border-color:var(--san-purple); color:var(--san-purple); font-weight:bold; width: 100%; padding: 8px;" onclick="window.colarSubClipboard('${col}')">[ 📥 ${SUB_TAGS[col][2]} DA ÁREA DE TRANSFERÊNCIA ]</button></div>`;
     const subBtnCopiar = (col, id) => ehMestreFicha() ? `<button class="cris-btn" style="border-color:var(--san-purple); color:var(--san-purple); margin-right: 5px; font-weight: bold;" onclick="event.stopPropagation(); window.copiarSubClipboard('${col}','${id}')">[ 📋 COPIAR ]</button>` : '';
-    const subBtnEditar = (col, id) => `<button class="cris-btn" style="margin-right:5px; font-weight:bold;" onclick="event.stopPropagation(); window.subEditar('${col}','${id}')">✎ EDITAR</button>`;
-    const subBtnConcluir = (col, id) => `<button class="cris-btn" style="margin-right:5px; font-weight:bold;" onclick="event.stopPropagation(); window.subConcluir('${col}','${id}')">✔ CONCLUIR</button>`;
+    // Modo de edição universal (lápis ao lado do tema): os cards não têm mais EDITAR/CONCLUIR próprios
+    const subBtnEditar = (col, id) => '';
+    const subBtnConcluir = (col, id) => '';
     window.subConcluir = async (col, id) => { menusAbertos.delete('sv-' + col + '-' + id); await subRef(col, id).update({ concluido: true }); };
     window.subEditar = async (col, id) => { menusAbertos.add(({ poderes: 'pod-', habilidades: 'hab-', ataques: 'atq-', inventario: 'inv-' })[col] + id); await subRef(col, id).update({ concluido: false }); };
     function subToggleV(key) {
@@ -6274,9 +6297,19 @@ let filtroSubAtualAtaques = 'Todos';
         abre ? menusAbertos.add('sv-' + key) : menusAbertos.delete('sv-' + key);
     }
     window.subToggleV = subToggleV;
+    // Desgaste: campo próprio do item; itens antigos sem o campo herdam pela descrição ("role o Desgaste")
+    function itemDesgaste(v) { if (v && v.desgaste !== undefined && v.desgaste !== null) return String(v.desgaste).trim(); return /desgaste/i.test((v && v.descricao) || '') ? '1-2' : ''; }
+    window.itemDesgaste = itemDesgaste;
+    window.ajQtdItem = function(btn, id, d) {
+        if (document.body.classList.contains('somente-leitura')) return;
+        const b = btn.parentElement.querySelector('b'); const n = Math.max(0, (parseInt(b.textContent) || 0) + d);
+        b.textContent = n; btn.parentElement.classList.toggle('zerado', n <= 0);
+        clearTimeout(window['__qtdT' + id]); window['__qtdT' + id] = setTimeout(() => updateSub(id, 'inventario', 'quantidade', n), 350);
+    };
     // visualização simplificada (mesmo visual das anomalias concluídas)
     function subViewHTML(o) {
         const { col, id, v, cor, aberto, extra } = o, E = ritEsc, key = col + '-' + id;
+        let headExtra = '';
         const kv = (k, x) => (x !== undefined && x !== null && String(x).trim() !== '') ? `<div class="d-kv"><b>${k}</b><span>${E(x)}</span></div>` : '';
         let nome, custo = '', badges = '', corpo = '';
         if (col === 'ataques') {
@@ -6290,17 +6323,20 @@ let filtroSubAtualAtaques = 'Todos';
                 + (String(v.efeito || '').trim() ? `<div class="d-kv" style="margin-top:6px"><b>Efeito especial</b></div><p class="d-atq-efeito" style="margin-top:2px">${E(v.efeito)}</p>` : '');
         } else if (col === 'inventario') {
             const pr = parseInt(v.pressao) || 0, q = parseInt(v.quantidade), qq = isNaN(q) ? 1 : q;
-            nome = v.nome || 'Item'; custo = [qq > 1 ? '×' + qq : '', (pr * qq) ? 'Pressão ' + (pr * qq) : ''].filter(Boolean).join(' • ');
-            badges = `<span class="rit-badges"><span class="rit-badge">${E(v.categoria || 'Geral')}</span></span>`;
-            corpo = kv('Quantidade', qq > 1 ? qq : '') + kv('Pressão (unidade)', pr || '') + (v.descricao ? `<p>${E(v.descricao)}</p>` : '');
+            const passo = (v.categoria === 'Consumível') || qq !== 1;   // consumíveis/itens com quantidade: contador rápido sem entrar na edição
+            const dg = itemDesgaste(v);
+            nome = v.nome || 'Item'; custo = [(!passo && qq > 1) ? '×' + qq : '', (pr * qq) ? 'Pressão ' + (pr * qq) : ''].filter(Boolean).join(' • ');
+            badges = `<span class="rit-badges">${dg ? `<span class="rit-badge rit-badge-dg" title="Role 1d6 de Desgaste após o uso: com ${E(dg)}, vira sucata">Desgaste (${E(dg)})</span>` : ''}<span class="rit-badge">${E(v.categoria || 'Geral')}</span></span>`;
+            if (passo) headExtra = `<span class="qtd-step${qq <= 0 ? ' zerado' : ''}" onclick="event.stopPropagation()" title="Quantidade"><button type="button" onclick="event.stopPropagation(); window.ajQtdItem(this,'${id}',-1)" aria-label="Usar um">−</button><b>${qq}</b><button type="button" onclick="event.stopPropagation(); window.ajQtdItem(this,'${id}',1)" aria-label="Adicionar um">+</button></span>`;
+            corpo = kv('Pressão (unidade)', pr || '') + (v.descricao ? `<p>${E(v.descricao)}</p>` : '');
         } else {
             const ehPod = col === 'poderes', vinc = ehPod && v.tipoPoder === 'vinculo', comp = COMPLEXIDADES[v.complexidade];
             const nexOk = (parseInt(document.getElementById('nex-personagem')?.value) || 0) >= 50;
             nome = v.nome || (ehPod ? (vinc ? 'Vínculo' : 'Especialização') : 'Traço'); custo = fmtCustoTalento(v);
             badges = ehPod ? `<span class="rit-badges">${(vinc && comp) ? `<span class="rit-badge" title="${comp.nome}">${v.complexidade}</span>` : ''}<span class="rit-badge">${vinc ? 'Vínculo' : 'Especialização'}</span></span>` : '';
-            corpo = (vinc ? kv('Condição', v.condicao) + kv('Efeito', v.efeito) : '') + (v.descricao ? `<p>${E(v.descricao)}</p>` : '') + ((ehPod && nexOk && v.afinidade) ? `<p><em>${E(v.afinidade)}</em></p>` : '');
+            corpo = kv('Pré-requisito', v.preRequisito) + (vinc ? kv('Condição', v.condicao) + kv('Efeito', v.efeito) : '') + (v.descricao ? `<p>${E(v.descricao)}</p>` : '') + ((ehPod && nexOk && v.afinidade) ? `<p><em>${E(v.afinidade)}</em></p>` : '');
         }
-        return `<div class="d-rit${aberto ? ' aberto' : ''}${o.cls ? ' ' + o.cls : ''}" id="sv-${key}" ${o.attrs || ''} style="border-left-color:${cor}"><div class="d-rit-h" onclick="subToggleV('${key}')"><span style="color:${cor}">❖ ${E(nome)}${custo ? `<span class="d-custo">${E(custo)}</span>` : ''}</span><span class="d-rit-dir">${badges}<i>▸</i></span></div><div class="d-rit-b" id="svb-${key}" style="display:${aberto ? 'block' : 'none'}">${corpo || '<em>Sem detalhes.</em>'}${extra ? `<div class="rit-botoes">${extra}</div>` : ''}</div></div>`;
+        return `<div class="d-rit${aberto ? ' aberto' : ''}${o.cls ? ' ' + o.cls : ''}" id="sv-${key}" ${o.attrs || ''} style="border-left-color:${cor}"><div class="d-rit-h" onclick="subToggleV('${key}')"><span style="color:${cor}">❖ ${E(nome)}${custo ? `<span class="d-custo">${E(custo)}</span>` : ''}</span><span class="d-rit-dir">${headExtra}${badges}<i>▸</i></span></div><div class="d-rit-b" id="svb-${key}" style="display:${aberto ? 'block' : 'none'}">${corpo || '<em>Sem detalhes.</em>'}${extra ? `<div class="rit-botoes">${extra}</div>` : ''}</div></div>`;
     }
     window.copiarSubClipboard = async function(col, id) {
         try {
@@ -7118,10 +7154,10 @@ let filtroSubAtualAtaques = 'Todos';
   function renderStatus(){
     const box=$('fq-status-list');if(!box)return;
     const tags=[];
-    if(Array.isArray(window.statusAcumulados))tags.push(...window.statusAcumulados);
-    if($('chk-sequela')?.checked)tags.push('Sequela');
+    if(window.condicoesAtivas)tags.push(...window.condicoesAtivas());else if(Array.isArray(window.statusAcumulados))tags.push(...window.statusAcumulados);
+    (window.__lembretes||[]).forEach(l=>tags.push((l.tipo&&l.tipo!=='Outro'?l.tipo+': ':'')+l.nome));
     if($('btn-obito')?.classList.contains('btn-active'))tags.push('Óbito');
-    if($('btn-choque')?.classList.contains('btn-active')){const nL=[1,2,3].filter(i=>$('ch-'+i)?.classList.contains('active')).length;tags.push('Loucura: '+(['—','Indefinida','Estrutural','Permanente'][nL]||'—'));}
+    if($('btn-choque')?.classList.contains('btn-active')){const nL=[1,2,3].filter(i=>$('ch-'+i)?.classList.contains('active')).length;tags.push('Insanidade '+(['—','Indefinida','Estrutural','Permanente'][nL]||'—'));}
     if($('btn-exaustao')?.classList.contains('btn-active'))tags.push('Exaustão');
     box.innerHTML=tags.length?tags.map(s=>`<span class="fq-status-tag">${esc(s)}</span>`).join(''):'<span style="font:italic 11px Georgia,serif;opacity:.55">Normal</span>';
   }
@@ -7901,21 +7937,17 @@ let filtroSubAtualAtaques = 'Todos';
         toolbar.className = 'pericias-toolbar';
         toolbar.innerHTML = `
             <div class="pericias-toolbar-group">
-                <button type="button" id="btn-f-todas" class="arq-pill-btn active" onclick="window.setFiltroPericiasV2(false)">TODAS</button>
-                <button type="button" id="btn-f-treinadas" class="arq-pill-btn" onclick="window.setFiltroPericiasV2(true)">TREINADAS</button>
+                <button type="button" id="btn-f-treinadas" class="arq-pill-btn" onclick="window.setFiltroPericiasV2(!document.body.classList.contains('filtrar-apenas-treinadas'))" title="Alterna entre ver todas as perícias e só as treinadas">SÓ TREINADAS</button>
             </div>
             <div class="pericias-legenda"><span>❖</span> POSSUI SUBPERÍCIAS<small>(clique na perícia)</small></div>
-            <div class="pericias-toolbar-group">
-                <button type="button" id="btn-toggle-edit-per" class="arq-pill-btn" onclick="window.toggleModoEdicaoPericias()" title="Editar treinos e bônus">✎</button>
-            </div>
         `;
         abaPericias.insertBefore(toolbar, abaPericias.firstChild);   // filtros + legenda no topo; o banner de criação vem logo abaixo
     }
 
     window.setFiltroPericiasV2 = function(apenasTreinadas) {
         document.body.classList.toggle('filtrar-apenas-treinadas', !!apenasTreinadas);
-        document.getElementById('btn-f-todas')?.classList.toggle('active', !apenasTreinadas);
-        document.getElementById('btn-f-treinadas')?.classList.toggle('active', !!apenasTreinadas);
+        const b = document.getElementById('btn-f-treinadas');
+        if (b) { b.textContent = apenasTreinadas ? 'TODAS' : 'SÓ TREINADAS'; b.classList.remove('active'); }
     };
 
     window.toggleModoEdicaoPericias = function(forcar) {
@@ -8608,14 +8640,14 @@ let filtroSubAtualAtaques = 'Todos';
                 const btnMestreCopy = isMestre ? `<button class="cris-btn" style="border-color:var(--san-purple); color:var(--san-purple); margin-right: 5px; font-weight: bold;" onclick="event.stopPropagation(); window.copiarRitualClipboard('${id}')" title="Copiar Ritual">[ 📋 COPIAR ]</button>` : '';
                 const btnGithubCopy = isSuperAdmin ? `<button class="cris-btn" style="border-color:var(--san-purple); color:var(--san-purple); margin-right: 5px; font-weight: bold;" onclick="event.stopPropagation(); window.copiarRitualParaSite('${id}')" title="Exportar para o GitHub">[ 📋 GITHUB ]</button>` : '';
 
-                if (r.concluido !== false) {
+                if (!window.fichaEditando) {
                     c.innerHTML += window.ritViewHTML({
                         id, v: rView, cor, aberto: menusAbertos.has('rv-' + id), afin: nexAtual >= 50,
-                        extra: `<button class="cris-btn" style="margin-right:5px; font-weight:bold;" onclick="event.stopPropagation(); window.ritEditar('${id}')">✎ EDITAR</button>` + btnMestreCopy + btnGithubCopy
+                        extra: btnMestreCopy + btnGithubCopy
                     });
                     return;
                 }
-                const btnConcluir = `<button class="cris-btn" style="margin-right:5px; font-weight:bold;" onclick="event.stopPropagation(); window.ritConcluir('${id}')">✔ CONCLUIR RITUAL</button>`;
+                const btnConcluir = '';
                 const btnApagar = `<button class="cris-btn" style="border-color:var(--op-red); color:var(--op-red);" onclick="event.stopPropagation(); removerSub('${id}', 'rituais')">APAGAR REGISTRO</button>`;
                 c.innerHTML += window.ritCardHTML({
                     id, r, v: rView, buf: modoEdicao, cor, aberto: iO, afin: nexAtual >= 50,
@@ -9490,7 +9522,12 @@ let filtroSubAtualAtaques = 'Todos';
         const condCont = document.getElementById('fq2-conds');
         if (condCont) {
             const conds = window.condicoesAtivas ? window.condicoesAtivas() : (Array.isArray(window.statusAcumulados) ? window.statusAcumulados : []);
-            condCont.innerHTML = conds.map(c => `<span class="fq-status-tag">${c}</span>`).join('');
+            const fase = window.isChoqueActive ? [1, 2, 3].filter(i => document.getElementById('ch-' + i)?.classList.contains('active')).length : 0;
+            const extras = (fase ? ['Insanidade ' + ['', 'Indefinida', 'Estrutural', 'Permanente'][fase]] : [])
+                .concat((window.__lembretes || []).map(l => (l.tipo && l.tipo !== 'Outro' ? l.tipo + ': ' : '') + l.nome));
+            const escFq = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+            condCont.innerHTML = conds.map(c => `<span class="fq-status-tag">${c}</span>`).join('')
+                + extras.map(c => `<span class="fq-status-tag" style="background:transparent;color:var(--san-purple,#5a3b7a);border:1px dashed currentColor">${escFq(c)}</span>`).join('');
         }
 
         // Perícias (incluindo Subperícias e Idiomas corrigidos)
@@ -10504,6 +10541,7 @@ body:not(.tema-escuro) .p-marrom .vg-chip-bonus, body:not(.tema-escuro) .p-azul 
   }
   window.condicoesAtivas = function(){
     var base = Array.isArray(window.statusAcumulados) ? window.statusAcumulados.slice() : [];
+    if (window.__pvZero && window.__pvZero() && base.indexOf('Morrendo') < 0) base.push('Morrendo');   // PV 0 = Morrendo (automático)
     if (membrosLesionados().length) base.push('Lesionado');
     return base;
   };
@@ -10570,6 +10608,11 @@ body:not(.tema-escuro) .p-marrom .vg-chip-bonus, body:not(.tema-escuro) .p-azul 
       var x = document.createElement('span'); x.className = 'x'; x.textContent = '×'; x.onclick = function(e){ e.stopPropagation(); window.removerStatus(idx); };
       el.appendChild(nm); el.appendChild(x); container.appendChild(el);
     });
+    if (window.__pvZero && window.__pvZero() && (window.statusAcumulados || []).indexOf('Morrendo') < 0){
+      var mo = document.createElement('div'); mo.className = 'cond-tag auto'; mo.textContent = 'Morrendo'; mo.title = 'Automático: Vitalidade a zero';
+      mo.onclick = function(){ window.mostrarRegraCondicao('Morrendo'); };
+      container.appendChild(mo);
+    }
     var les = membrosLesionados();
     if (les.length){
       var a = document.createElement('div'); a.className = 'cond-tag auto';
@@ -10832,7 +10875,7 @@ html.embed #grid-container > section:first-child > div:first-child{ margin-botto
 @media (max-width:480px){ .cond-select{ font-size:15px; } }
 </style>
 
-<!-- ===== Livro v1.3: Traumas (Fobia · Mania · Transtorno) e Treinamento Cotidiano ===== -->
+<!-- ===== Livro v1.3: Treinamento Cotidiano + listas de fobias/manias/transtornos (usadas nos Lembretes) ===== -->
 <style id="mente-v13-css">
 .trm-sec{ grid-column:1 / -1; }
 .trm-lista{ display:flex; flex-direction:column; gap:6px; }
@@ -10867,81 +10910,37 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
 <datalist id="dl-manias"><option value="Contagem Compulsiva"></option><option value="Limpeza Compulsiva"></option><option value="Acumulação"></option><option value="Verificação Compulsiva"></option><option value="Cleptomania"></option><option value="Mentira Compulsiva"></option><option value="Piromania"></option><option value="Ordem e Simetria"></option><option value="Rituais de Proteção"></option><option value="Escrita Compulsiva"></option><option value="Recusa em Dormir"></option><option value="Apostas Compulsivas"></option><option value="Compulsão Alimentar"></option><option value="Automedicação"></option><option value="Coleção Mórbida"></option><option value="Fala Incessante"></option><option value="Riso Nervoso"></option><option value="Repetição de Frases"></option><option value="Vigília Armada"></option><option value="Investigação Obsessiva"></option></datalist>
 <datalist id="dl-transtornos"><option value="Alucinações Visuais"></option><option value="Vozes"></option><option value="Paranoia"></option><option value="Delírio de Grandeza"></option><option value="Despersonalização"></option><option value="Desrealização"></option><option value="Lacunas de Memória"></option><option value="Fuga Dissociativa"></option><option value="Ataques de Pânico"></option><option value="Pesadelos Recorrentes"></option><option value="Flashbacks"></option><option value="Anedonia"></option><option value="Apatia Profunda"></option><option value="Explosões de Fúria"></option><option value="Catatonia Episódica"></option><option value="Mutismo"></option><option value="Hipervigilância"></option><option value="Insônia Crônica"></option><option value="Delírio de Infestação"></option><option value="Identidade Fragmentada"></option></datalist>
 <script id="mente-v13">
+// Livro v1.3: Treinamento Cotidiano (aba Traços e Talentos). Fobias/manias ficam no Perfil Psicológico; os títulos viram Lembretes.
 (function(){
-  var LISTAS = { Fobia: ["Ablutofobia (medo de se lavar ou de tomar banho)", "Acrofobia (medo de altura)", "Aerofobia (medo de voar)", "Afefobia (medo de ser tocado)", "Agorafobia (medo de espaços públicos abertos (abarrotados))", "Alectorofobia (medo de galinhas)", "Aliumfobia (medo de alho)", "Amaxofobia (medo de estar dentro de veículos ou dirigi-los)", "Ancraofobia (medo do vento)", "Androfobia (medo de homens)", "Anglofobia (medo da Inglaterra ou da cultura inglesa, etc)", "Antofobia (medo de flores)", "Apotemnofobia (medo de pessoas com membros amputados)", "Aracnofobia (medo de aranhas)", "Astrafobia (medo de relâmpagos)", "Atefobia (medo de ruínas)", "Aulofobia (medo de flautas)", "Bacteriofobia (medo de bactérias)", "Balistofobia (medo de projéteis ou balas)", "Basofobia (medo de cair)", "Bibliofobia (medo de livros)", "Botanofobia (medo de plantas)", "Caligenefobia (medo de mulheres bonitas)", "Ceraunofobia (medo de trovão)", "Cheimafobia (medo do frio)", "Cinofobia (medo de cães)", "Claustrofobia (medo de espaços fechados ou pequenos)", "Coulrofobia (medo de palhaços)", "Cronometrofobia (medo de relógios)", "Demofobia (medo de multidões)", "Demonofobia (medo de espíritos ou demônios)", "Dentofobia (medo de dentistas)", "Disposofobia (medo de jogar coisas fora (acumulação))", "Dorafobia (medo de peles de animais)", "Dromofobia (medo de atravessar ruas)", "Eclesiofobia (medo de igrejas)", "Eisoptrofobia (medo de espelhos)", "Enetofobia (medo de agulhas ou alfinetes)", "Entomofobia (medo de insetos)", "Escotofobia (medo da escuridão ou da noite)", "Estenofobia (medo de coisas ou lugares estreitos)", "Fagofobia (medo de engolir, de comer ou de ser comido)", "Farmacofobia (medo de tomar remédios)", "Fasmofobia (Espectrofobia) (medo de fantasmas)", "Felinofobia (medo de gatos)", "Fengofobia (medo da luz do dia)", "Gefirofobia (medo de atravessar pontes)", "Gerontofobia (medo de pessoas velhas ou de envelhecer)", "Ginofobia (medo de mulheres)", "Hamartofobia (medo de pecar)", "Hemafobia (medo de sangue)", "Herpetofobia (medo de répteis)", "Hidrofobia (medo de água)", "Hipnofobia (medo de dormir ou de ser hipnotizado)", "Homiclofobia (medo de neblina)", "Hoplofobia (medo de armas de fogo)", "Iatrofobia (medo de médicos)", "Ictiofobia (medo de peixes)", "Katsaridafobia (medo de baratas)", "Lachanofobia (medo de vegetais)", "Ligiofobia (medo de barulhos altos)", "Limnofobia (medo de lagos)", "Mecanofobia (medo de máquinas ou de maquinários)", "Megalofobia (medo de coisas grandes)", "Merintofobia (medo de ser amarrado)", "Meteorofobia (medo de meteoros ou meteoritos)", "Misofobia (medo de sujeira ou contaminação)", "Mixofobia (medo de substâncias viscosas)", "Monofobia (medo de ficar sozinho)", "Necrofobia (medo de coisas mortas)", "Octofobia (medo do número 8)", "Odontofobia (medo de dentes)", "Ofidiofobia (medo de cobras)", "Oneirofobia (medo de sonhos)", "Onomatofobia (medo de ouvir  determinada palavra(s))", "Ornitofobia (medo de pássaros)", "Parasitofobia (medo de parasitas)", "Pediofobia (medo de bonecas)", "Pirofobia (medo do fogo)", "Pogonofobia (medo de barbas)", "Potamofobia (medo de rios)", "Potofobia (medo de álcool ou bebidas alcoólicas)", "Rabdofobia (medo de magia)", "Selenofobia (medo da lua)", "Siderodromofobia (medo de viajar de trem)", "Siderofobia (medo das estrelas)", "Simetrofobia (medo de simetria)", "Tafefobia (medo de ser enterrado vivo ou de cemitérios)", "Talassofobia (medo do mar)", "Taurofobia (medo de touros)", "Telefonofobia (medo de telefones)", "Teratofobia (medo de monstros)", "Tomofobia (medo de operações cirúrgicas)", "Triscaidecafobia (medo do número 13)", "Vestifobia (medo de roupas)", "Wiccafobia (medo de bruxas e de bruxaria)", "Xantofobia (medo da cor amarela ou da palavra \"amarelo\")", "Xenofobia (medo de estranhos ou de estrangeiros)", "Xenoglosofobia (medo de línguas estrangeiras)", "Zoofobia (medo de animais)"], Mania: ["Contagem Compulsiva", "Limpeza Compulsiva", "Acumulação", "Verificação Compulsiva", "Cleptomania", "Mentira Compulsiva", "Piromania", "Ordem e Simetria", "Rituais de Proteção", "Escrita Compulsiva", "Recusa em Dormir", "Apostas Compulsivas", "Compulsão Alimentar", "Automedicação", "Coleção Mórbida", "Fala Incessante", "Riso Nervoso", "Repetição de Frases", "Vigília Armada", "Investigação Obsessiva"], Transtorno: ["Alucinações Visuais", "Vozes", "Paranoia", "Delírio de Grandeza", "Despersonalização", "Desrealização", "Lacunas de Memória", "Fuga Dissociativa", "Ataques de Pânico", "Pesadelos Recorrentes", "Flashbacks", "Anedonia", "Apatia Profunda", "Explosões de Fúria", "Catatonia Episódica", "Mutismo", "Hipervigilância", "Insônia Crônica", "Delírio de Infestação", "Identidade Fragmentada"] };
-  var DL = { Fobia: 'dl-fobias', Mania: 'dl-manias', Transtorno: 'dl-transtornos' };
-  var DADO = { Fobia: 'd100', Mania: 'd20', Transtorno: 'd20' };
-  var TRAUMAS = [], COT = { dias: 0, treinos: 0 }, carregado = false, salvarT = null;
-  var esc = function(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); };
+  var COT = { dias: 0, treinos: 0 }, salvarT = null;
   var leitura = function(){ return document.body.classList.contains('somente-leitura'); };
   function idFicha(){ return new URLSearchParams(location.search).get('id'); }
   function gravar(campos){
     if (leitura()) return;
     var id = idFicha(); if (!id || typeof firebase === 'undefined') return;
     clearTimeout(salvarT);
-    salvarT = setTimeout(function(){ firebase.firestore().collection('fichas').doc(id).update(campos).catch(function(e){ console.warn('traumas', e); }); }, 350);
+    salvarT = setTimeout(function(){ firebase.firestore().collection('fichas').doc(id).update(campos).catch(function(e){ console.warn('cotidiano', e); }); }, 350);
   }
   function montar(){
-    var aba = document.getElementById('aba-background'); if (!aba || document.getElementById('sec-traumas')) return;
-    var grade = aba.querySelector('div[style*="grid-template-columns: 1fr 1fr"]');
-    var fob = document.getElementById('bgFobias');
-    if (fob) {
-      var lab = fob.parentElement.querySelector('label');
-      if (lab) lab.textContent = 'MEDOS E FOBIAS (BACKGROUND)';
-      fob.placeholder = 'Um medo mundano da vida real da persona (o Mestre pode explorar)...';
-    }
-    var sec = document.createElement('div');
-    sec.className = 'bg-section trm-sec'; sec.id = 'sec-traumas';
-    sec.innerHTML = '<label class="section-header" style="font-size:12px; letter-spacing:1px; padding:4px 8px; margin-bottom:10px;">TRAUMAS</label>'
-      + '<div class="trm-lista" id="trm-lista"></div>'
-      + '<div class="trm-bts"><button type="button" data-trm-add="Fobia">+ Fobia</button><button type="button" data-trm-add="Mania">+ Mania</button><button type="button" data-trm-add="Transtorno">+ Transtorno</button></div>'
-      + '<p class="trm-nota"><b>Temporário:</b> some ao fim de uma Terapia em que a Lucidez atual fique acima da metade da máxima. <b>Permanente:</b> nunca vai embora por completo. Insanidade Indefinida costuma deixar um Temporário; Estrutural, um Permanente. 🎲 sorteia da lista do livro.</p>';
-    if (grade) grade.insertBefore(sec, grade.firstChild.nextSibling); else aba.appendChild(sec);
-    sec.addEventListener('click', function(ev){
-      var b = ev.target.closest('button'); if (!b || leitura()) return;
-      if (b.dataset.trmAdd) { TRAUMAS.push({ tipo: b.dataset.trmAdd, nome: '', perm: false }); render(); salvarTr(); var ins = sec.querySelectorAll('.trm-nome'); if (ins.length) ins[ins.length - 1].focus(); return; }
-      var i = parseInt(b.dataset.i); if (isNaN(i) || !TRAUMAS[i]) return;
-      if (b.classList.contains('trm-dur')) { TRAUMAS[i].perm = !TRAUMAS[i].perm; render(); salvarTr(); }
-      else if (b.classList.contains('trm-x')) { if (!TRAUMAS[i].nome || confirm('Apagar o trauma "' + TRAUMAS[i].nome + '"?')) { TRAUMAS.splice(i, 1); render(); salvarTr(); } }
-      else if (b.classList.contains('trm-dado')) { var l = LISTAS[TRAUMAS[i].tipo] || []; if (l.length) { var r = Math.floor(Math.random() * l.length); TRAUMAS[i].nome = l[r]; render(); salvarTr(); } }
-    });
-    sec.addEventListener('change', function(ev){
-      var inp = ev.target.closest('.trm-nome'); if (!inp) return;
-      var i = parseInt(inp.dataset.i); if (TRAUMAS[i]) { TRAUMAS[i].nome = inp.value.trim(); salvarTr(); }
-    });
-    // Treinamento cotidiano (aba Traços e Talentos)
     var tr = document.getElementById('aba-tracos');
-    if (tr && !document.getElementById('sec-cotidiano')) {
-      var c = document.createElement('div'); c.className = 'carac-sec'; c.id = 'sec-cotidiano';
-      c.innerHTML = '<div class="carac-cab"><h3 class="section-header">TREINAMENTO COTIDIANO</h3></div>'
-        + '<div class="cot-box" title="Marque cada dia in-game da campanha e os dias em que a persona treinou (durante Descansos ou na ação Treinar do Interlúdio). Com pelo menos metade dos dias, ganha +1 PT ao final.">'
-        + '<span class="cot-cont">Dias da campanha <button type="button" data-cot="dias:-1">−</button><b id="cot-dias">0</b><button type="button" data-cot="dias:1">+</button></span>'
-        + '<span class="cot-cont">Dias treinados <button type="button" data-cot="treinos:-1">−</button><b id="cot-treinos">0</b><button type="button" data-cot="treinos:1">+</button></span>'
-        + '<span class="cot-st" id="cot-st">—</span>'
-        + '<button type="button" class="cris-btn cot-zerar" style="padding:4px 8px; font-size:10px;" title="Nova campanha: zera a contagem">⟲</button></div>';
-      var ref = document.getElementById('sec-marcas-idade');
-      tr.insertBefore(c, ref || null);
-      c.addEventListener('click', function(ev){
-        var b = ev.target.closest('button'); if (!b || leitura()) return;
-        if (b.classList.contains('cot-zerar')) { if (confirm('Zerar o treinamento cotidiano (nova campanha)?')) { COT = { dias: 0, treinos: 0 }; renderCot(); gravar({ cotidiano: COT }); } return; }
-        var p = (b.dataset.cot || '').split(':'); if (p.length !== 2) return;
-        COT[p[0]] = Math.max(0, (parseInt(COT[p[0]]) || 0) + parseInt(p[1]));
-        if (COT.treinos > COT.dias) { if (p[0] === 'treinos') COT.dias = COT.treinos; else COT.treinos = COT.dias; }
-        renderCot(); gravar({ cotidiano: COT });
-      });
-    }
-  }
-  function salvarTr(){ gravar({ traumas: TRAUMAS.map(function(t){ return { tipo: t.tipo, nome: t.nome || '', perm: !!t.perm }; }) }); }
-  function render(){
-    var box = document.getElementById('trm-lista'); if (!box) return;
-    if (!TRAUMAS.length) { box.innerHTML = '<div class="trm-vazio">Nenhum trauma registrado. A mente ainda aguenta.</div>'; return; }
-    box.innerHTML = TRAUMAS.map(function(t, i){
-      return '<div class="trm-row' + (t.perm ? ' perm' : '') + '"><span class="trm-tipo">' + esc(t.tipo) + '</span>'
-        + '<input class="trm-nome" list="' + (DL[t.tipo] || '') + '" data-i="' + i + '" value="' + esc(t.nome) + '" placeholder="Escolha da lista ou escreva..."' + (leitura() ? ' readonly' : '') + '>'
-        + '<span style="display:flex; gap:4px; align-items:center;">' + (leitura() ? '' : '<button type="button" class="trm-dado" data-i="' + i + '" title="Sortear (' + (DADO[t.tipo] || '') + ')">🎲</button>')
-        + '<button type="button" class="trm-dur" data-i="' + i + '" title="Clique para alternar">' + (t.perm ? 'Permanente' : 'Temporário') + '</button></span>'
-        + '<button type="button" class="trm-x" data-i="' + i + '" title="Apagar">✕</button></div>';
-    }).join('');
+    if (!tr || document.getElementById('sec-cotidiano')) return;
+    var c = document.createElement('div'); c.className = 'carac-sec'; c.id = 'sec-cotidiano';
+    c.innerHTML = '<div class="carac-cab"><h3 class="section-header">TREINAMENTO COTIDIANO</h3></div>'
+      + '<div class="cot-box" title="Marque cada dia in-game da campanha e os dias em que a persona treinou (durante Descansos ou na ação Treinar do Interlúdio). Com pelo menos metade dos dias, ganha +1 PT ao final.">'
+      + '<span class="cot-cont">Dias da campanha <button type="button" data-cot="dias:-1">−</button><b id="cot-dias">0</b><button type="button" data-cot="dias:1">+</button></span>'
+      + '<span class="cot-cont">Dias treinados <button type="button" data-cot="treinos:-1">−</button><b id="cot-treinos">0</b><button type="button" data-cot="treinos:1">+</button></span>'
+      + '<span class="cot-st" id="cot-st">—</span>'
+      + '<button type="button" class="cris-btn cot-zerar" style="padding:4px 8px; font-size:10px;" title="Nova campanha: zera a contagem">⟲</button></div>';
+    var ref = document.getElementById('sec-marcas-idade');
+    tr.insertBefore(c, ref || null);
+    c.addEventListener('click', function(ev){
+      var b = ev.target.closest('button'); if (!b || leitura()) return;
+      if (b.classList.contains('cot-zerar')) { if (confirm('Zerar o treinamento cotidiano (nova campanha)?')) { COT = { dias: 0, treinos: 0 }; renderCot(); gravar({ cotidiano: COT }); } return; }
+      var p = (b.dataset.cot || '').split(':'); if (p.length !== 2) return;
+      COT[p[0]] = Math.max(0, (parseInt(COT[p[0]]) || 0) + parseInt(p[1]));
+      if (COT.treinos > COT.dias) { if (p[0] === 'treinos') COT.dias = COT.treinos; else COT.treinos = COT.dias; }
+      renderCot(); gravar({ cotidiano: COT });
+    });
   }
   function renderCot(){
     var d = document.getElementById('cot-dias'), t = document.getElementById('cot-treinos'), s = document.getElementById('cot-st');
@@ -10952,14 +10951,12 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
     s.textContent = !COT.dias ? 'Sem dias marcados' : ok ? '+1 PT ao final' : 'Faltam ' + (Math.ceil(COT.dias / 2) - COT.treinos) + ' dia(s)';
   }
   function iniciar(){
-    montar(); render(); renderCot();
+    montar(); renderCot();
     var id = idFicha(); if (!id || typeof firebase === 'undefined') return;
     firebase.firestore().collection('fichas').doc(id).onSnapshot(function(s){
       var d = s.exists ? s.data() : {}; if (!d) return;
-      var foco = document.activeElement && document.activeElement.closest && document.activeElement.closest('#sec-traumas');
-      if (!foco) { TRAUMAS = Array.isArray(d.traumas) ? d.traumas.filter(Boolean).map(function(t){ return { tipo: t.tipo || 'Fobia', nome: t.nome || '', perm: !!t.perm }; }) : []; render(); }
       COT = (d.cotidiano && typeof d.cotidiano === 'object') ? { dias: parseInt(d.cotidiano.dias) || 0, treinos: parseInt(d.cotidiano.treinos) || 0 } : { dias: 0, treinos: 0 };
-      renderCot(); carregado = true;
+      renderCot();
     }, function(){});
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
@@ -11132,7 +11129,7 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
             <p>Perder o <b>máximo do dado</b> num evento força teste de Vontade (DT pela gravidade). Falha: o jogador escolhe ou rola 1d3: 1 Lutar, 2 Fugir, 3 Congelar (sem ações, Defesa nula). Fim de cada turno 1d6: 5–6 retoma o controle. <b>Depois do choque</b>, até o fim da cena (ou até um aliado acalmar com Persuasão): tremores, hiperventilação ou visão de túnel.</p>
             <h4>Traumas</h4>
             <p>Fobia, Mania ou Transtorno. <b>Temporário:</b> some ao fim de uma Terapia em que a Lucidez atual fique acima da metade da máxima. <b>Permanente:</b> nunca vai embora por completo.</p>
-            <h4>Fases da loucura</h4>
+            <h4>Fases da insanidade</h4>
             <ul>
                 <li><b>1. Indefinida:</b> LUC atual na metade da máxima atual → Trauma Temporário (em geral Fobia ou Mania; exposição à fobia pede Resiliência ou choque).</li>
                 <li><b>2. Estrutural:</b> LUC máxima corroída até a metade da inicial → Trauma Permanente (em geral um Transtorno).</li>
@@ -11219,5 +11216,334 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
         </div>
 
 </template>
+<!-- ===== Livro v1.3: Modo de edição universal, Lembretes, Insanidade, alertas de Lucidez, Morrendo automático, RD e PT ===== -->
+<style id="edicao-v13-css">
+.btn-edit-ficha{ position:fixed; top:10px; right:90px; z-index:999; background:none; border:none; color:#555; font-size:22px; line-height:1; width:32px; height:32px; cursor:pointer; opacity:.5; transition:.2s; font-family:'Special Elite',monospace; border-radius:2px; }
+.btn-edit-ficha:hover{ opacity:1; color:var(--op-ink); transform:scale(1.08); }
+.btn-edit-ficha.ativo{ opacity:1; color:var(--bg-paper); background:var(--op-red); font-size:17px; box-shadow:2px 2px 0 rgba(0,0,0,.3); }
+body.tema-escuro .btn-edit-ficha.ativo{ background:var(--accent-gold); color:#111; }
+html.embed .btn-edit-ficha{ right:50px; }
+@media (max-width:600px){ #grid-container > section:first-child > div:first-child{ padding-right:118px; } body.ficha-editando::before{ display:none; } }
+body.somente-leitura .btn-edit-ficha{ display:none !important; }
+body.ficha-editando::before{ content:"MODO DE EDIÇÃO"; position:fixed; left:50%; top:0; transform:translateX(-50%); z-index:998; padding:3px 12px 4px; background:var(--op-red); color:var(--bg-paper); font:700 9px/1 'Courier Prime',monospace; letter-spacing:2px; border-radius:0 0 2px 2px; pointer-events:none; }
+body.tema-escuro.ficha-editando::before{ background:var(--accent-gold); color:#111; }
+
+/* só no modo de edição */
+body:not(.ficha-editando) .so-edicao,
+body:not(.ficha-editando) .btn-criar,
+body:not(.ficha-editando) .btn-colar-topo,
+body:not(.ficha-editando) button[onclick*="toggleElem('modal-tpl-"],
+body:not(.ficha-editando) #btn-marcas-idade,
+body:not(.ficha-editando) button[onclick*="colarSubClipboard"],
+body:not(.ficha-editando) button[onclick*="colarRitualClipboard"],
+body:not(.ficha-editando) #banner-criacao-pericias{ display:none !important; }
+body.pericias-edit-mode #btn-f-treinadas{ visibility:hidden; }
+
+/* campos travados na visualização (ficam com cara de texto) */
+body:not(.ficha-editando) [data-lockv]{ pointer-events:none; }
+body:not(.ficha-editando) select[data-lockv]{ -webkit-appearance:none; -moz-appearance:none; appearance:none; background-image:none !important; }
+body:not(.ficha-editando) #origem-personagem, body:not(.ficha-editando) #idade-personagem{ border-bottom-color:transparent !important; }
+
+/* nome: na visualização quebra linha em vez de cortar */
+.nome-view{ display:none; white-space:normal; overflow-wrap:anywhere; word-break:normal; line-height:1.08; padding:5px 0 4px !important; min-height:1.15em; margin-bottom:0 !important; }
+.nome-view.vazio{ opacity:.4; }
+body:not(.ficha-editando) #nome-personagem{ display:none !important; }
+body:not(.ficha-editando) .nome-view{ display:block; }
+
+/* banner de pontos: controle de PT */
+#banner-criacao-pericias .pt-ctl{ display:inline-flex; align-items:center; gap:4px; font:700 11px 'Inter',sans-serif; letter-spacing:.06em; color:var(--op-ink); padding:2px 6px; border:1px dotted var(--card-border); border-radius:2px; }
+#banner-criacao-pericias .pt-ctl .pt-lbl{ font-size:10px; color:var(--cor-geral); margin-right:2px; }
+#banner-criacao-pericias .pt-ctl b{ font:15px 'Special Elite',monospace; min-width:18px; text-align:center; }
+#banner-criacao-pericias .pt-ctl button.pt-b{ width:20px !important; height:20px !important; font:900 13px/1 'Inter',sans-serif !important; color:var(--op-ink) !important; border:1px solid var(--card-border) !important; }
+#banner-criacao-pericias .pt-ctl button.pt-b::before{ content:none !important; }
+#banner-criacao-pericias.excedeu{ border-color:var(--op-red) !important; }
+
+/* contador rápido de quantidade (inventário, visualização) */
+.qtd-step{ display:inline-flex; align-items:center; margin-right:8px; border:1px solid var(--card-border); border-radius:2px; height:22px; vertical-align:middle; background:var(--bg-paper); }
+.qtd-step button{ width:22px; height:20px; padding:0; border:none; background:transparent; color:var(--op-ink); font:900 13px/1 'Inter',sans-serif; cursor:pointer; }
+.qtd-step button:hover{ background:var(--op-ink); color:var(--bg-paper); }
+.qtd-step b{ min-width:20px; padding:0 3px; text-align:center; font:14px/20px 'Special Elite',monospace; color:var(--op-ink); border-left:1px dotted var(--card-border); border-right:1px dotted var(--card-border); }
+.qtd-step.zerado b{ color:var(--op-red); }
+body.somente-leitura .qtd-step button{ display:none; }
+.rit-badge.rit-badge-dg{ background:transparent !important; color:var(--cor-geral) !important; border:1px dashed var(--card-border) !important; font-style:italic; }
+
+/* RD */
+.rd-input{ width:100%; max-width:120px; background:transparent; border:none; border-bottom:1px dotted var(--card-border); color:var(--op-ink); font:22px 'Special Elite',monospace; text-align:center; outline:none; padding:2px 0; }
+.rd-input:focus{ border-bottom-color:var(--op-red); }
+@media (min-width:901px){ .combat-stats-grid{ grid-template-columns:repeat(5, 1fr) !important; } }
+@media (max-width:900px){ .combat-stats-grid .combat-stat-pressao{ grid-column:1 / -1; } }
+
+/* INSANIDADE (no lugar do antigo LOUCURA) */
+#choque-dots{ display:none !important; }
+#btn-choque[data-ins]:not([data-ins="0"]){ background:var(--san-purple); color:var(--bg-paper); border-color:var(--san-purple); }
+.menu-insanidade{ display:none; position:absolute; right:0; top:calc(100% + 4px); z-index:60; min-width:230px; max-width:min(300px, 86vw); background:var(--bg-paper); border:1px solid var(--san-purple); box-shadow:3px 3px 0 rgba(0,0,0,.25); padding:4px; text-align:left; }
+.menu-insanidade.on{ display:block; }
+.menu-insanidade button{ display:block; width:100%; text-align:left; background:transparent; border:none; border-bottom:1px dotted var(--card-border); padding:7px 8px; cursor:pointer; color:var(--op-ink); font:700 11px 'Inter',sans-serif; letter-spacing:.06em; text-transform:uppercase; }
+.menu-insanidade button:last-child{ border-bottom:none; }
+.menu-insanidade button small{ display:block; margin-top:2px; font:400 10.5px/1.35 'Inter',sans-serif; letter-spacing:0; text-transform:none; color:var(--cor-geral); }
+.menu-insanidade button:hover, .menu-insanidade button.sel{ background:rgba(102,51,153,.1); }
+.menu-insanidade button.sel{ color:var(--san-purple); }
+.menu-insanidade button.limpar{ color:var(--cor-geral); font-size:10px; }
+
+/* alerta de Lucidez (metade / zero) */
+.alerta-lucidez{ display:none; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; margin:5px 0 0; padding:4px 8px; border:1px dashed var(--san-purple); color:var(--san-purple); font:700 10px/1.3 'Inter',sans-serif; letter-spacing:.08em; text-transform:uppercase; text-align:center; }
+.alerta-lucidez.on{ display:flex; }
+.alerta-lucidez.zero{ border-style:solid; background:var(--san-purple); color:var(--bg-paper); }
+.alerta-lucidez button{ background:transparent; border:1px solid currentColor; color:inherit; font:700 9px 'Inter',sans-serif; letter-spacing:.08em; padding:2px 6px; cursor:pointer; border-radius:2px; }
+.alerta-lucidez.pisca{ animation:alertaLuc 1.1s ease 2; }
+@keyframes alertaLuc{ 0%,100%{ box-shadow:0 0 0 0 rgba(102,51,153,0); } 40%{ box-shadow:0 0 0 4px rgba(102,51,153,.35); } }
+body.somente-leitura .alerta-lucidez button{ display:none; }
+
+/* LEMBRETES (no lugar da caixa de Sequela) */
+.lemb-box{ flex:1; background:var(--card-bg); border:1px solid var(--card-border); padding:8px 10px; border-radius:2px; box-sizing:border-box; }
+.lemb-topo{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.lemb-titulo{ font:900 10px 'Inter',sans-serif; letter-spacing:.14em; color:var(--cor-geral); cursor:help; }
+.lemb-add{ width:22px; height:22px; padding:0; border:1px dashed var(--op-ink); background:transparent; color:var(--op-ink); font:900 14px/1 'Inter',sans-serif; cursor:pointer; border-radius:2px; }
+.lemb-add:hover{ background:var(--op-ink); color:var(--bg-paper); }
+.lemb-lista{ display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
+.lemb-lista:empty::before{ content:"Nenhum. Sequelas, fobias e manias aparecem aqui como lembrete."; font:italic 11px Georgia,serif; color:var(--cor-geral); opacity:.7; }
+.lemb-chip{ display:inline-flex; align-items:center; gap:5px; max-width:100%; padding:2px 4px 2px 6px; border:1px solid var(--op-ink); border-left-width:3px; border-radius:2px; background:var(--bg-paper); font:13px/1.25 'Special Elite',monospace; color:var(--op-ink); cursor:pointer; }
+.lemb-chip i{ font:900 8.5px 'Inter',sans-serif; font-style:normal; letter-spacing:.1em; text-transform:uppercase; color:var(--cor-geral); }
+.lemb-chip span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lemb-chip .x{ border:none; background:none; color:var(--cor-geral); cursor:pointer; font-size:13px; padding:0 2px; }
+.lemb-chip .x:hover{ color:var(--op-red); }
+.lemb-chip[data-t="sequela"]{ border-left-color:var(--hp-red); }
+.lemb-chip[data-t="fobia"], .lemb-chip[data-t="mania"]{ border-left-color:var(--san-purple); }
+.lemb-chip[data-t="transtorno"]{ border-left-color:var(--op-red); }
+.lemb-form{ display:none; gap:5px; margin-top:7px; align-items:center; }
+.lemb-form.on{ display:flex; }
+.lemb-form select, .lemb-form input{ background:transparent; border:none; border-bottom:1px dotted var(--card-border); color:var(--op-ink); font:13px 'Special Elite',monospace; padding:4px 2px; outline:none; min-width:0; }
+.lemb-form select{ flex:0 0 auto; font:700 10px 'Inter',sans-serif; text-transform:uppercase; }
+.lemb-form select option{ background:var(--bg-paper); color:var(--op-ink); }
+.lemb-form input{ flex:1; }
+.lemb-form button{ flex:0 0 24px; height:24px; padding:0; border:1px solid var(--card-border); background:transparent; color:var(--op-ink); cursor:pointer; border-radius:2px; }
+.lemb-form button:hover{ border-color:var(--op-ink); }
+body.somente-leitura .lemb-add, body.somente-leitura .lemb-chip .x{ display:none !important; }
+</style>
+<script id="edicao-v13">
+(function(){
+  var $ = function(i){ return document.getElementById(i); };
+  var RO = new URLSearchParams(location.search).get('view') === 'true';
+  var idF = function(){ return new URLSearchParams(location.search).get('id'); };
+  var ref = function(){ return firebase.firestore().collection('fichas').doc(idF()); };
+  var esc = function(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); };
+  var gravar = function(campos){ if (RO || !idF() || typeof firebase === 'undefined') return; ref().update(campos).catch(function(e){ console.warn('edicao-v13', e); }); };
+  window.fichaEditando = false;
+
+  // ------------------------------------------------------------------ modo de edição universal
+  // travados fora da edição (o que varia na campanha — barras, dinheiro, patrimônio, quantidades, RD, lembretes — continua livre)
+  var TRAVAR = ['nome-personagem','idade-personagem','origem-personagem','classe-personagem','attr-agi','attr-for','attr-sag','attr-von','attr-vig',
+    'vida-max','san-max','pe-max','nivel-personagem','deslocamento-personagem','nivel-credito-sel','bonus-defesa','bonus-bloqueio','bonus-esquiva','bonus-dt'];
+  function travar(sim){
+    TRAVAR.forEach(function(k){
+      var el = $(k); if (!el) return;
+      if (sim) { if (!el.hasAttribute('data-lockv')) { el.setAttribute('data-lockv', el.tagName === 'SELECT' ? 's' : (el.readOnly ? 'ro' : '1')); el.setAttribute('tabindex', '-1'); if (el.tagName !== 'SELECT') el.readOnly = true; } }
+      else if (el.hasAttribute('data-lockv')) { var tipo = el.getAttribute('data-lockv'); el.removeAttribute('data-lockv'); el.removeAttribute('tabindex'); if (tipo === '1') el.readOnly = false; }
+    });
+  }
+  function rerender(){
+    if (typeof atual === 'undefined' || !atual) return;
+    ['carregarHabilidades','carregarPoderes','carregarAtaques','carregarInventario','carregarRituais'].forEach(function(f){ try { if (typeof window[f] === 'function') window[f](); } catch(e){ console.warn(f, e); } });
+  }
+  function setModo(on, opts){
+    opts = opts || {};
+    if (RO) on = false;
+    var mudou = window.fichaEditando !== on;
+    window.fichaEditando = on;
+    document.body.classList.toggle('ficha-editando', on);
+    var b = $('btn-edit-ficha');
+    if (b) { b.classList.toggle('ativo', on); b.textContent = on ? '✔' : '✎'; b.title = on ? 'Concluir edição' : 'Modo de edição (criação, evolução e ajustes)'; }
+    if (typeof window.toggleModoEdicaoPericias === 'function') window.toggleModoEdicaoPericias(on);
+    window.isModoCriacaoAtivo = on;
+    var ban = $('banner-criacao-pericias'); if (ban) ban.style.display = on ? 'block' : 'none';
+    if (on && typeof window.calcularPontosPericias === 'function') window.calcularPontosPericias();
+    travar(!on);
+    if (mudou && opts.render !== false) rerender();
+    syncNomeView();
+    if (!on && opts.concluir) gravar({ criacaoConcluida: true });
+  }
+  window.setModoEdicaoFicha = setModo;
+  window.alternarModoEdicaoFicha = function(){
+    if (RO) return;
+    if (window.fichaEditando) { var a = document.activeElement; if (a && a.blur) a.blur(); setTimeout(function(){ setModo(false, { concluir: true }); }, 60); }
+    else setModo(true);
+  };
+  // a criação (fichas novas abrem já em edição) e o botão de CRIAÇÃO das configurações usam o mesmo modo
+  window.ativarModoCriacao = function(status){ setModo(!!status); };
+  window.concluirCriacaoFicha = function(){ setModo(false, { concluir: true }); };
+
+  // nome inteiro na visualização
+  function syncNomeView(){
+    var i = $('nome-personagem'), v = $('nome-view'); if (!i || !v) return;
+    var t = (i.value || '').trim(); v.textContent = t || i.placeholder || ''; v.classList.toggle('vazio', !t);
+  }
+  window.syncNomeView = syncNomeView;
+
+  // ------------------------------------------------------------------ PT (Pontos de Treinamento) somados ao orçamento
+  var PT = 0;
+  var calcOrig = window.calcularPontosPericias;
+  if (typeof calcOrig === 'function') {
+    window.calcularPontosPericias = function(){
+      calcOrig.apply(this, arguments);
+      if (!window.isModoCriacaoAtivo) return;
+      var r = $('pts-restantes'), t = $('pts-total'), e = $('pt-extra'); if (!r || !t) return;
+      var tot = (parseInt(t.innerText) || 0) + PT, rest = (parseInt(r.innerText) || 0) + PT;
+      t.innerText = tot; r.innerText = rest; if (e) e.textContent = PT;
+      r.style.color = rest < 0 ? 'var(--op-red)' : 'inherit'; r.style.fontWeight = rest < 0 ? 'bold' : 'normal';
+      var ban = $('banner-criacao-pericias'); if (ban) { ban.classList.toggle('excedeu', rest < 0); ban.title = rest < 0 ? 'Gastou ' + (-rest) + ' ponto(s) a mais do que tem' : ''; }
+    };
+  }
+  window.ajustarPT = function(d){ if (RO) return; PT = Math.max(0, PT + d); gravar({ ptTreino: PT }); window.calcularPontosPericias && window.calcularPontosPericias(); };
+
+  // ------------------------------------------------------------------ RD
+  window.salvarRD = function(v){ gravar({ resistenciaDano: String(v || '').trim() }); };
+
+  // ------------------------------------------------------------------ INSANIDADE (fases do livro v1.3)
+  var FASES = { 1: ['Indefinida', 'LUC atual chegou à metade da máxima atual: Trauma Temporário.'], 2: ['Estrutural', 'LUC máxima caiu à metade da inicial: Trauma Permanente.'], 3: ['Permanente', 'LUC 0: a persona se perde (vira NPC do Mestre).'] };
+  function faseAtual(){ if (!window.isChoqueActive) return 0; var n = 0; for (var i = 1; i <= 3; i++) { var e = $('ch-' + i); if (e && e.classList.contains('active')) n = i; } return n; }
+  function pintarInsanidade(){
+    var b = $('btn-choque'); if (!b) return;
+    var n = faseAtual();
+    b.setAttribute('data-ins', String(n));
+    b.textContent = n ? 'INS. ' + FASES[n][0].toUpperCase() : 'INSANIDADE';
+    b.title = n ? 'Insanidade ' + FASES[n][0] + ': ' + FASES[n][1] + ' (clique para trocar)' : 'Marcar Insanidade (Indefinida · Estrutural · Permanente)';
+  }
+  function marcarInsanidade(n){
+    window.isChoqueActive = n > 0;
+    for (var i = 1; i <= 3; i++) { var e = $('ch-' + i); if (e) e.classList.toggle('active', n > 0 && i <= n); }
+    var b = $('btn-choque'); if (b) b.classList.toggle('btn-active', n > 0);
+    pintarInsanidade(); fecharMenu();
+    if (typeof salvarFicha === 'function') salvarFicha();
+  }
+  window.marcarInsanidade = marcarInsanidade;
+  function fecharMenu(){ var m = $('menu-insanidade'); if (m) m.classList.remove('on'); }
+  window.toggleChoque = function(){
+    if (RO) return;
+    var m = $('menu-insanidade'); if (!m) return;
+    if (m.classList.contains('on')) { fecharMenu(); return; }
+    var n = faseAtual();
+    m.innerHTML = [1, 2, 3].map(function(i){ return '<button type="button" data-f="' + i + '" class="' + (i === n ? 'sel' : '') + '">' + FASES[i][0] + '<small>' + FASES[i][1] + '</small></button>'; }).join('')
+      + (n ? '<button type="button" data-f="0" class="limpar">✕ Sem insanidade</button>' : '');
+    m.classList.add('on');
+  };
+  document.addEventListener('click', function(ev){
+    var m = $('menu-insanidade'); if (!m || !m.classList.contains('on')) return;
+    var b = ev.target.closest('#menu-insanidade button');
+    if (b) { marcarInsanidade(parseInt(b.dataset.f) || 0); return; }
+    if (!ev.target.closest('#btn-choque')) fecharMenu();
+  });
+
+  // ------------------------------------------------------------------ Lucidez: alerta na metade e no zero  |  PV 0: Morrendo
+  var nivelLuc = -1, pvZeroAntes = null, morrT = null;
+  function nums(t){ var a = $(t + '-atual'), m = $(t + '-max'); var c = a && a.value !== '' ? parseFloat(a.value) : 0, mx = m && m.value !== '' ? parseFloat(m.value) : 0; return { c: isNaN(c) ? 0 : c, m: isNaN(mx) ? 0 : mx }; }
+  function alertaLucidez(){
+    var box = $('alerta-lucidez'); if (!box) return;
+    var v = nums('san'), n = v.m <= 0 ? 0 : (v.c <= 0 ? 2 : (v.c <= v.m / 2 ? 1 : 0)), f = faseAtual();
+    if (n === 0) { box.className = 'alerta-lucidez'; box.innerHTML = ''; nivelLuc = 0; return; }
+    var txt = n === 2 ? '⚠ Lucidez zerada — Insanidade Permanente' : '⚠ Lucidez na metade — Insanidade Indefinida';
+    var alvo = n === 2 ? 3 : 1;
+    box.innerHTML = '<span>' + txt + '</span>' + (f < alvo ? '<button type="button" onclick="window.marcarInsanidade(' + alvo + ')">MARCAR</button>' : '');
+    var subiu = nivelLuc >= 0 && n > nivelLuc;
+    box.className = 'alerta-lucidez on' + (n === 2 ? ' zero' : '') + (subiu ? ' pisca' : '');
+    nivelLuc = n;
+  }
+  function pvZero(){ var v = nums('vida'); return v.m > 0 && v.c <= 0; }
+  window.__pvZero = pvZero;
+  function checarMorrendo(){
+    var z = pvZero();
+    if (z !== pvZeroAntes) { pvZeroAntes = z; try { window.renderStatusTags && window.renderStatusTags(); window.aplicarStatusVisual && window.aplicarStatusVisual(); } catch(e){} }
+    // PV voltou: tira o Morrendo que tiver sido marcado à mão
+    if (!z && !window.isCarregandoFicha && Array.isArray(window.statusAcumulados)) {
+      var i = window.statusAcumulados.indexOf('Morrendo');
+      if (i >= 0) { clearTimeout(morrT); morrT = setTimeout(function(){ var j = window.statusAcumulados.indexOf('Morrendo'); if (j >= 0 && !pvZero() && window.removerStatus) window.removerStatus(j); }, 400); }
+    }
+  }
+  var asvOrig = window.atualizarStatusVisual;
+  if (typeof asvOrig === 'function') {
+    window.atualizarStatusVisual = function(t){
+      var r = asvOrig.apply(this, arguments);
+      try { if (t === 'san' || t === 'vida') { if (t === 'san') alertaLucidez(); else checarMorrendo(); } } catch(e){ console.warn(e); }
+      return r;
+    };
+  }
+
+  // ------------------------------------------------------------------ LEMBRETES (títulos; os detalhes ficam no Perfil Psicológico)
+  var LEMB = [], migrou = false;
+  var DL = { Fobia: 'dl-fobias', Mania: 'dl-manias', Transtorno: 'dl-transtornos' };
+  var slug = function(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
+  function renderLemb(){
+    window.__lembretes = LEMB.slice();
+    var l = $('lemb-lista'); if (!l) return;
+    l.innerHTML = LEMB.map(function(x, i){
+      return '<span class="lemb-chip" data-i="' + i + '" data-t="' + slug(x.tipo) + '" title="' + esc(x.tipo + ': ' + x.nome) + ' — toque para ver os detalhes no Perfil Psicológico">'
+        + (x.tipo && x.tipo !== 'Outro' ? '<i>' + esc(x.tipo) + '</i>' : '') + '<span>' + esc(x.nome) + '</span><button type="button" class="x" data-x="' + i + '" title="Remover lembrete">×</button></span>';
+    }).join('');
+  }
+  function salvarLemb(){
+    var seq = LEMB.some(function(x){ return x.tipo === 'Sequela' || x.tipo === 'Transtorno'; });
+    var c = $('chk-sequela'); if (c) c.checked = seq;
+    renderLemb();
+    gravar({ lembretes: LEMB, condSequela: seq });
+    try { window.renderFq && window.renderFq(); } catch(e){}
+  }
+  function abrirForm(on){
+    var f = $('lemb-form'); if (!f) return; f.classList.toggle('on', on);
+    if (on) { atualizarDL(); var n = $('lemb-nome'); n.value = ''; n.focus(); }
+  }
+  function atualizarDL(){ var t = $('lemb-tipo').value, n = $('lemb-nome'); if (DL[t]) n.setAttribute('list', DL[t]); else n.removeAttribute('list'); }
+  function confirmar(){
+    var t = $('lemb-tipo').value, n = ($('lemb-nome').value || '').trim();
+    if (!n) { abrirForm(false); return; }
+    n = n.replace(/\s*\((medo|pavor|ódio)[^)]*\)\s*$/i, '').slice(0, 48);   // "Acrofobia (medo de altura)" vira só o título
+    LEMB.push({ tipo: t, nome: n }); salvarLemb(); abrirForm(false);
+  }
+  function irPerfil(tipo){
+    var tab = document.querySelector('.tab-btn[onclick*="mudarAba(\'background\')"]'); if (tab) tab.click();
+    var alvo = (tipo === 'Fobia' || tipo === 'Mania') ? $('bgFobias') : (tipo === 'Sequela' || tipo === 'Transtorno') ? $('desc-sequela') : null;
+    if (alvo) setTimeout(function(){ alvo.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60);
+  }
+  function montarLemb(){
+    var box = $('lembretes-box'); if (!box || box.dataset.ok) return; box.dataset.ok = '1';
+    $('lemb-add').onclick = function(){ if (!RO) abrirForm(!$('lemb-form').classList.contains('on')); };
+    $('lemb-tipo').onchange = atualizarDL;
+    $('lemb-ok').onclick = confirmar;
+    $('lemb-cancel').onclick = function(){ abrirForm(false); };
+    $('lemb-nome').addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); confirmar(); } else if (e.key === 'Escape') abrirForm(false); });
+    $('lemb-lista').addEventListener('click', function(e){
+      var x = e.target.closest('[data-x]');
+      if (x) { e.stopPropagation(); if (RO) return; var i = parseInt(x.dataset.x); if (LEMB[i] && confirm('Remover o lembrete "' + LEMB[i].nome + '"?')) { LEMB.splice(i, 1); salvarLemb(); } return; }
+      var c = e.target.closest('.lemb-chip'); if (c) { var it = LEMB[parseInt(c.dataset.i)]; irPerfil(it && it.tipo); }
+    });
+  }
+  // fichas antigas: traumas (módulo anterior) e a caixa de Sequela viram lembretes, uma vez
+  function migrar(d){
+    if (migrou || Array.isArray(d.lembretes)) return; migrou = !RO;
+    var l = [];
+    (Array.isArray(d.traumas) ? d.traumas : []).forEach(function(t){ if (t && t.nome) l.push({ tipo: t.tipo || 'Fobia', nome: String(t.nome).replace(/\s*\([^)]*\)\s*$/, '').slice(0, 40) + (t.perm ? ' (perm.)' : '') }); });
+    if (d.condSequela) { var s = String(d.descSequela || '').trim(); l.push({ tipo: 'Sequela', nome: s && s.length <= 40 && s.indexOf('\n') < 0 ? s : 'Sequela' }); }
+    if (!l.length) return;
+    LEMB = l; if (RO) renderLemb(); else salvarLemb();   // só visualização: mostra sem gravar
+  }
+
+  // ------------------------------------------------------------------ ligação com o documento da ficha
+  function aoCarregar(d){
+    PT = Math.max(0, parseInt(d.ptTreino) || 0); var e = $('pt-extra'); if (e) e.textContent = PT;
+    if (window.isModoCriacaoAtivo && window.calcularPontosPericias) window.calcularPontosPericias();
+    var rd = $('rd-personagem'); if (rd && document.activeElement !== rd) rd.value = d.resistenciaDano || '';
+    if (Array.isArray(d.lembretes)) { LEMB = d.lembretes.filter(function(x){ return x && x.nome; }).map(function(x){ return { tipo: x.tipo || 'Outro', nome: String(x.nome) }; }); renderLemb(); }
+    else migrar(d);
+    syncNomeView(); pintarInsanidade(); alertaLucidez(); checarMorrendo();
+  }
+  function iniciar(){
+    montarLemb(); renderLemb(); syncNomeView(); pintarInsanidade();
+    if (RO) document.body.classList.remove('ficha-editando');
+    travar(true);
+    var dots = $('choque-dots'); if (dots) new MutationObserver(pintarInsanidade).observe(dots, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    if (!idF() || typeof firebase === 'undefined') return;
+    ref().onSnapshot(function(s){ var d = s.exists ? s.data() : null; if (d) setTimeout(function(){ aoCarregar(d); }, 0); }, function(){});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
+})();
+</script>
 </body>
 </html>
