@@ -707,6 +707,13 @@ body.modo-sobrevivencia .status-icon-item.ativo {
 .rit-chip{display:inline-flex;align-items:center;cursor:pointer;border:1px solid var(--card-border);padding:4px 9px;font:700 10px 'Inter',sans-serif;letter-spacing:.05em;text-transform:uppercase;user-select:none;-webkit-user-select:none;color:var(--op-ink)}
 .rit-chip input{display:none}
 .rit-chip.on{background:var(--op-ink);color:var(--bg-paper);border-color:var(--op-ink)}
+button.rit-chip{-webkit-appearance:none;appearance:none;background:transparent;border-radius:0;margin:0;line-height:inherit}
+button.rit-chip:hover{border-color:var(--op-ink)}
+button.rit-chip.on{background:var(--op-ink)}
+.rit-chip .amp-x{font-weight:900;margin-right:1px}
+.rit-label-acao{display:flex;align-items:center;justify-content:space-between}
+.rit-negrito{-webkit-appearance:none;appearance:none;background:transparent;border:1px solid var(--card-border);color:var(--op-ink);font:900 10px/1 'Inter',sans-serif;padding:2px 6px;cursor:pointer;border-radius:0}
+.rit-negrito:hover{border-color:var(--op-ink)}
 .rit-botoes{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
 .rit-ajuda{margin:0 0 12px;border:1px solid var(--card-border);font-size:12px}
 .rit-ajuda summary{cursor:pointer;padding:7px 10px;font:700 11px 'Inter',sans-serif;letter-spacing:.05em}
@@ -4625,7 +4632,7 @@ let filtroSubAtualAtaques = 'Todos';
 
     const RIT_AJUDA = `<details class="rit-ajuda"><summary>ℹ️ Regras rápidas</summary><div>
         <p><b>Teste:</b> 1d20 + SAG + Ciências Ocultas contra <b>DT 20</b>, só até a primeira vez que dá certo.</p>
-        <p><b>Encantamento:</b> cada parte ✓ feita certo <b>+2</b>, ✗ não feita ou errada <b>+0</b>. Ritual: fala, símbolos, componentes e passo a passo. Conjuração Direta: fala e gesto. Pura (sem encantamento): Desvantagem.</p>
+        <p><b>Encantamento:</b> cada parte ✓ feita certo <b>+2</b>, ✗ não feita ou errada <b>−2</b>. Ritual: fala, símbolos, componentes e passo a passo. Conjuração Direta: fala e gesto. Pura (sem encantamento): Desvantagem.</p>
         <table><tr><th>Complexidade</th><th>Etapas</th><th>Aprender</th><th>Execução</th></tr>${Object.keys(COMPLEXIDADES).map(k => `<tr><td>${COMPLEXIDADES[k].nome}</td><td>${COMPLEXIDADES[k].etapas}</td><td>${COMPLEXIDADES[k].base}</td><td>${COMPLEXIDADES[k].exec}</td></tr>`).join('')}</table>
         <p><b>Falhou:</b> o custo foi pago. <b>Forçar:</b> paga e rola de novo; falhou de novo, Paradoxo. Falha crítica não se força.</p>
         <p><b>Verdadeiro:</b> Estudo Profundo, 1d4 de Lucidez Máxima por nível de Complexidade. <b>Pura dominada:</b> Ação Livre.</p>
@@ -8566,7 +8573,7 @@ let filtroSubAtualAtaques = 'Todos';
     };
 
     // ---- v1.4: teste = 1d20 + SAG + Ciências Ocultas + encantamento, contra DT 20 ----
-    // Encantamento é obrigatório (fala + estruturas). Cada parte: ✓ feita certo (+2) ou ✗ não feita / errada (+0).
+    // Encantamento é obrigatório (fala + estruturas). Cada parte: ✓ feita certo (+2) ou ✗ não feita / errada (−2).
     // Sem encantamento só na Pura (exige Verdadeiro): Desvantagem.
     const RIT_AMPS = {
         ritual:     [['fala', 'Fala'], ['simbolos', 'Símbolos'], ['componentes', 'Componentes'], ['passos', 'Passo a passo']],
@@ -8580,9 +8587,18 @@ let filtroSubAtualAtaques = 'Todos';
     const ritSinal = n => (n >= 0 ? '+' : '−') + Math.abs(n);
     function ritTeste(r, modk) {
         const b = window.ritBaseConjuracao(), amps = RIT_AMPS[modk] || RIT_AMPS.ritual, a = r.amplificadores || {};
-        const enc = amps.reduce((s, x) => s + (a[x[0]] === 'certo' ? 2 : 0), 0);
+        const enc = amps.reduce((s, x) => s + (a[x[0]] === 'certo' ? 2 : -2), 0);
         return { amps, a, base: b.sag + b.co, tot: b.sag + b.co + enc };
     }
+    // negrito: **texto** vira <b>texto</b> na visualização
+    const ritFmt = t => ritEsc(t).replace(/\*\*([\s\S]+?)\*\*/g, '<b>$1</b>');
+    window.ritNegrito = function(btn) {
+        const ta = btn.closest('.rit-field').querySelector('textarea'); if (!ta) return;
+        const a = ta.selectionStart, b = ta.selectionEnd, v = ta.value, sel = v.slice(a, b) || 'texto';
+        ta.value = v.slice(0, a) + '**' + sel + '**' + v.slice(b);
+        ta.focus(); ta.setSelectionRange(a + 2, a + 2 + sel.length);
+        ta.dispatchEvent(new Event('change'));
+    };
     const ritExecRef = (comp, modk) => modk === 'conjuracao' ? 'Ação Padrão' : (comp ? comp.exec : '');
 
     window.ritCardHTML = function(o) {
@@ -8600,7 +8616,7 @@ let filtroSubAtualAtaques = 'Todos';
             teste = `<div class="rit-sec">ENCANTAMENTO</div>
         <div class="rit-chips">${t.amps.map(([k, n]) => {
                 const ok = t.a[k] === 'certo';
-                return `<button type="button" class="rit-chip${ok ? ' on' : ''}" title="${ok ? 'Feito certo (+2)' : 'Não feito ou errado (+0)'}" onclick="event.stopPropagation(); window.ritAmp('${id}','${k}','${ok ? 'nao' : 'certo'}')">${ok ? '✓' : '✗'} ${n}</button>`;
+                return `<button type="button" class="rit-chip${ok ? ' on' : ''}" title="${ok ? 'Feito certo (+2)' : 'Não feito ou errado (−2)'}" onclick="event.stopPropagation(); window.ritAmp('${id}','${k}','${ok ? 'nao' : 'certo'}')">${ok ? '✓' : `<span class="amp-x" style="color:${cor}">✗</span>`} ${n}</button>`;
             }).join('')}</div>
         <div class="rit-info">Teste: <b>1d20 ${ritSinal(t.tot)}</b> contra DT 20</div>`;
         }
@@ -8632,7 +8648,7 @@ let filtroSubAtualAtaques = 'Todos';
             ${marca('espontanea', esp, 'Manifestação espontânea', 'Fenômeno sem conhecimento ou execução deliberada')}
         </div>
         ${teste}
-        ${inc ? `<label class="rit-field" style="margin-top:12px"><span class="rit-label" style="color:${cor}">Efeitos de estar incompleto ou alterado</span><textarea class="cris-textarea" placeholder="O que falta, o que sai diferente, o risco..." onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','efeitoIncompleto',this.value,'normal')">${E(r.efeitoIncompleto)}</textarea></label>` : ''}
+        ${inc ? `<div class="rit-field" style="margin-top:12px"><span class="rit-label rit-label-acao" style="color:${cor}">Efeitos de estar incompleto ou alterado<button type="button" class="rit-negrito" title="Negrito: selecione o texto e clique (fica **assim**)" onclick="event.stopPropagation(); window.ritNegrito(this)">B</button></span><textarea class="cris-textarea" placeholder="O que falta, o que sai diferente, o risco..." onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','efeitoIncompleto',this.value,'normal')">${E(r.efeitoIncompleto)}</textarea></div>` : ''}
         <div class="rit-grid-2">
             ${campo('Pré-requisitos', 'preRequisitos', 'Ex: Ciências Ocultas II, a fonte...', true)}
             ${(esp || !pend) ? '' : campo('Tempo para aprender', 'tempoAprendizado', comp ? comp.base : 'Ex: 2 semanas', true)}
@@ -8644,8 +8660,8 @@ let filtroSubAtualAtaques = 'Todos';
             ${campo('Resistência', 'resistencia', 'Ex: Fortitude parcial, Resiliência anula...', true)}
             ${campo('Custo adicional', 'custoAdicional', 'Ex: 1 vela, sangue de animal...', true)}
         </div>
-        <label class="rit-field" style="margin-top:12px"><span class="rit-label" style="color:${cor}">Descrição</span><textarea class="cris-textarea" placeholder="O que é, como se manifesta..." onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','descricao',this.value,${modoArg})">${E(v.descricao)}</textarea></label>
-        <label class="rit-field" style="margin-top:12px"><span class="rit-label" style="color:${cor}">Efeito</span><textarea class="cris-textarea" placeholder="Regras, testes e mecânicas do efeito..." onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','efeito',this.value,${modoArg})">${E(v.efeito)}</textarea></label>
+        <div class="rit-field" style="margin-top:12px"><span class="rit-label rit-label-acao" style="color:${cor}">Descrição<button type="button" class="rit-negrito" title="Negrito: selecione o texto e clique (fica **assim**)" onclick="event.stopPropagation(); window.ritNegrito(this)">B</button></span><textarea class="cris-textarea" placeholder="O que é, como se manifesta..." onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','descricao',this.value,${modoArg})">${E(v.descricao)}</textarea></div>
+        <div class="rit-field" style="margin-top:12px"><span class="rit-label rit-label-acao" style="color:${cor}">Efeito<button type="button" class="rit-negrito" title="Negrito: selecione o texto e clique (fica **assim**)" onclick="event.stopPropagation(); window.ritNegrito(this)">B</button></span><textarea class="cris-textarea" placeholder="Regras, testes e mecânicas do efeito..." onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','efeito',this.value,${modoArg})">${E(v.efeito)}</textarea></div>
         <div class="rit-botoes">${btns}</div>
     </div>
 </div>`;
@@ -8660,11 +8676,11 @@ let filtroSubAtualAtaques = 'Todos';
             + kv('Pré-requisitos', E(v.preRequisitos))
             + ((pend && !esp) ? kv('Tempo para aprender', E(v.tempoAprendizado)) + kv('Teste', `1d20 ${ritSinal(t.tot)} contra DT 20`) : '')
             + ((v.aprendido && !v.puraDominada && !esp) ? kv('Pura', `1d20 ${ritSinal(t.base)} com Desvantagem contra DT 20`) : '')
-            + (v.incompleto ? kv('Incompleto', E(v.efeitoIncompleto) || 'sim') : '')
+            + (v.incompleto ? kv('Incompleto', ritFmt(v.efeitoIncompleto) || 'sim') : '')
             + kv('Tempo de execução', E(v.tempoConjuracao)) + kv('Alcance', E(v.alcance)) + kv('Alvo / área', E(v.alvo)) + kv('Duração', E(v.duracao))
             + kv('Resistência', E(v.resistencia))
-            + (v.descricao ? `<p>${E(v.descricao)}</p>` : '')
-            + (v.efeito ? `<div class="d-kv" style="margin-top:6px"><b>Efeito</b></div><p style="margin-top:2px">${E(v.efeito)}</p>` : '');
+            + (v.descricao ? `<div class="d-kv" style="margin-top:6px"><b>Descrição</b></div><p style="margin-top:2px">${ritFmt(v.descricao)}</p>` : '')
+            + (v.efeito ? `<div class="d-kv" style="margin-top:6px"><b>Efeito</b></div><p style="margin-top:2px">${ritFmt(v.efeito)}</p>` : '');
         const tagModo = v.aprendido ? '<small>[VERDADEIRO]</small>' : (v.incompleto ? '<small>[INCOMPLETO]</small>' : '');
         const badges = (comp ? `<span class="rit-badge" title="${comp.nome}">${v.complexidade}</span>` : '') + `<span class="rit-badge" title="${mod.nome}">${mod.curto}</span>`
             + ((pend && !esp) ? '<span class="rit-badge alerta">Não dominado</span>' : '') + ((v.aprendido && v.puraDominada) ? '<span class="rit-badge">Pura</span>' : '');
