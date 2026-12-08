@@ -299,6 +299,13 @@
 
         .btn-theme { position: fixed; top: 10px; right: 50px; z-index: 999; background: none; border: none; color: #555; font-size: 24px; cursor: pointer; opacity: 0.5; transition: 0.3s; }
         .btn-theme:hover { opacity: 1; transform: scale(1.1); color: var(--op-ink);}
+        .btn-edit-ficha{ position:fixed; top:14px; right:104px; z-index:999; background:none; border:none; color:#555; font-size:19px; line-height:1; width:32px; height:32px; cursor:pointer; opacity:.5; transition:.2s; border-radius:2px; }
+        .btn-edit-ficha:hover{ opacity:1; color:var(--op-ink); transform:scale(1.08); }
+        .btn-edit-ficha.ativo{ opacity:1; color:var(--bg-paper); background:var(--op-red); font-size:17px; box-shadow:2px 2px 0 rgba(0,0,0,.3); }
+        body.tema-escuro .btn-edit-ficha.ativo{ background:var(--accent-gold, #a68a64); color:#111; }
+        html.embed .btn-edit-ficha{ top:6px; right:46px; }
+        .tipo-criatura::placeholder{ color:var(--op-red); opacity:.55; }
+        body:not(.tema-escuro) .book-input::placeholder{ color:#6a6258; opacity:1; }
 
         /* Modal customizado acompanhando claro/escuro */
         .modal-padrao { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: var(--bg-paper); border: 1px solid var(--op-ink); padding: 25px; z-index: 1000; width: 90%; max-width: 400px; box-shadow: 0 10px 40px rgba(0,0,0,0.9); border-radius: 2px; max-height: 90vh; overflow-y: auto; color: var(--op-ink); font-family: 'Inter', sans-serif;}
@@ -692,12 +699,13 @@ if(new URLSearchParams(location.search).get("embed")==="1"){ document.documentEl
 
 <button class="btn-theme" onclick="alternarTema()" title="Alternar Modo Escuro/Claro">🌗</button>
 <button class="btn-config" onclick="toggleElem('modal-config')" title="Configurações">⚙️</button>
+<button class="btn-edit-ficha" id="btn-edit-ficha" type="button" onclick="alternarModo()" title="Modo de edição">✏️</button>
 
 <div id="modal-config" class="modal-padrao">
             <h3>CONFIGURAÇÕES</h3>
             <p style="font-size: 11px; color: var(--cor-geral); margin-bottom: 20px; font-family: 'Inter', sans-serif;">Configurações exclusivas deste terminal de visualização.</p>
             
-            <button id="btn-modo" onclick="alternarModo()" class="cris-btn-modal" style="border-color: var(--op-red); color: var(--op-red); width: 100%; margin-bottom: 10px; border-width: 2px;">[ ✏️ ] REABRIR MODO DE CRIAÇÃO</button>
+            
 
             <button onclick="const p = document.getElementById('sub-menu-livro'); p.style.display = p.style.display === 'none' ? 'block' : 'none';" class="cris-btn-modal" style="border-color: var(--op-ink); color: var(--op-ink); width: 100%; margin-bottom: 10px; border-width: 2px;">[ 📚 ] CONSULTAR LIVRO DO SISTEMA</button>
             
@@ -1251,7 +1259,7 @@ if (campanhaParam) {
             });
         return bancoFichaPromessa;
     }
-    const custoHabTxt = o => [o.custoPf ? o.custoPf + ' PF' : '', o.custoPl ? o.custoPl + ' PL' : '', o.custoAdicional || ''].filter(Boolean).join(' + ');
+    const custoHabTxt = o => [o.custoPf ? o.custoPf + (tipoAtual === 'criatura' ? ' PE' : ' PF') : '', o.custoPl ? o.custoPl + ' PL' : '', o.custoAdicional || ''].filter(Boolean).join(' + ');
     const resumoTxt = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
     async function abrirBancoHabilidades() {
         const b = await carregarBancoFicha();
@@ -1283,7 +1291,7 @@ if (campanhaParam) {
             <button class="btn-del btn-copy-hab" title="Copiar esta habilidade (cole em outra ameaça ou na ficha de personagem)" onclick="copiarHabilidadeClipboard('${id}', '${path}')">[📋]</button>
             <input class="book-input hab-nome" placeholder="NOME DO TRAÇO" value="${data.nome || ''}" onchange="updateSub('${id}','${path}','nome',this.value)" style="font-family: 'Crimson Text', serif; font-size: 1.4rem; font-weight: bold; color: var(--op-ink); width: 85%; display:block; margin-bottom: 5px; letter-spacing: 1px;">
             <div class="hab-custos">
-                <label>CUSTO PF <input class="book-input" placeholder="Ex: 2" value="${(data.custoPf || '').toString().replace(/"/g, '&quot;')}" onchange="updateSub('${id}','${path}','custoPf',this.value)"></label>
+                <label>${tipoAtual === 'criatura' ? 'CUSTO PE' : 'CUSTO PF'} <input class="book-input" placeholder="Ex: 2" value="${(data.custoPf || '').toString().replace(/"/g, '&quot;')}" onchange="updateSub('${id}','${path}','custoPf',this.value)"></label>
                 <label>CUSTO PL <input class="book-input" placeholder="Ex: 1" value="${(data.custoPl || '').toString().replace(/"/g, '&quot;')}" onchange="updateSub('${id}','${path}','custoPl',this.value)"></label>
                 <label style="flex:1 1 220px">CUSTO ADICIONAL <input class="book-input" style="width:100%!important;text-align:left" placeholder="Ex: 1 vela, sangue..." value="${(data.custoAdicional || '').toString().replace(/"/g, '&quot;')}" onchange="updateSub('${id}','${path}','custoAdicional',this.value)"></label>
             </div>
@@ -2008,7 +2016,7 @@ if (campanhaParam) {
         $('blk-outras').hidden=cri&&cv<CONS[1][0]; $('blk-info').hidden=cri&&cv<CONS[2][0];
         ['m-esq','m-blq','m-lim'].forEach(i=>$(i).hidden=cri); $('exp-row').hidden=cri;
         $('blk-jur').hidden=!(tipoAtual==='ocultista'||(cri&&cv>=JUR_MIN));
-        $('blk-pe').hidden=!usaPE; $('btn-pe').innerText=usaPE?'✔ Usa Fôlego':'＋ Usa Fôlego';
+        const nmEsf=tipoAtual==='criatura'?'Esforço':'Fôlego'; $('blk-pe').querySelector('small').innerText=nmEsf.toUpperCase(); $('blk-pe').hidden=!usaPE; $('btn-pe').innerText=(usaPE?'✔ Usa ':'＋ Usa ')+nmEsf;
         renderPer(); $('grupo-arq').hidden=!(tipoAtual==='ocultista'&&nvl()>=2); calcDT(); renderDossie();
     }
 
@@ -2187,7 +2195,7 @@ if (campanhaParam) {
         const topo=document.querySelector('.f2 .topo'), foto=document.querySelector('.foto'), na=document.querySelector('.na-badge'), rec=$('recursos');
         if(modoCriacao){ topo.insertBefore(foto,topo.firstChild); topo.appendChild(na); $('home-rec').appendChild(rec); }
         else { $('slot-foto').appendChild(foto); $('slot-na').appendChild(na); $('slot-rec').appendChild(rec); }
-        const b=$('btn-modo'); if(b) b.innerText=modoCriacao?'[ 📄 ] VER FICHA CONCLUÍDA':'[ ✏️ ] REABRIR MODO DE CRIAÇÃO';
+        const b=$('btn-edit-ficha'); if(b){ b.classList.toggle('ativo',!!modoCriacao); b.textContent=modoCriacao?'✔':'✏️'; b.title=modoCriacao?'Concluir edição':'Modo de edição'; b.hidden=!!SOMENTE_LEITURA; }
         if(SOMENTE_LEITURA) document.querySelectorAll('#slot-rec input, #slot-na input, #mesa-n').forEach(i=>i.readOnly=true);
         ajustarFoto(); renderDossie();
     }
@@ -2307,7 +2315,7 @@ if (campanhaParam) {
 
     // ---- custos (PF / PL / adicional) e visualização simplificada do ritual concluído ----
     const ritFmtCusto = (x, u) => { x = String(x == null ? '' : x).trim(); if (!x) return ''; return /^\d+(d\d+)?([+-]\d+)?$/i.test(x) ? x + ' ' + u : x; };
-    const ritCustoTxt = v => [ritFmtCusto(v.custoPe, 'PF'), ritFmtCusto(v.custoSanidade, 'PL'), String(v.custoAdicional || '').trim()].filter(Boolean).join(' • ');
+    const ritCustoTxt = v => [ritFmtCusto(v.custoPe, tipoAtual === 'criatura' ? 'PE' : 'PF'), ritFmtCusto(v.custoSanidade, 'PL'), String(v.custoAdicional || '').trim()].filter(Boolean).join(' • ');
     // o = { id, v (versão em vigor, com os marcadores do ritual), cor, aberto, afin (NEX/EXP >= 50), extra (botões) }
     function ritViewHTML(o) {
         const { id, v, cor, aberto, afin, extra } = o, E = ritEsc, comp = COMPLEXIDADES[v.complexidade], modk = MODALIDADES[v.modalidade] ? v.modalidade : 'ritual', mod = MODALIDADES[modk];
@@ -2504,7 +2512,7 @@ if (campanhaParam) {
     const H=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
     const val=id=>($(id).value||'').trim();
     const dSec=(tit,corpo)=>corpo?`<section class="d-sec"><h3 class="d-bar">${tit}</h3>${corpo}</section>`:'';
-    const fmtCustoTalento=h=>{ const f=(v,u)=>{ v=String(v==null?'':v).trim(); return v?(/^\d+$/.test(v)?v+' '+u:v):''; }; return [f(h.custoPf,'PF'),f(h.custoPl,'PL'),String(h.custoAdicional||'').trim()].filter(Boolean).join(' • '); };
+    const fmtCustoTalento=h=>{ const f=(v,u)=>{ v=String(v==null?'':v).trim(); return v?(/^\d+$/.test(v)?v+' '+u:v):''; }; return [f(h.custoPf,tipoAtual==='criatura'?'PE':'PF'),f(h.custoPl,'PL'),String(h.custoAdicional||'').trim()].filter(Boolean).join(' • '); };
     const dKv=(k,v)=>v?`<div class="d-kv"><b>${k}</b><span>${H(v)}</span></div>`:'';
     function renderDossie(){
         if(modoCriacao!==false) return;
@@ -2651,8 +2659,9 @@ if (campanhaParam) {
         const { id, r, v, buf, cor, aberto, btns, toggleJs, symbolJs } = o, E = ritEsc;
         const modoArg = typeof buf === 'string' ? `'${buf}'` : (buf ? `'buffed'` : `'normal'`);
         const comp = COMPLEXIDADES[v.complexidade], mod = MODALIDADES[v.modalidade] ? v.modalidade : 'ritual';
-        const pend = !!r.primeiraExecucao, inc = !!r.incompleto, ver = !!r.aprendido, pura = !!r.puraDominada;
+        const inc = !!r.incompleto, ver = !!r.aprendido;
         const esp = (r.espontanea !== undefined) ? !!r.espontanea : !!v.primeiraConjuracao;
+        const rotEsf = (typeof tipoAtual !== 'undefined' && tipoAtual === 'criatura') ? 'Custo de Esforço (PE)' : 'Custo de Fôlego (PF)';
         const campo = (rot, k, ph, cheio) => `<label class="rit-field${cheio ? ' full' : ''}"><span class="rit-label" style="color:${cor}">${rot}</span><input type="text" class="rit-input" placeholder="${ph}" value="${E(v[k])}" onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','${k}',this.value,${modoArg})"></label>`;
         const marca = (k, on, txt, dica) => `<label class="rit-chip${on ? ' on' : ''}" title="${dica}"><input type="checkbox" ${on ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','${k}',this.checked,'normal')">${txt}</label>`;
         const area = (rot, k, ph, val, modo, alto) => `<div class="rit-field" style="margin-top:12px"><span class="rit-label rit-label-acao" style="color:${cor}">${rot}<button type="button" class="rit-negrito" title="Negrito: selecione o texto e clique (fica **assim**)" onclick="event.stopPropagation(); window.ritNegrito(this)">B</button></span><textarea class="cris-textarea"${alto ? ' style="min-height:130px"' : ''} placeholder="${ph}" onclick="event.stopPropagation()" onchange="${k === 'descricao' ? `window.updateRitualFields('${id}',{descricao:this.value,efeito:''},${modo})` : `window.updateRitualField('${id}','${k}',this.value,${modo})`}">${E(val)}</textarea></div>`;
@@ -2661,8 +2670,6 @@ if (campanhaParam) {
             + `<span class="rit-badge" title="${MODALIDADES[mod].nome}">${MODALIDADES[mod].curto}</span>`
             + (ver ? '<span class="rit-badge alerta">Verdadeiro</span>' : '')
             + (inc ? '<span class="rit-badge alerta">Incompleto</span>' : '')
-            + ((pend && !esp) ? '<span class="rit-badge alerta">Não dominado</span>' : '')
-            + ((ver && pura) ? '<span class="rit-badge">Pura</span>' : '')
             + (esp ? '<span class="rit-badge">Espontâneo</span>' : '');
         return `<div class="ritual-card" style="border-left-color:${cor}">
     <div class="card-header" onclick="${toggleJs}"><span style="color:${cor};font-weight:900">${E(v.nome) || 'Nova Anomalia'}</span><span class="rit-badges">${badges}</span></div>
@@ -2677,21 +2684,18 @@ if (campanhaParam) {
         </div>
         <div class="rit-info">${info}${inc ? '<div>Editando a versão Incompleta (salva à parte).</div>' : ver ? '<div>Editando a versão Verdadeira (salva à parte).</div>' : ''}</div>
         <div class="rit-chips">
-            <label class="rit-chip${!pend ? ' on' : ''}" title="Já conjurou com sucesso: só paga o custo"><input type="checkbox" ${!pend ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','primeiraExecucao',!this.checked,'normal')">Dominado</label>
             <label class="rit-chip${inc ? ' on' : ''}" title="Sabe só pedaços: versão mais fraca ou alterada (salva à parte)"><input type="checkbox" ${inc ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.ritIncompleto('${id}',this.checked)">Incompleto</label>
             <label class="rit-chip${ver ? ' on' : ''}" title="Estudo Profundo: sabe modificar e pode tentar a Pura (salvo à parte)"><input type="checkbox" ${ver ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.ritAprendido('${id}',this.checked)">Verdadeiro</label>
-            ${ver ? marca('puraDominada', pura, 'Pura dominada', 'Já fez sem encantamento: sai como Ação Livre') : ''}
             ${marca('espontanea', esp, 'Manifestação espontânea', 'Fenômeno sem conhecimento ou execução deliberada')}
         </div>
         ${inc ? area('Efeitos de estar incompleto ou alterado', 'efeitoIncompleto', 'O que falta, o que sai diferente, o risco...', r.efeitoIncompleto, "'normal'", false) : ''}
         <div class="rit-grid-2">
             ${campo('Pré-requisitos', 'preRequisitos', 'Ex: Esoterismo II, a fonte...', true)}
-            ${(esp || !pend) ? '' : campo('Tempo para aprender', 'tempoAprendizado', comp ? comp.base : 'Ex: 2 semanas', true)}
         </div>
         <div class="rit-sec">EXECUÇÃO</div>
         <div class="rit-grid-3">
             ${campo('Tempo', 'tempoConjuracao', ritExecRef(comp, mod) || 'Ex: Ação Padrão')}${campo('Alcance', 'alcance', 'Ex: Curto')}${campo('Alvo / Área', 'alvo', 'Ex: 1 Ser')}
-            ${campo('Duração', 'duracao', 'Ex: Cena')}${campo('Custo de Fôlego (PF)', 'custoPe', 'Ex: 2')}${campo('Custo de Lucidez (PL)', 'custoSanidade', 'Ex: 1d4')}
+            ${campo('Duração', 'duracao', 'Ex: Cena')}${campo(rotEsf, 'custoPe', 'Ex: 2')}${campo('Custo de Lucidez (PL)', 'custoSanidade', 'Ex: 1d4')}
             ${campo('Resistência', 'resistencia', 'Ex: Fortitude parcial, Resiliência anula...', true)}
             ${campo('Custo adicional', 'custoAdicional', 'Ex: 1 vela, sangue de animal...', true)}
         </div>
@@ -2703,12 +2707,10 @@ if (campanhaParam) {
 
     window.ritViewHTML = function(o) {
         const { id, v, cor, aberto, extra } = o, E = ritEsc, comp = COMPLEXIDADES[v.complexidade], modk = MODALIDADES[v.modalidade] ? v.modalidade : 'ritual', mod = MODALIDADES[modk];
-        const pend = !!v.primeiraExecucao, esp = (v.espontanea !== undefined) ? !!v.espontanea : !!v.primeiraConjuracao, custo = ritCustoTxt(v);
+        const custo = ritCustoTxt(v);
         const kv = (k, x) => (x && String(x).trim()) ? `<div class="d-kv"><b>${k}:</b><span>${x}</span></div>` : '';
         const desc = [v.descricao, v.efeito].filter(x => x && String(x).trim()).join('\n\n');
         const corpo = (v.simbolo ? `<img src="${v.simbolo}" alt="">` : '')
-            + ((pend && !esp) ? kv('Não dominado', 'Esoterismo + encantamento contra DT 20') : '')
-            + ((v.aprendido && !v.puraDominada && !esp && !pend) ? kv('Pura', 'Esoterismo com Desvantagem contra DT 20') : '')
             + kv('Pré-requisitos', E(v.preRequisitos))
             + (v.incompleto ? kv('Incompleto', ritFmt(v.efeitoIncompleto)) : '')
             + kv('Tempo de execução', E(v.tempoConjuracao)) + kv('Alcance', E(v.alcance)) + kv('Alvo / área', E(v.alvo)) + kv('Duração', E(v.duracao))
