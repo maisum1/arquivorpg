@@ -736,6 +736,29 @@ button.rit-chip.on{background:var(--op-ink)}
 .d-rit-b p{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .d-kv{display:flex;gap:8px;margin:2px 0;font-size:13px;line-height:1.5}
 .d-kv b{flex:none;font:800 11px/1.7 'Inter',sans-serif;letter-spacing:.05em;text-transform:uppercase}
+.d-rit-b{font-size:14.5px !important;line-height:1.6 !important;padding:10px 16px 14px !important}
+.d-kv{font-size:14.5px;line-height:1.6;margin:1px 0;gap:6px}
+.d-kv b{font:700 13.5px/1.75 'Inter',sans-serif;letter-spacing:.01em;text-transform:none}
+.d-kv b::after{content:':'}
+.d-rit-b img{width:118px !important;height:118px !important;margin:2px 0 10px 16px !important}
+@media (max-width:600px){ .d-rit-b img{width:80px !important;height:80px !important} }
+.d-rit-b p.d-desc{margin:16px 0 0}
+.d-kv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
+@media (max-width:600px){ .d-kv-grid{grid-template-columns:1fr} }
+.d-enc{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 3px}
+.d-amp{-webkit-appearance:none;appearance:none;background:transparent;border:1px dotted var(--card-border);border-radius:0;color:var(--cor-geral);font:700 9.5px/1 'Inter',sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:4px 7px;cursor:pointer;opacity:.8}
+.d-amp:hover{opacity:1;border-color:var(--op-ink)}
+.d-amp i{font-style:normal;font-weight:900;margin-left:2px}
+.d-amp.menos{color:var(--op-red);border:1px solid var(--op-red);opacity:1}
+.d-amp.mais{color:#2f7a3a;border:1px solid #2f7a3a;opacity:1}
+body.tema-escuro .d-amp.mais{color:#6fbf73;border-color:#6fbf73}
+.d-teste{font:13.5px/1.6 'Special Elite',monospace;margin:2px 0 8px;color:var(--op-ink)}
+.d-teste b{font-weight:900}
+body.somente-leitura .d-amp{pointer-events:none}
+.def-input-bonus, #bonus-dt{opacity:.5;font-size:10px !important;border:none !important;border-bottom:1px dotted var(--card-border) !important;transition:opacity .2s}
+.def-input-bonus:hover, .def-input-bonus:focus, .def-input-bonus:not(:placeholder-shown), #bonus-dt:hover, #bonus-dt:focus, #bonus-dt:not(:placeholder-shown){opacity:1}
+#bonus-dt{width:34px !important;padding:2px !important}
+body.somente-leitura .def-input-bonus, body.somente-leitura #bonus-dt{pointer-events:none}
 .d-custo{margin-left:8px;font:700 10px 'Inter',sans-serif;letter-spacing:.06em;color:var(--op-red);text-transform:none}
 
 /* ===== O chamado (novo grau de exposição) ===== */
@@ -2792,7 +2815,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
             <div style="display:flex; justify-content:space-between; margin-bottom:30px; align-items:center; border-bottom: 1px dotted var(--card-border); padding-bottom: 15px; flex-wrap: wrap; gap: 10px;">
                 <div style="display:flex; gap:10px;"><button class="cris-btn" onclick="toggleElem('modal-tpl-anomalia')">+ LISTA</button><button class="cris-btn btn-criar" onclick="novoRitual()">+ CRIAR REGISTRO MANUAL</button></div>
                 <div style="font-family:'Inter', sans-serif; display:flex; align-items:center; font-size: 11px; font-weight: bold; color: var(--cor-geral); background: var(--card-bg); padding: 8px 15px; border-radius: 2px; border: 1px solid var(--card-border);">
-                    DT DAS ANOMALIAS (10 + SAG + CIÊNCIAS OCULTAS) <span style="margin: 0 10px;">+</span> <input type="number" id="bonus-dt" placeholder="Bônus" onchange="recalcularBases(true); salvarFicha();" style="width:45px; background: transparent; border:1px dotted var(--card-border); color:var(--op-ink); font-size:14px; text-align:center; outline:none; font-family:'Special Elite', monospace; padding: 4px;"> <span style="margin: 0 10px;">=</span> <span id="dt-val" style="color:var(--op-ink); font-family: 'Special Elite', monospace; font-size: 24px; font-weight: bold;">10</span>
+                    DT DAS ANOMALIAS (10 + SAG + CIÊNCIAS OCULTAS) <span style="margin: 0 10px;">+</span> <input type="number" id="bonus-dt" placeholder="+0" onchange="recalcularBases(true); salvarFicha();" style="width:45px; background: transparent; border:1px dotted var(--card-border); color:var(--op-ink); font-size:14px; text-align:center; outline:none; font-family:'Special Elite', monospace; padding: 4px;"> <span style="margin: 0 10px;">=</span> <span id="dt-val" style="color:var(--op-ink); font-family: 'Special Elite', monospace; font-size: 24px; font-weight: bold;">10</span>
                 </div>
             </div>
             <div id="lista-rituais"></div>
@@ -4631,8 +4654,9 @@ let filtroSubAtualAtaques = 'Todos';
     window.ritToggleV = ritToggleV;
 
     const RIT_AJUDA = `<details class="rit-ajuda"><summary>ℹ️ Regras rápidas</summary><div>
-        <p><b>Teste:</b> 1d20 + SAG + Ciências Ocultas contra <b>DT 20</b>, só até a primeira vez que dá certo.</p>
-        <p><b>Encantamento:</b> cada parte ✓ feita certo <b>+2</b>, ✗ não feita ou errada <b>−2</b>. Ritual: fala, símbolos, componentes e passo a passo. Conjuração Direta: fala e gesto. Pura (sem encantamento): Desvantagem.</p>
+        <p><b>Teste:</b> 1d20 + VON + encantamento contra <b>DT 20</b>, só até a primeira vez que dá certo.</p>
+        <p><b>Encantamento:</b> cada parte feita certo <b>+2</b>, não feita ou errada <b>−2</b>. Ritual: fala, símbolos, componentes e passo a passo. Conjuração Direta: fala e gesto. Sem encantamento (Pura): Desvantagem.</p>
+        <p><b>Ciências Ocultas:</b> uma informação por grau, de um amplificador à escolha.</p>
         <table><tr><th>Complexidade</th><th>Etapas</th><th>Aprender</th><th>Execução</th></tr>${Object.keys(COMPLEXIDADES).map(k => `<tr><td>${COMPLEXIDADES[k].nome}</td><td>${COMPLEXIDADES[k].etapas}</td><td>${COMPLEXIDADES[k].base}</td><td>${COMPLEXIDADES[k].exec}</td></tr>`).join('')}</table>
         <p><b>Falhou:</b> o custo foi pago. <b>Forçar:</b> paga e rola de novo; falhou de novo, Paradoxo. Falha crítica não se força.</p>
         <p><b>Verdadeiro:</b> Estudo Profundo, 1d4 de Lucidez Máxima por nível de Complexidade. <b>Pura dominada:</b> Ação Livre.</p>
@@ -4727,7 +4751,7 @@ let filtroSubAtualAtaques = 'Todos';
                 const btnCopiar = subBtnCopiar('poderes', id);
                 window.__podFq.push({ nome: po.nome || (ehVinc ? 'Vínculo' : 'Especialização'), custo: custoTxt, desc: po.descricao || po.efeito || '' });
                 if (!window.fichaEditando) {   // concluído: visualização simplificada
-                    c.innerHTML += subViewHTML({ col: 'poderes', id, v: po, cor, aberto: menusAbertos.has('sv-poderes-' + id), extra: subBtnEditar('poderes', id) + btnCopiar + btnAdminCopy });
+                    c.innerHTML += subViewHTML({ col: 'poderes', id, v: po, cor, aberto: menusAbertos.has('sv-poderes-' + id), extra: '' });
                     return;
                 }
                 const btnConcluir = subBtnConcluir('poderes', id);
@@ -4857,7 +4881,7 @@ let filtroSubAtualAtaques = 'Todos';
                 if (ehMarca) window.__marcasIdade.push({ id, nome: nomeMarca(h.nome) });
                 const alvo = ehMarca ? cMarcas : c;
                 if (!window.fichaEditando) {   // concluído: visualização simplificada
-                    alvo.innerHTML += subViewHTML({ col: 'habilidades', id, v: ehMarca ? { ...h, nome: nomeMarca(h.nome) } : h, cor: 'var(--op-ink)', aberto: menusAbertos.has('sv-habilidades-' + id), extra: subBtnEditar('habilidades', id) + btnCopiar + btnAdminCopy });
+                    alvo.innerHTML += subViewHTML({ col: 'habilidades', id, v: ehMarca ? { ...h, nome: nomeMarca(h.nome) } : h, cor: 'var(--op-ink)', aberto: menusAbertos.has('sv-habilidades-' + id), extra: '' });
                     return;
                 }
                 const btnConcluir = subBtnConcluir('habilidades', id);
@@ -4897,7 +4921,7 @@ let filtroSubAtualAtaques = 'Todos';
                 // CARD PRINCIPAL NA ABA COMBATE
                 if (!window.fichaEditando) {   // concluída: visualização simplificada (mantém classe e data-* para os filtros)
                     l.innerHTML += subViewHTML({ col: 'ataques', id, v: a, cor: 'var(--op-ink)', aberto: menusAbertos.has('sv-ataques-' + id), cls: 'ataque-card',
-                        attrs: `data-categoria="${cat}" data-alcance="${a.alcance || ''}" data-pericia="${a.pericia || ''}"`, extra: subBtnEditar('ataques', id) + btnAdminCopy });
+                        attrs: `data-categoria="${cat}" data-alcance="${a.alcance || ''}" data-pericia="${a.pericia || ''}"`, extra: '' });
                 } else l.innerHTML += `<div class="ritual-card ataque-card" data-categoria="${cat}" data-alcance="${a.alcance || ''}" data-pericia="${a.pericia || ''}" style="border-left-color: var(--op-ink);">
                     <div class="card-header" onclick="toggleElem('atq-${id}')">
                         <span style="color:var(--op-ink); font-weight:900">${a.nome || 'Ataque'}</span>
@@ -6378,7 +6402,7 @@ let filtroSubAtualAtaques = 'Todos';
             const temMun = (mun && mun !== '-') || (v.categoria || getAtaqueCat(v)) === 'À Distância';
             // munição fica editável direto na visualização (sem entrar no modo de edição)
             const campoMun = temMun ? `<div class="d-kv"><b>Munição</b><input type="text" class="rit-input" style="width:110px;font-size:13px" placeholder="Ex: 12/12" value="${E(mun === '-' ? '' : mun)}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'ataques', 'municao', this.value)"></div>` : '';
-            corpo = kv('Perícia', v.pericia) + kv('Atributo', v.atributo) + kv('Bônus de ataque', bn ? (bn > 0 ? '+' + bn : bn) : '') + kv('Alcance', v.alcance) + campoMun
+            corpo = `<div class="d-kv-grid">` + kv('Perícia', [v.pericia, v.atributo ? '(' + v.atributo + ')' : ''].filter(Boolean).join(' ')) + kv('Alcance', v.alcance) + kv('Bônus de ataque', bn ? (bn > 0 ? '+' + bn : bn) : '') + campoMun + `</div>`
                 + (String(v.efeito || '').trim() ? `<div class="d-kv" style="margin-top:6px"><b>Efeito especial</b></div><p class="d-atq-efeito" style="margin-top:2px">${E(v.efeito)}</p>` : '');
         } else if (col === 'inventario') {
             const pr = parseInt(v.pressao) || 0, q = parseInt(v.quantidade), qq = isNaN(q) ? 1 : q;
@@ -8572,23 +8596,26 @@ let filtroSubAtualAtaques = 'Todos';
         await db.collection("fichas").doc(atual).collection((isHexatombe || globalHexatombe) ? "hexa_rituais" : "rituais").doc(id).update(up);
     };
 
-    // ---- v1.4: teste = 1d20 + SAG + Ciências Ocultas + encantamento, contra DT 20 ----
-    // Encantamento é obrigatório (fala + estruturas). Cada parte: ✓ feita certo (+2) ou ✗ não feita / errada (−2).
-    // Sem encantamento só na Pura (exige Verdadeiro): Desvantagem.
+    // ---- v1.4: teste = 1d20 + VON + encantamento, contra DT 20 (Ciências Ocultas só dá as informações) ----
+    // Cada parte do encantamento: sem marcar (0), errada ou não feita (−2), feita certo (+2).
+    // Nenhuma parte marcada = sem encantamento: Desvantagem (como a Pura).
     const RIT_AMPS = {
         ritual:     [['fala', 'Fala'], ['simbolos', 'Símbolos'], ['componentes', 'Componentes'], ['passos', 'Passo a passo']],
         conjuracao: [['fala', 'Fala'], ['gesto', 'Gesto']]
     };
     window.ritBaseConjuracao = function() {
         const n = id => parseInt(document.getElementById(id)?.value) || 0;
-        return { sag: n('attr-sag'), co: n('treino-Ciências Ocultas') + n('bonus-Ciências Ocultas') };
+        return { von: n('attr-von'), sag: n('attr-sag'), co: n('treino-Ciências Ocultas') + n('bonus-Ciências Ocultas') };
     };
     window.ritAmp = (id, k, val) => window.updateRitualFields(id, { ['amplificadores.' + k]: val }, 'normal');
+    // visualização: cada clique gira  sem marcar → −2 → +2 → sem marcar
+    window.ritAmpCiclo = (id, k, atual) => window.ritAmp(id, k, atual === 'certo' ? null : ((atual === 'nao' || atual === 'errado') ? 'certo' : 'nao'));
     const ritSinal = n => (n >= 0 ? '+' : '−') + Math.abs(n);
     function ritTeste(r, modk) {
         const b = window.ritBaseConjuracao(), amps = RIT_AMPS[modk] || RIT_AMPS.ritual, a = r.amplificadores || {};
-        const enc = amps.reduce((s, x) => s + (a[x[0]] === 'certo' ? 2 : -2), 0);
-        return { amps, a, base: b.sag + b.co, tot: b.sag + b.co + enc };
+        let enc = 0, marc = 0;
+        amps.forEach(([k]) => { const x = a[k]; if (x === 'certo') { enc += 2; marc++; } else if (x === 'nao' || x === 'errado') { enc -= 2; marc++; } });
+        return { amps, a, base: b.von, tot: b.von + enc, semEnc: marc === 0 };
     }
     // negrito: **texto** vira <b>texto</b> na visualização
     const ritFmt = t => ritEsc(t).replace(/\*\*([\s\S]+?)\*\*/g, '<b>$1</b>');
@@ -8610,17 +8637,6 @@ let filtroSubAtualAtaques = 'Todos';
         const campo = (rot, k, ph, cheio) => `<label class="rit-field${cheio ? ' full' : ''}"><span class="rit-label" style="color:${cor}">${rot}</span><input type="text" class="rit-input" placeholder="${ph}" value="${E(v[k])}" onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','${k}',this.value,${modoArg})"></label>`;
         const marca = (k, on, txt, dica) => `<label class="rit-chip${on ? ' on' : ''}" title="${dica}"><input type="checkbox" ${on ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','${k}',this.checked,'normal')">${txt}</label>`;
         const info = comp ? `${comp.etapas} ${comp.etapas === 1 ? 'etapa' : 'etapas'} · aprender ${comp.base} · execução ${ritExecRef(comp, mod)}` : 'Escolha a Complexidade.';
-        const t = ritTeste(r, mod);
-        let teste = '';
-        if (pend && !esp) {
-            teste = `<div class="rit-sec">ENCANTAMENTO</div>
-        <div class="rit-chips">${t.amps.map(([k, n]) => {
-                const ok = t.a[k] === 'certo';
-                return `<button type="button" class="rit-chip${ok ? ' on' : ''}" title="${ok ? 'Feito certo (+2)' : 'Não feito ou errado (−2)'}" onclick="event.stopPropagation(); window.ritAmp('${id}','${k}','${ok ? 'nao' : 'certo'}')">${ok ? '✓' : `<span class="amp-x" style="color:${cor}">✗</span>`} ${n}</button>`;
-            }).join('')}</div>
-        <div class="rit-info">Teste: <b>1d20 ${ritSinal(t.tot)}</b> contra DT 20</div>`;
-        }
-        if (ver && !pura && !esp) teste += `<div class="rit-info">Pura (sem encantamento): <b>1d20 ${ritSinal(t.base)} com Desvantagem</b> contra DT 20 · falhar é Paradoxo</div>`;
         const badges = (comp ? `<span class="rit-badge" title="${comp.nome}">${v.complexidade}</span>` : '')
             + `<span class="rit-badge" title="${MODALIDADES[mod].nome}">${MODALIDADES[mod].curto}</span>`
             + (ver ? '<span class="rit-badge alerta">Verdadeiro</span>' : '')
@@ -8647,7 +8663,6 @@ let filtroSubAtualAtaques = 'Todos';
             ${ver ? marca('puraDominada', pura, 'Pura dominada', 'Já fez sem encantamento: sai como Ação Livre') : ''}
             ${marca('espontanea', esp, 'Manifestação espontânea', 'Fenômeno sem conhecimento ou execução deliberada')}
         </div>
-        ${teste}
         ${inc ? `<div class="rit-field" style="margin-top:12px"><span class="rit-label rit-label-acao" style="color:${cor}">Efeitos de estar incompleto ou alterado<button type="button" class="rit-negrito" title="Negrito: selecione o texto e clique (fica **assim**)" onclick="event.stopPropagation(); window.ritNegrito(this)">B</button></span><textarea class="cris-textarea" placeholder="O que falta, o que sai diferente, o risco..." onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','efeitoIncompleto',this.value,'normal')">${E(r.efeitoIncompleto)}</textarea></div>` : ''}
         <div class="rit-grid-2">
             ${campo('Pré-requisitos', 'preRequisitos', 'Ex: Ciências Ocultas II, a fonte...', true)}
@@ -8660,8 +8675,7 @@ let filtroSubAtualAtaques = 'Todos';
             ${campo('Resistência', 'resistencia', 'Ex: Fortitude parcial, Resiliência anula...', true)}
             ${campo('Custo adicional', 'custoAdicional', 'Ex: 1 vela, sangue de animal...', true)}
         </div>
-        <div class="rit-field" style="margin-top:12px"><span class="rit-label rit-label-acao" style="color:${cor}">Descrição<button type="button" class="rit-negrito" title="Negrito: selecione o texto e clique (fica **assim**)" onclick="event.stopPropagation(); window.ritNegrito(this)">B</button></span><textarea class="cris-textarea" placeholder="O que é, como se manifesta..." onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','descricao',this.value,${modoArg})">${E(v.descricao)}</textarea></div>
-        <div class="rit-field" style="margin-top:12px"><span class="rit-label rit-label-acao" style="color:${cor}">Efeito<button type="button" class="rit-negrito" title="Negrito: selecione o texto e clique (fica **assim**)" onclick="event.stopPropagation(); window.ritNegrito(this)">B</button></span><textarea class="cris-textarea" placeholder="Regras, testes e mecânicas do efeito..." onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','efeito',this.value,${modoArg})">${E(v.efeito)}</textarea></div>
+        <div class="rit-field" style="margin-top:12px"><span class="rit-label rit-label-acao" style="color:${cor}">Descrição<button type="button" class="rit-negrito" title="Negrito: selecione o texto e clique (fica **assim**)" onclick="event.stopPropagation(); window.ritNegrito(this)">B</button></span><textarea class="cris-textarea" style="min-height:130px" placeholder="O que é, como se manifesta, regras e efeitos..." onclick="event.stopPropagation()" onchange="window.updateRitualFields('${id}',{descricao:this.value,efeito:''},${modoArg})">${E([v.descricao, v.efeito].filter(x => x && String(x).trim()).join('\n\n'))}</textarea></div>
         <div class="rit-botoes">${btns}</div>
     </div>
 </div>`;
@@ -8670,21 +8684,30 @@ let filtroSubAtualAtaques = 'Todos';
     window.ritViewHTML = function(o) {
         const { id, v, cor, aberto, extra } = o, E = ritEsc, comp = COMPLEXIDADES[v.complexidade], modk = MODALIDADES[v.modalidade] ? v.modalidade : 'ritual', mod = MODALIDADES[modk];
         const pend = !!v.primeiraExecucao, esp = (v.espontanea !== undefined) ? !!v.espontanea : !!v.primeiraConjuracao, custo = ritCustoTxt(v);
-        const kv = (k, x) => (x && String(x).trim()) ? `<div class="d-kv"><b>${k}</b><span>${x}</span></div>` : '';
+        const kv = (k, x) => (x && String(x).trim()) ? `<div class="d-kv"><b style="color:${cor}">${k}</b><span>${x}</span></div>` : '';
         const t = ritTeste(v, modk);
+        let enc = '';
+        if (pend && !esp) {
+            const chips = t.amps.map(([k, n]) => {
+                const x = t.a[k], mais = x === 'certo', menos = x === 'nao' || x === 'errado';
+                return `<button type="button" class="d-amp${mais ? ' mais' : menos ? ' menos' : ''}" title="Clique: sem marcar → −2 → +2" onclick="event.stopPropagation(); window.ritAmpCiclo('${id}','${k}','${x || ''}')">${n}${mais ? ' <i>+2</i>' : menos ? ' <i>−2</i>' : ''}</button>`;
+            }).join('');
+            enc = `<div class="d-enc">${chips}</div><div class="d-teste">Teste de VON <b>${ritSinal(t.tot)}</b>${t.semEnc ? ' com <b>Desvantagem</b>' : ''} contra DT 20</div>`;
+        }
+        const pura = (v.aprendido && !v.puraDominada && !esp && !pend) ? `<div class="d-teste">Pura: Teste de VON <b>${ritSinal(t.base)}</b> com <b>Desvantagem</b> contra DT 20</div>` : '';
+        const desc = [v.descricao, v.efeito].filter(x => x && String(x).trim()).join('\n\n');
         const corpo = (v.simbolo ? `<img src="${v.simbolo}" alt="">` : '')
             + kv('Pré-requisitos', E(v.preRequisitos))
-            + ((pend && !esp) ? kv('Tempo para aprender', E(v.tempoAprendizado)) + kv('Teste', `1d20 ${ritSinal(t.tot)} contra DT 20`) : '')
-            + ((v.aprendido && !v.puraDominada && !esp) ? kv('Pura', `1d20 ${ritSinal(t.base)} com Desvantagem contra DT 20`) : '')
-            + (v.incompleto ? kv('Incompleto', ritFmt(v.efeitoIncompleto) || 'sim') : '')
+            + ((pend && !esp) ? kv('Tempo para aprender', E(v.tempoAprendizado)) : '')
+            + enc + pura
+            + (v.incompleto ? kv('Incompleto', ritFmt(v.efeitoIncompleto)) : '')
             + kv('Tempo de execução', E(v.tempoConjuracao)) + kv('Alcance', E(v.alcance)) + kv('Alvo / área', E(v.alvo)) + kv('Duração', E(v.duracao))
             + kv('Resistência', E(v.resistencia))
-            + (v.descricao ? `<div class="d-kv" style="margin-top:6px"><b>Descrição</b></div><p style="margin-top:2px">${ritFmt(v.descricao)}</p>` : '')
-            + (v.efeito ? `<div class="d-kv" style="margin-top:6px"><b>Efeito</b></div><p style="margin-top:2px">${ritFmt(v.efeito)}</p>` : '');
+            + (desc ? `<p class="d-desc">${ritFmt(desc)}</p>` : '');
         const tagModo = v.aprendido ? '<small>[VERDADEIRO]</small>' : (v.incompleto ? '<small>[INCOMPLETO]</small>' : '');
         const badges = (comp ? `<span class="rit-badge" title="${comp.nome}">${v.complexidade}</span>` : '') + `<span class="rit-badge" title="${mod.nome}">${mod.curto}</span>`
             + ((pend && !esp) ? '<span class="rit-badge alerta">Não dominado</span>' : '') + ((v.aprendido && v.puraDominada) ? '<span class="rit-badge">Pura</span>' : '');
-        return `<div class="d-rit${aberto ? ' aberto' : ''}" id="rv-${id}" style="border-left-color:${cor}"><div class="d-rit-h" onclick="ritToggleV('${id}')"><span style="color:${cor}">❖ ${E(v.nome) || 'Nova Anomalia'}${tagModo}${custo ? `<span class="d-custo">${E(custo)}</span>` : ''}</span><span class="d-rit-dir"><span class="rit-badges">${badges}</span><i>▸</i></span></div><div class="d-rit-b" id="rvb-${id}" style="display:${aberto ? 'block' : 'none'}">${corpo || '<em>Sem detalhes.</em>'}${extra ? `<div class="rit-botoes">${extra}</div>` : ''}</div></div>`;
+        return `<div class="d-rit d-rit-anomalia${aberto ? ' aberto' : ''}" id="rv-${id}" style="border-left-color:${cor}"><div class="d-rit-h" onclick="ritToggleV('${id}')"><span style="color:${cor}">❖ ${E(v.nome) || 'Nova Anomalia'}${tagModo}${custo ? `<span class="d-custo">${E(custo)}</span>` : ''}</span><span class="d-rit-dir"><span class="rit-badges">${badges}</span><i>▸</i></span></div><div class="d-rit-b" id="rvb-${id}" style="display:${aberto ? 'block' : 'none'}">${corpo || '<em>Sem detalhes.</em>'}${extra ? `<div class="rit-botoes">${extra}</div>` : ''}</div></div>`;
     };
 
     window.carregarRituais = function() {
@@ -8737,7 +8760,7 @@ let filtroSubAtualAtaques = 'Todos';
                 if (!window.fichaEditando) {
                     c.innerHTML += window.ritViewHTML({
                         id, v: rView, cor, aberto: menusAbertos.has('rv-' + id), afin: nexAtual >= 50,
-                        extra: btnMestreCopy + btnGithubCopy
+                        extra: ''
                     });
                     return;
                 }
@@ -11339,7 +11362,7 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
 </template>
 <!-- ===== Livro v1.3: Modo de edição universal, Lembretes, Insanidade, alertas de Lucidez, Morrendo automático, RD e PT ===== -->
 <style id="edicao-v13-css">
-.btn-edit-ficha{ position:fixed; top:10px; right:90px; z-index:999; background:none; border:none; color:#555; font-size:19px; line-height:1; width:32px; height:32px; cursor:pointer; opacity:.5; transition:.2s; font-family:'Special Elite',monospace; border-radius:2px; }
+.btn-edit-ficha{ position:fixed; top:14px; right:104px; z-index:999; background:none; border:none; color:#555; font-size:19px; line-height:1; width:32px; height:32px; cursor:pointer; opacity:.5; transition:.2s; font-family:'Special Elite',monospace; border-radius:2px; }
 .btn-edit-ficha:hover{ opacity:1; color:var(--op-ink); transform:scale(1.08); }
 .btn-edit-ficha.ativo{ opacity:1; color:var(--bg-paper); background:var(--op-red); font-size:17px; box-shadow:2px 2px 0 rgba(0,0,0,.3); }
 body.tema-escuro .btn-edit-ficha.ativo{ background:var(--accent-gold); color:#111; }
@@ -11499,7 +11522,7 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
   // ------------------------------------------------------------------ modo de edição universal
   // travados fora da edição (o que varia na campanha — barras, dinheiro, patrimônio, quantidades, RD, lembretes — continua livre)
   var TRAVAR = ['nome-personagem','idade-personagem','origem-personagem','classe-personagem','attr-agi','attr-for','attr-sag','attr-von','attr-vig',
-    'vida-max','san-max','pe-max','nivel-personagem','deslocamento-personagem','nivel-credito-sel','bonus-defesa','bonus-bloqueio','bonus-esquiva','bonus-dt','grau-ressonancia'];
+    'vida-max','san-max','pe-max','nivel-personagem','deslocamento-personagem','nivel-credito-sel','grau-ressonancia'];
   function travar(sim){
     TRAVAR.forEach(function(k){
       var el = $(k); if (!el) return;
@@ -11874,7 +11897,7 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
     // ---------------- anomalias acompanham SAG e Ciências Ocultas ----------------
     document.addEventListener('change', e => {
         const id = (e.target && e.target.id) || '';
-        if (id === 'attr-sag' || id.indexOf('Ciências Ocultas') !== -1) {
+        if (id === 'attr-sag' || id === 'attr-von' || id.indexOf('Ciências Ocultas') !== -1) {
             setTimeout(() => {
                 try { recalcularBases(true); } catch (_) {}
                 try { if (typeof window.carregarRituais === 'function') window.carregarRituais(); } catch (_) {}
