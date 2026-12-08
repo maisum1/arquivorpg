@@ -754,6 +754,8 @@ button.rit-chip.on{background:var(--op-ink)}
 body.tema-escuro .d-amp.mais{color:#6fbf73;border-color:#6fbf73}
 .d-teste{font:13.5px/1.6 'Special Elite',monospace;margin:2px 0 8px;color:var(--op-ink)}
 .d-teste b{font-weight:900}
+.d-enc-sep{width:1px;align-self:stretch;background:var(--card-border);margin:0 4px}
+.d-amp.d-res{color:var(--op-ink);opacity:.7}
 body.somente-leitura .d-amp{pointer-events:none}
 .def-input-bonus, #bonus-dt{opacity:.5;font-size:10px !important;border:none !important;border-bottom:1px dotted var(--card-border) !important;transition:opacity .2s}
 .def-input-bonus:hover, .def-input-bonus:focus, .def-input-bonus:not(:placeholder-shown), #bonus-dt:hover, #bonus-dt:focus, #bonus-dt:not(:placeholder-shown){opacity:1}
@@ -2815,7 +2817,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
             <div style="display:flex; justify-content:space-between; margin-bottom:30px; align-items:center; border-bottom: 1px dotted var(--card-border); padding-bottom: 15px; flex-wrap: wrap; gap: 10px;">
                 <div style="display:flex; gap:10px;"><button class="cris-btn" onclick="toggleElem('modal-tpl-anomalia')">+ LISTA</button><button class="cris-btn btn-criar" onclick="novoRitual()">+ CRIAR REGISTRO MANUAL</button></div>
                 <div style="font-family:'Inter', sans-serif; display:flex; align-items:center; font-size: 11px; font-weight: bold; color: var(--cor-geral); background: var(--card-bg); padding: 8px 15px; border-radius: 2px; border: 1px solid var(--card-border);">
-                    DT DAS ANOMALIAS (10 + SAG + CIÊNCIAS OCULTAS) <span style="margin: 0 10px;">+</span> <input type="number" id="bonus-dt" placeholder="+0" onchange="recalcularBases(true); salvarFicha();" style="width:45px; background: transparent; border:1px dotted var(--card-border); color:var(--op-ink); font-size:14px; text-align:center; outline:none; font-family:'Special Elite', monospace; padding: 4px;"> <span style="margin: 0 10px;">=</span> <span id="dt-val" style="color:var(--op-ink); font-family: 'Special Elite', monospace; font-size: 24px; font-weight: bold;">10</span>
+                    DT DAS ANOMALIAS (10 + SAG + ESOTERISMO) <span style="margin: 0 10px;">+</span> <input type="number" id="bonus-dt" placeholder="+0" onchange="recalcularBases(true); salvarFicha();" style="width:45px; background: transparent; border:1px dotted var(--card-border); color:var(--op-ink); font-size:14px; text-align:center; outline:none; font-family:'Special Elite', monospace; padding: 4px;"> <span style="margin: 0 10px;">=</span> <span id="dt-val" style="color:var(--op-ink); font-family: 'Special Elite', monospace; font-size: 24px; font-weight: bold;">10</span>
                 </div>
             </div>
             <div id="lista-rituais"></div>
@@ -3005,7 +3007,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         "Balística": { attr: "AGI", tipo: "profissao", subs: ["Pistolas", "Rifles", "Espingardas", "Artilharia"], desc: "Domínio técnico das armas de disparo: mirar, atirar e manter o armamento. Sem armas de fogo, cobre arcos e bestas." },
         "Briga": { attr: "FOR", tipo: "pessoal", desc: "Luta instintiva, sem técnica formal: socos, chutes, agarrões e objetos improvisados. Vale a força e a agressividade." },
         "Ciências": { attr: "SAG", tipo: "profissao", desc: "Biologia, química, física, matemática e astronomia." },
-        "Ciências Ocultas": { attr: "SAG", tipo: "profissao", desc: "Tradições místicas, astrologia, alquimia, rituais, entidades e lendas tratadas como ocultas ou proibidas." },
+        "Esoterismo": { attr: "SAG", tipo: "profissao", desc: "Tradições místicas, astrologia, alquimia, rituais, entidades e lendas tratadas como ocultas ou proibidas." },
         "Combate": { attr: "FOR", tipo: "profissao", subs: ["Artes Marciais", "Armas Leves", "Armas Pesadas", "Armas Exóticas"], desc: "Domínio tático do confronto corpo a corpo. Engloba a execução de ataques letais e a leitura de inimigos e situações de perigo." },
         "Crime": { attr: "AGI", tipo: "profissao", desc: "Artes ilícitas: abrir fechaduras, sabotar, furtar com prestidigitação e apagar rastros." },
         "Direção": { attr: "AGI", tipo: "pessoal", desc: "Conduzir veículos terrestres comuns sob risco: manobrar em alta velocidade, fugir ou perseguir." },
@@ -3912,7 +3914,7 @@ let filtroSubAtualAtaques = 'Todos';
         }
         
         const bD = parseInt(document.getElementById('bonus-dt')?.value) || 0; 
-        const coDt = (parseInt(document.getElementById('treino-Ciências Ocultas')?.value) || 0) + (parseInt(document.getElementById('bonus-Ciências Ocultas')?.value) || 0);
+        const coDt = (parseInt(document.getElementById('treino-Esoterismo')?.value) || 0) + (parseInt(document.getElementById('bonus-Esoterismo')?.value) || 0);
         if (document.getElementById('dt-val')) document.getElementById('dt-val').innerText = 10 + sg + coDt + bD + bonusDtArq; 
 
         // Cálculo Automático de Deslocamento
@@ -4130,6 +4132,7 @@ let filtroSubAtualAtaques = 'Todos';
 
             if (window.sincronizarPericiasCustom) window.sincronizarPericiasCustom(d_raw.periciasCustom);
             let pLoad = hF ? (d_raw.pericias_hexa || d_raw.pericias || {}) : (d_raw.pericias || {});
+            if (pLoad && !pLoad['Esoterismo'] && pLoad['Ciências' + ' Ocultas']) pLoad = Object.assign({}, pLoad, { 'Esoterismo': pLoad['Ciências' + ' Ocultas'] });
             nomesPericias.forEach(p => {
                 const hasSubs = bancoPericias[p].subs || bancoPericias[p].subsInputs;
                 const dP = pLoad[p] || { bonus: 0, treino: 0, atributo: bancoPericias[p].attr, subs: [0,0,0,0], subsBonus: [0,0,0,0], subsTreino: [0,0,0,0], subsNames: ["","","",""], baseTreinado: false };
@@ -4552,11 +4555,11 @@ let filtroSubAtualAtaques = 'Todos';
     // SISTEMA DE RITUAIS — complexidade (DT e estudo automáticos), modalidade e marcadores
     // ======================================================================
     const COMPLEXIDADES = {   // v1.4: a DT é sempre 20; a Complexidade muda etapas, tempo e custo
-        I:   { nome: 'I — Simples',     dt: 20, etapas: 1, base: '3 dias',    exec: '1 rodada',          pf: '1', luc: '1',    custo: '1 PF e 1 de Lucidez' },
-        II:  { nome: 'II — Moderada',   dt: 20, etapas: 2, base: '2 semanas', exec: '1 minuto',          pf: '2', luc: '1d3',  custo: '2 PF e 1d3 de Lucidez' },
-        III: { nome: 'III — Complexa',  dt: 20, etapas: 3, base: '1 mês',     exec: '10 minutos',        pf: '3', luc: '1d4',  custo: '3 PF e 1d4 de Lucidez' },
-        IV:  { nome: 'IV — Elevada',    dt: 20, etapas: 4, base: '3 meses',   exec: '1 hora',            pf: '5', luc: '1d6',  custo: '5 PF e 1d6 de Lucidez' },
-        V:   { nome: 'V — Excepcional', dt: 20, etapas: 5, base: '1 ano',     exec: 'uma noite inteira', pf: '8', luc: '1d10', custo: '8 PF e 1d10 de Lucidez' }
+        I:   { nome: 'I — Simples',     dt: 20, etapas: 1, base: '3 dias',    falha: '2 dias',     exec: '1 rodada',          pf: '1', luc: '1',    custo: '1 PF e 1 de Lucidez' },
+        II:  { nome: 'II — Moderada',   dt: 20, etapas: 2, base: '2 semanas', falha: '1 semana',   exec: '1 minuto',          pf: '2', luc: '1d3',  custo: '2 PF e 1d3 de Lucidez' },
+        III: { nome: 'III — Complexa',  dt: 20, etapas: 3, base: '1 mês',     falha: '15 dias',    exec: '10 minutos',        pf: '3', luc: '1d4',  custo: '3 PF e 1d4 de Lucidez' },
+        IV:  { nome: 'IV — Elevada',    dt: 20, etapas: 4, base: '3 meses',   falha: '45 dias',    exec: '1 hora',            pf: '5', luc: '1d6',  custo: '5 PF e 1d6 de Lucidez' },
+        V:   { nome: 'V — Excepcional', dt: 20, etapas: 5, base: '1 ano',     falha: '6 meses',    exec: 'uma noite inteira', pf: '8', luc: '1d10', custo: '8 PF e 1d10 de Lucidez' }
     };
     const MODALIDADES = {
         ritual:      { nome: 'Ritual',            curto: 'Ritual', dica: 'fala, símbolos, componentes e passo a passo (até +8); tempo pela Complexidade; tem minidesafio' },
@@ -4575,7 +4578,7 @@ let filtroSubAtualAtaques = 'Todos';
         const campo = (rot, k, ph, cheio) => `<label class="rit-field${cheio ? ' full' : ''}"><span class="rit-label" style="color:${cor}">${rot}</span><input type="text" class="rit-input" placeholder="${ph}" value="${E(v[k])}" onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','${k}',this.value,${buf})"></label>`;
         const marca = (k, on, txt, dica) => `<label class="rit-chip${on ? ' on' : ''}" title="${dica}"><input type="checkbox" ${on ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','${k}',this.checked,false)">${txt}</label>`;
         let info = comp ? `<b>DT ${comp.dt}</b> · estudo ${comp.base}` : 'Escolha a complexidade para calcular a DT e o tempo de estudo.';
-        if (comp && pend) info += `<br>1ª execução: teste de Ciências Ocultas contra DT ${comp.dt}${mini ? ' (+5 do minidesafio)' : ''}. Falha: +${comp.falha} de prática antes de tentar de novo. Falha crítica: consequência adicional.`;
+        if (comp && pend) info += `<br>1ª execução: teste de Esoterismo contra DT ${comp.dt}${mini ? ' (+5 do minidesafio)' : ''}. Falha: +${comp.falha} de prática antes de tentar de novo. Falha crítica: consequência adicional.`;
         else if (comp) info += ' — execução básica dominada, sem novo teste em condições normais.';
         const avisos = [];
         if (inc) avisos.push('⚠ Fórmula incompleta ou alterada: pode gerar efeitos limitados ou perigosos; passar no teste não corrige o que falta.');
@@ -4600,7 +4603,7 @@ let filtroSubAtualAtaques = 'Todos';
         </div>
         <div class="rit-info">${info}${avisos.map(a => `<div>${a}</div>`).join('')}</div>
         <div class="rit-chips">
-            ${marca('primeiraExecucao', pend, '1ª execução pendente', 'Ainda precisa passar pelo teste inicial de Ciências Ocultas')}
+            ${marca('primeiraExecucao', pend, '1ª execução pendente', 'Ainda precisa passar pelo teste inicial de Esoterismo')}
             ${marca('minidesafio', mini, 'Minidesafio resolvido (+5)', 'Acertou o minidesafio ritualístico: +5 no teste de primeira execução')}
             <label class="rit-chip${r.aprendido ? ' on' : ''}" title="O personagem compreendeu completamente o ritual"><input type="checkbox" ${r.aprendido ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.ritAprendido('${id}',this.checked)">Compreensão total (Verdadeiro)</label>
             ${marca('incompleto', inc, 'Incompleto / alterado', 'Etapas, informações ou componentes ausentes ou modificados')}
@@ -4608,7 +4611,7 @@ let filtroSubAtualAtaques = 'Todos';
             ${(afin && r.aprendido) ? marca('temAfinidade', tem, 'Tenho afinidade', 'Mostra o efeito de afinidade. O texto continua salvo mesmo desmarcado') : ''}
         </div>
         <div class="rit-grid-2">
-            ${campo('Pré-requisitos', 'preRequisitos', 'Grau de Ciências Ocultas, conhecimentos, componentes...', true)}
+            ${campo('Pré-requisitos', 'preRequisitos', 'Grau de Esoterismo, conhecimentos, componentes...', true)}
             ${(esp || !pend) ? '' : campo('Projeção de estudo', 'tempoAprendizado', comp ? comp.base : 'Ex: 2 semanas', true)}
         </div>
         <div class="rit-sec">EXECUÇÃO</div>
@@ -4638,7 +4641,7 @@ let filtroSubAtualAtaques = 'Todos';
         const kv = (k, x) => x ? `<div class="d-kv"><b>${k}</b><span>${E(x)}</span></div>` : '';
         const corpo = (v.simbolo ? `<img src="${v.simbolo}" alt="">` : '')
             + kv('Pré-requisitos', v.preRequisitos)
-            + ((pend && !esp) ? kv('Projeção de estudo', v.tempoAprendizado) + (comp ? kv('1ª execução', `Ciências Ocultas contra DT ${comp.dt}${v.minidesafio ? ' (+5 do minidesafio)' : ''}`) : '') : '')
+            + ((pend && !esp) ? kv('Projeção de estudo', v.tempoAprendizado) + (comp ? kv('1ª execução', `Esoterismo contra DT ${comp.dt}${v.minidesafio ? ' (+5 do minidesafio)' : ''}`) : '') : '')
             + (v.incompleto ? kv('Atenção', 'Fórmula incompleta ou alterada') : '')
             + kv('Tempo de execução', v.tempoConjuracao) + kv('Alcance', v.alcance) + kv('Alvo / área', v.alvo) + kv('Duração', v.duracao)
             + (v.descricao ? `<p>${E(v.descricao)}</p>` : '')
@@ -4654,11 +4657,11 @@ let filtroSubAtualAtaques = 'Todos';
     window.ritToggleV = ritToggleV;
 
     const RIT_AJUDA = `<details class="rit-ajuda"><summary>ℹ️ Regras rápidas</summary><div>
-        <p><b>Teste:</b> 1d20 + VON + encantamento contra <b>DT 20</b>, só até a primeira vez que dá certo.</p>
+        <p><b>Teste:</b> 1d20 + Esoterismo + encantamento contra <b>DT 20</b>, só até a primeira vez que dá certo.</p>
         <p><b>Encantamento:</b> cada parte feita certo <b>+2</b>, não feita ou errada <b>−2</b>. Ritual: fala, símbolos, componentes e passo a passo. Conjuração Direta: fala e gesto. Sem encantamento (Pura): Desvantagem.</p>
-        <p><b>Ciências Ocultas:</b> uma informação por grau, de um amplificador à escolha.</p>
-        <table><tr><th>Complexidade</th><th>Etapas</th><th>Aprender</th><th>Execução</th></tr>${Object.keys(COMPLEXIDADES).map(k => `<tr><td>${COMPLEXIDADES[k].nome}</td><td>${COMPLEXIDADES[k].etapas}</td><td>${COMPLEXIDADES[k].base}</td><td>${COMPLEXIDADES[k].exec}</td></tr>`).join('')}</table>
-        <p><b>Falhou:</b> o custo foi pago. <b>Forçar:</b> paga e rola de novo; falhou de novo, Paradoxo. Falha crítica não se força.</p>
+        <p><b>Esoterismo:</b> uma informação por grau, de um amplificador à escolha.</p>
+        <table><tr><th>Complexidade</th><th>Etapas</th><th>Aprender</th><th>Depois de falhar</th><th>Execução</th></tr>${Object.keys(COMPLEXIDADES).map(k => `<tr><td>${COMPLEXIDADES[k].nome}</td><td>${COMPLEXIDADES[k].etapas}</td><td>${COMPLEXIDADES[k].base}</td><td>${COMPLEXIDADES[k].falha}</td><td>${COMPLEXIDADES[k].exec}</td></tr>`).join('')}</table>
+        <p><b>Falhou:</b> o custo foi pago. <b>Forçar:</b> paga e rola de novo na hora; falhou de novo, Paradoxo. Falha crítica não se força. Sem forçar (ou depois do Paradoxo), só tenta de novo depois de estudar o tempo de "depois de falhar".</p>
         <p><b>Verdadeiro:</b> Estudo Profundo, 1d4 de Lucidez Máxima por nível de Complexidade. <b>Pura dominada:</b> Ação Livre.</p>
     </div></details>`;
 
@@ -4892,7 +4895,7 @@ let filtroSubAtualAtaques = 'Todos';
                     </div>
                     <div class="card-body" id="hab-${id}" style="display:${iO ? 'block' : 'none'}">
                         <input type="text" class="treino-select" value="${h.nome || ''}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'habilidades', 'nome', this.value)" style="width:100%; text-align:left; padding:5px; margin-bottom:10px; border: none; border-bottom: 1px dotted var(--card-border); font-family: 'Special Elite', monospace; font-size: 16px; font-weight: bold;">
-                        <div class="rit-field" style="margin-bottom:10px;"><span class="rit-label" style="color:var(--op-ink)">Pré-requisito <small style="opacity:.6; text-transform:none; letter-spacing:0">(opcional)</small></span><input type="text" class="rit-input" placeholder="Ex.: SAG 2, Ciências Ocultas Grau I..." value="${ritEsc(h.preRequisito || '')}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'habilidades', 'preRequisito', this.value)"></div>
+                        <div class="rit-field" style="margin-bottom:10px;"><span class="rit-label" style="color:var(--op-ink)">Pré-requisito <small style="opacity:.6; text-transform:none; letter-spacing:0">(opcional)</small></span><input type="text" class="rit-input" placeholder="Ex.: SAG 2, Esoterismo Grau I..." value="${ritEsc(h.preRequisito || '')}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'habilidades', 'preRequisito', this.value)"></div>
                         <div class="rit-grid-2" style="margin-bottom:10px;"><div class="rit-field"><span class="rit-label" style="color:var(--op-ink)">Custo de Fôlego (PF)</span><input type="text" class="rit-input" placeholder="Ex: 2" value="${(h.custoPf || '').toString().replace(/"/g, '&quot;')}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'habilidades', 'custoPf', this.value)"></div><div class="rit-field"><span class="rit-label" style="color:var(--op-ink)">Custo de Lucidez (PL)</span><input type="text" class="rit-input" placeholder="Ex: 1" value="${(h.custoPl || '').toString().replace(/"/g, '&quot;')}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'habilidades', 'custoPl', this.value)"></div><div class="rit-field" style="grid-column: span 2;"><span class="rit-label" style="color:var(--op-ink)">Custo adicional</span><input type="text" class="rit-input" placeholder="Ex: 1 vela, sangue de animal..." value="${(h.custoAdicional || '').toString().replace(/"/g, '&quot;')}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'habilidades', 'custoAdicional', this.value)"></div></div>
                         <textarea class="cris-textarea" onclick="event.stopPropagation()" placeholder="Descrição..." onchange="updateSub('${id}', 'habilidades', 'descricao', this.value)">${h.descricao || ""}</textarea>
                         <div style="text-align:right; margin-top:10px;">
@@ -8596,7 +8599,7 @@ let filtroSubAtualAtaques = 'Todos';
         await db.collection("fichas").doc(atual).collection((isHexatombe || globalHexatombe) ? "hexa_rituais" : "rituais").doc(id).update(up);
     };
 
-    // ---- v1.4: teste = 1d20 + VON + encantamento, contra DT 20 (Ciências Ocultas só dá as informações) ----
+    // ---- v1.4: teste de Esoterismo (1d20 + SAG + grau + bônus) + encantamento, contra DT 20 ----
     // Cada parte do encantamento: sem marcar (0), errada ou não feita (−2), feita certo (+2).
     // Nenhuma parte marcada = sem encantamento: Desvantagem (como a Pura).
     const RIT_AMPS = {
@@ -8605,17 +8608,20 @@ let filtroSubAtualAtaques = 'Todos';
     };
     window.ritBaseConjuracao = function() {
         const n = id => parseInt(document.getElementById(id)?.value) || 0;
-        return { von: n('attr-von'), sag: n('attr-sag'), co: n('treino-Ciências Ocultas') + n('bonus-Ciências Ocultas') };
+        return { von: n('attr-von'), sag: n('attr-sag'), co: n('treino-Esoterismo') + n('bonus-Esoterismo') };
     };
     window.ritAmp = (id, k, val) => window.updateRitualFields(id, { ['amplificadores.' + k]: val }, 'normal');
     // visualização: cada clique gira  sem marcar → −2 → +2 → sem marcar
+    window.ritDominou = id => window.updateRitualFields(id, { primeiraExecucao: false, aguardando: false }, 'normal');
+    window.ritFalhou = id => window.updateRitualFields(id, { aguardando: true }, 'normal');
+    window.ritTempoPassou = id => window.updateRitualFields(id, { aguardando: false, amplificadores: {} }, 'normal');
     window.ritAmpCiclo = (id, k, atual) => window.ritAmp(id, k, atual === 'certo' ? null : ((atual === 'nao' || atual === 'errado') ? 'certo' : 'nao'));
     const ritSinal = n => (n >= 0 ? '+' : '−') + Math.abs(n);
     function ritTeste(r, modk) {
         const b = window.ritBaseConjuracao(), amps = RIT_AMPS[modk] || RIT_AMPS.ritual, a = r.amplificadores || {};
         let enc = 0, marc = 0;
         amps.forEach(([k]) => { const x = a[k]; if (x === 'certo') { enc += 2; marc++; } else if (x === 'nao' || x === 'errado') { enc -= 2; marc++; } });
-        return { amps, a, base: b.von, tot: b.von + enc, semEnc: marc === 0 };
+        return { amps, a, base: b.sag + b.co, tot: b.sag + b.co + enc, semEnc: marc === 0 };
     }
     // negrito: **texto** vira <b>texto</b> na visualização
     const ritFmt = t => ritEsc(t).replace(/\*\*([\s\S]+?)\*\*/g, '<b>$1</b>');
@@ -8665,7 +8671,7 @@ let filtroSubAtualAtaques = 'Todos';
         </div>
         ${inc ? `<div class="rit-field" style="margin-top:12px"><span class="rit-label rit-label-acao" style="color:${cor}">Efeitos de estar incompleto ou alterado<button type="button" class="rit-negrito" title="Negrito: selecione o texto e clique (fica **assim**)" onclick="event.stopPropagation(); window.ritNegrito(this)">B</button></span><textarea class="cris-textarea" placeholder="O que falta, o que sai diferente, o risco..." onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','efeitoIncompleto',this.value,'normal')">${E(r.efeitoIncompleto)}</textarea></div>` : ''}
         <div class="rit-grid-2">
-            ${campo('Pré-requisitos', 'preRequisitos', 'Ex: Ciências Ocultas II, a fonte...', true)}
+            ${campo('Pré-requisitos', 'preRequisitos', 'Ex: Esoterismo II, a fonte...', true)}
             ${(esp || !pend) ? '' : campo('Tempo para aprender', 'tempoAprendizado', comp ? comp.base : 'Ex: 2 semanas', true)}
         </div>
         <div class="rit-sec">EXECUÇÃO</div>
@@ -8688,18 +8694,23 @@ let filtroSubAtualAtaques = 'Todos';
         const t = ritTeste(v, modk);
         let enc = '';
         if (pend && !esp) {
-            const chips = t.amps.map(([k, n]) => {
-                const x = t.a[k], mais = x === 'certo', menos = x === 'nao' || x === 'errado';
-                return `<button type="button" class="d-amp${mais ? ' mais' : menos ? ' menos' : ''}" title="Clique: sem marcar → −2 → +2" onclick="event.stopPropagation(); window.ritAmpCiclo('${id}','${k}','${x || ''}')">${n}${mais ? ' <i>+2</i>' : menos ? ' <i>−2</i>' : ''}</button>`;
-            }).join('');
-            enc = `<div class="d-enc">${chips}</div><div class="d-teste">Teste de VON <b>${ritSinal(t.tot)}</b>${t.semEnc ? ' com <b>Desvantagem</b>' : ''} contra DT 20</div>`;
+            if (v.aguardando) {
+                enc = kv('Nova tentativa', `depois de ${comp ? comp.falha : 'estudar de novo'} <button type="button" class="d-amp" onclick="event.stopPropagation(); window.ritTempoPassou('${id}')" title="Libera uma nova tentativa">Tempo passou</button>`);
+            } else {
+                const chips = t.amps.map(([k, n]) => {
+                    const x = t.a[k], mais = x === 'certo', menos = x === 'nao' || x === 'errado';
+                    return `<button type="button" class="d-amp${mais ? ' mais' : menos ? ' menos' : ''}" title="Clique: sem marcar → −2 → +2" onclick="event.stopPropagation(); window.ritAmpCiclo('${id}','${k}','${x || ''}')">${n}${mais ? ' <i>+2</i>' : menos ? ' <i>−2</i>' : ''}</button>`;
+                }).join('');
+                enc = kv('Tempo para aprender', E(v.tempoAprendizado))
+                    + `<div class="d-enc">${chips}<span class="d-enc-sep"></span><button type="button" class="d-amp d-res" onclick="event.stopPropagation(); window.ritDominou('${id}')" title="Passou no teste: a anomalia fica dominada">Dominou</button><button type="button" class="d-amp d-res" onclick="event.stopPropagation(); window.ritFalhou('${id}')" title="Falhou (e não vai forçar, ou deu Paradoxo): espera o tempo para tentar de novo">Falhou</button></div>`
+                    + `<div class="d-teste">Teste de Esoterismo <b>${ritSinal(t.tot)}</b>${t.semEnc ? ' com <b>Desvantagem</b>' : ''} contra DT 20</div>`;
+            }
         }
-        const pura = (v.aprendido && !v.puraDominada && !esp && !pend) ? `<div class="d-teste">Pura: Teste de VON <b>${ritSinal(t.base)}</b> com <b>Desvantagem</b> contra DT 20</div>` : '';
+        const pura = (v.aprendido && !v.puraDominada && !esp && !pend) ? `<div class="d-teste">Pura: Teste de Esoterismo <b>${ritSinal(t.base)}</b> com <b>Desvantagem</b> contra DT 20</div>` : '';
         const desc = [v.descricao, v.efeito].filter(x => x && String(x).trim()).join('\n\n');
         const corpo = (v.simbolo ? `<img src="${v.simbolo}" alt="">` : '')
-            + kv('Pré-requisitos', E(v.preRequisitos))
-            + ((pend && !esp) ? kv('Tempo para aprender', E(v.tempoAprendizado)) : '')
             + enc + pura
+            + kv('Pré-requisitos', E(v.preRequisitos))
             + (v.incompleto ? kv('Incompleto', ritFmt(v.efeitoIncompleto)) : '')
             + kv('Tempo de execução', E(v.tempoConjuracao)) + kv('Alcance', E(v.alcance)) + kv('Alvo / área', E(v.alvo)) + kv('Duração', E(v.duracao))
             + kv('Resistência', E(v.resistencia))
@@ -11819,6 +11830,7 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
   function aoCarregar(d){
     CRIACAO_OK = d.criacaoConcluida === true;
     GT_MAP = (d.grausTreinoPericias && typeof d.grausTreinoPericias === 'object') ? d.grausTreinoPericias : {};
+    if (GT_MAP['treino-Ciências' + ' Ocultas'] !== undefined && GT_MAP['treino-Esoterismo'] === undefined) { GT_MAP = Object.assign({}, GT_MAP); GT_MAP['treino-Esoterismo'] = GT_MAP['treino-Ciências' + ' Ocultas']; delete GT_MAP['treino-Ciências' + ' Ocultas']; }
     if (d.grausTreino === undefined && parseInt(d.ptTreino)) { GT_TOTAL = parseInt(d.ptTreino) || 0; gravar({ grausTreino: GT_TOTAL }); }   // o "+PT" antigo era isto
     else GT_TOTAL = parseInt(d.grausTreino) || 0;
     if (window.isModoCriacaoAtivo && window.calcularPontosPericias) window.calcularPontosPericias();
@@ -11841,7 +11853,7 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
 </script>
 <script id="po-v14-regras">
 // =====================================================================
-// v1.4 (dez/2026): Conhecimentos Técnicos personalizados e recálculo das anomalias quando SAG ou Ciências Ocultas mudam.
+// v1.4 (dez/2026): Conhecimentos Técnicos personalizados e recálculo das anomalias quando SAG ou Esoterismo mudam.
 // =====================================================================
 (function () {
     const ref = () => db.collection('fichas').doc(atual);
@@ -11894,10 +11906,10 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
         box.insertAdjacentHTML('afterend', '<div style="text-align:center; margin-top:12px;"><button type="button" id="btn-pericia-custom" class="cris-btn so-edicao" onclick="novaPericiaCustom()" title="Só com autorização do Mestre">+ CONHECIMENTO TÉCNICO</button></div>');
     }
 
-    // ---------------- anomalias acompanham SAG e Ciências Ocultas ----------------
+    // ---------------- anomalias acompanham SAG e Esoterismo ----------------
     document.addEventListener('change', e => {
         const id = (e.target && e.target.id) || '';
-        if (id === 'attr-sag' || id === 'attr-von' || id.indexOf('Ciências Ocultas') !== -1) {
+        if (id === 'attr-sag' || id === 'attr-von' || id.indexOf('Esoterismo') !== -1) {
             setTimeout(() => {
                 try { recalcularBases(true); } catch (_) {}
                 try { if (typeof window.carregarRituais === 'function') window.carregarRituais(); } catch (_) {}
