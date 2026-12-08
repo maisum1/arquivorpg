@@ -4800,7 +4800,7 @@ let filtroSubAtualAtaques = 'Todos';
         <div class="rit-grid-2" style="margin-bottom:10px;"><label class="rit-field"><span class="rit-label" style="color:${cor}">Tipo</span><select class="rit-input" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'poderes', 'tipoPoder', this.value)"><option value="especializacao" ${ehVinc ? '' : 'selected'}>Especialização</option><option value="vinculo" ${ehVinc ? 'selected' : ''}>Vínculo</option></select></label>${ehVinc ? `<label class="rit-field"><span class="rit-label" style="color:${cor}">Grau (custo-recompensa)</span><select class="rit-input" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'poderes', 'complexidade', this.value)">${ritOpcoesComplex(po.complexidade)}</select></label>` : `<div class="rit-info" style="margin:0;align-self:end">Habilidade aprendida: custos e descrição.</div>`}</div>
         <div class="rit-grid-3" style="margin-bottom:10px;"><label class="rit-field"><span class="rit-label" style="color:${cor}">Custo de Fôlego (PF)</span><input type="text" class="rit-input" placeholder="Ex: 2" value="${(po.custoPf || '').toString().replace(/"/g, '&quot;')}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'poderes', 'custoPf', this.value)"></label><label class="rit-field"><span class="rit-label" style="color:${cor}">Custo de Lucidez (PL)</span><input type="text" class="rit-input" placeholder="Ex: 1" value="${(po.custoPl || '').toString().replace(/"/g, '&quot;')}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'poderes', 'custoPl', this.value)"></label><label class="rit-field"><span class="rit-label" style="color:${cor}">Custo adicional</span><input type="text" class="rit-input" placeholder="Ex: 1 vela, sangue..." value="${(po.custoAdicional || '').toString().replace(/"/g, '&quot;')}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'poderes', 'custoAdicional', this.value)"></label></div>
         <div class="rit-field">
-            <span class="rit-label" style="color:${cor}">Descrição do Arquivo</span>
+            <span class="rit-label rit-label-acao" style="color:${cor}">Descrição do Arquivo<button type="button" class="rit-negrito" title="Negrito: selecione o texto e clique (fica **assim**)" onclick="event.stopPropagation(); window.ritNegrito(this)">B</button></span>
             <textarea class="cris-textarea" placeholder="Descreva as regras, mecânicas e bônus..." onclick="event.stopPropagation()" onchange="updateSub('${id}', 'poderes', 'descricao', this.value)">${po.descricao || ""}</textarea>
         </div>
         ${ehVinc ? `<div class="rit-field" style="margin-top:10px;"><span class="rit-label" style="color:${cor}">Condição</span><textarea class="cris-textarea" style="height:60px" placeholder="O que a entidade exige / quando o pacto vale..." onclick="event.stopPropagation()" onchange="updateSub('${id}', 'poderes', 'condicao', this.value)">${po.condicao || ''}</textarea></div><div class="rit-field" style="margin-top:10px;"><span class="rit-label" style="color:${cor}">Efeito</span><textarea class="cris-textarea" style="height:60px" placeholder="O que o pacto concede ou impõe..." onclick="event.stopPropagation()" onchange="updateSub('${id}', 'poderes', 'efeito', this.value)">${po.efeito || ''}</textarea></div>` : ''}
@@ -6037,7 +6037,7 @@ let filtroSubAtualAtaques = 'Todos';
         const primeiroNome = s => String(s || '').trim().split(/\s+/)[0] || '?';
         return { norm, ids, trilhaDe, membrosDe, novoId, limpar, marcar, definir, mover, fim, textoFim, primeiroNome };
     })();
-        const SECOES_CONSULTA = [["testes", "Testes"], ["combate", "Combate"], ["distancia", "Distância"], ["ferimentos", "Ferimentos"], ["mente", "Mente"], ["perigos", "Perseguição"], ["condicoes", "Condições"], ["descanso", "Descanso"]];
+        const SECOES_CONSULTA = [["testes", "Testes"], ["combate", "Combate"], ["distancia", "Distância e ambiente"], ["ferimentos", "Ferimentos"], ["mente", "Mente"], ["perigos", "Perseguição"], ["condicoes", "Condições"], ["anomalias", "Anomalias"], ["descanso", "Descanso"]];
         let desfazerRelogio = [];
         function dockMesa() {
             let d = document.getElementById('mesa-jog-dock');
@@ -6449,7 +6449,7 @@ let filtroSubAtualAtaques = 'Todos';
             const nexOk = (parseInt(document.getElementById('nex-personagem')?.value) || 0) >= 50;
             nome = v.nome || (ehPod ? (vinc ? 'Vínculo' : 'Especialização') : 'Traço'); custo = fmtCustoTalento(v);
             badges = ehPod ? `<span class="rit-badges">${(vinc && comp) ? `<span class="rit-badge" title="${comp.nome}">${v.complexidade}</span>` : ''}<span class="rit-badge">${vinc ? 'Vínculo' : 'Especialização'}</span></span>` : '';
-            const dsc = v.descricao ? `<p${ehPod ? ' class="d-desc-topo"' : ''}>${E(v.descricao)}</p>` : '';
+            const dsc = v.descricao ? `<p${ehPod ? ' class="d-desc-topo"' : ''}>${ehPod ? E(v.descricao).replace(/\*\*([\s\S]+?)\*\*/g, '<b>$1</b>') : E(v.descricao)}</p>` : '';
             corpo = (ehPod ? dsc : '') + kv('Pré-requisito', v.preRequisito) + (vinc ? kv('Condição', v.condicao) + kv('Efeito', v.efeito) : '') + (ehPod ? '' : dsc);
         }
         return `<div class="d-rit${aberto ? ' aberto' : ''}${o.cls ? ' ' + o.cls : ''}" id="sv-${key}" ${o.attrs || ''} style="border-left-color:${cor}"><div class="d-rit-h" onclick="subToggleV('${key}')"><span style="color:${cor}">❖ ${E(nome)}${custo ? `<span class="d-custo">${E(custo)}</span>` : ''}</span><span class="d-rit-dir">${headExtra}${badges}<i>▸</i></span></div><div class="d-rit-b" id="svb-${key}" style="display:${aberto ? 'block' : 'none'}">${corpo || '<em>Sem detalhes.</em>'}${extra ? `<div class="rit-botoes">${extra}</div>` : ''}</div></div>`;
@@ -11264,7 +11264,23 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
                 <tr><td>Bicicleta</td><td>12 m</td><td>—</td></tr><tr><td>Moto</td><td>24 m</td><td>2</td></tr>
                 <tr><td>Carro comum</td><td>21 m</td><td>8</td></tr><tr><td>SUV</td><td>18 m</td><td>10</td></tr>
                 <tr><td>Furgão blindado</td><td>15 m</td><td>15</td></tr><tr><td>Caminhão</td><td>12 m</td><td>12</td></tr></table>
-            <p>Atirar em movimento: 1 Desvantagem numa das ações. Golpe de mais de 15 no veículo: Direção DT 16 ou despista/o motor morre. Atropelar (Padrão): Direção vs Reflexos, 3d6 (leve) ou 5d6 (pesado) de Impacto.</p>
+            <p>Atirar em movimento: 1 Desvantagem numa das ações. Golpe de mais de 15 no veículo: Direção DT 16 ou o condutor perde o controle (derrapa, sai da pista) ou o motor morre. Atropelar (Padrão): Direção vs Reflexos, 3d6 (leve) ou 5d6 (pesado) de Impacto.</p>
+            <h4>Colisões</h4>
+            <table><tr><th>Velocidade</th><th>Dano nos ocupantes</th></tr>
+                <tr><td>Baixa (até 30 km/h)</td><td>1d3</td></tr><tr><td>Urbana (até 60 km/h)</td><td>2d6</td></tr>
+                <tr><td>Rodovia (até 100 km/h)</td><td>4d6</td></tr><tr><td>Alta (acima de 100 km/h)</td><td>6d6</td></tr>
+                <tr><td>Extrema (só subindo da Alta)</td><td>8d6</td></tr></table>
+            <p>Dano de Impacto; a RD do veículo não protege da própria batida. <b>Freando a tempo:</b> Direção DT 16 antes da batida desce um degrau. <b>Sem cinto, de moto ou bicicleta:</b> sobe um degrau e é arremessado (Caído). <b>Contra algo maior ou que não cede</b> (caminhão, poste, muro): sobe um degrau; algo que cede: desce um. <b>Atropelar em Rodovia ou mais:</b> use esta tabela, um degrau acima. <b>Perda de controle</b> em Rodovia ou Alta termina em colisão.</p>
+            <h4>Perigos do ambiente</h4>
+            <p>Dano do ambiente: a Proteção (coletes, capacetes) não reduz.</p>
+            <dl>
+                <dt>Quedas</dt><dd>Acrobacia DT 16: metade do dano e cai de pé; falha: dano inteiro e Caído. Até 3 m 1d6 · 6 m 2d6 · 9 m 3d6 · 15 m 5d6 · acima 8d6, sem Acrobacia. Água funda conta metade da altura, até 15 m.</dd>
+                <dt>Fogo</dt><dd>Contato breve 1d3 · atravessar chamas 1d6 e Reflexos DT 12 ou Em Chamas · encharcado de combustível 2d6 e Em Chamas sem teste · cômodo em chamas 2d6 por rodada (a fumaça conta como falta de ar). Em Chamas: 1d3 no início do turno até rolar no chão (Padrão) ou um aliado abafar.</dd>
+                <dt>Afogamento e sufocamento</dt><dd>Prende o fôlego por 5 + VIG rodadas (+ Natação debaixo d'água); surpreso ou fazendo esforço, metade. Sem ar: Hipóxia (Fortitude DT 12, +2 por rodada; 1ª falha Inconsciente, 2ª Morrendo). Correnteza: Natação DT 12 · rio cheio 16 · mar revolto 20.</dd>
+                <dt>Eletricidade</dt><dd>Tomada 1d6, Fortitude DT 12 ou Atordoado · industrial/cerca 2d6, DT 16, Atordoado e preso à fonte · alta tensão/raio 4d6, DT 20 ou Morrendo. Preso: repete o dano a cada turno até cortarem a energia ou empurrarem com algo isolante.</dd>
+                <dt>Frio e calor extremos</dt><dd>A cada hora sem proteção: Fortitude DT 12, +2 por hora; falha sobe um Grau de Exaustão. Sobrevivência no ambiente certo dá Vantagem. Água congelante: teste a cada rodada.</dd>
+                <dt>Venenos</dt><dd>Fortitude contra a DT quando faz efeito (imediata · rápida 1d6 rodadas · lenta 1d6 horas): falha, efeito inteiro; sucesso, reduzido. Medicina contra a DT interrompe; antídoto específico é sucesso automático. Máscara de gás: imune aos que entram pelo ar.</dd>
+            </dl>
         </div>
 
         <div class="gaveta-sec" data-sec="ferimentos">
@@ -11367,6 +11383,36 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
                 <dt>Sangrando</dt><dd>Fim de cada turno 1d6: 1–3 perde 1 PV · 4–5 continua · 6 estanca.</dd>
                 <dt>Vulnerável</dt><dd>−2 na Defesa Base. Não acumula com Desprevenido.</dd>
             </dl>
+        </div>
+
+        <div class="gaveta-sec" data-sec="anomalias">
+            <h4>Teste de transmutação</h4>
+            <p><b>Teste de Esoterismo + encantamento contra DT 20</b>, só até a primeira vez que dá certo. Depois a anomalia está <b>dominada</b>: paga o custo e funciona, sem rolar. Todo uso paga Fôlego e Lucidez, dê certo ou não.</p>
+            <dl>
+                <dt>Encantamento (obrigatório)</dt><dd>A fala somada às estruturas que a forma exige. Cada parte (amplificador) feita certo dá <b>+2</b>; não feita ou feita errado, <b>−2</b>. Ritual: fala, símbolos, componentes e passo a passo. Conjuração Direta: fala e gesto, sempre Ação Padrão.</dd>
+                <dt>Esoterismo na preparação</dt><dd>Cada grau dá direito a pedir ao Mestre uma informação sobre um amplificador à escolha (uma por amplificador; ele conta tudo daquele amplificador). O que você descobre fica no seu caderno.</dd>
+            </dl>
+            <table><tr><th>Complexidade</th><th>Etapas</th><th>Aprender</th><th>Depois de falhar</th><th>Execução</th></tr>
+                <tr><td>I — Simples</td><td>1</td><td>3 dias</td><td>2 dias</td><td>1 rodada</td></tr>
+                <tr><td>II — Moderada</td><td>2</td><td>2 semanas</td><td>1 semana</td><td>1 minuto</td></tr>
+                <tr><td>III — Complexa</td><td>3</td><td>1 mês</td><td>15 dias</td><td>10 minutos</td></tr>
+                <tr><td>IV — Elevada</td><td>4</td><td>3 meses</td><td>45 dias</td><td>1 hora</td></tr>
+                <tr><td>V — Excepcional</td><td>5</td><td>1 ano</td><td>6 meses</td><td>Uma noite inteira</td></tr></table>
+            <h4>Falhar, forçar e o Paradoxo</h4>
+            <ul>
+                <li><b>Falhou:</b> o custo foi pago e a energia se dissipou.</li>
+                <li><b>Forçar:</b> na hora, pagando o custo de novo e rolando outra vez. Falha crítica (1 natural) não se força.</li>
+                <li><b>Forçou e falhou: Paradoxo.</b> Paga mais uma vez e o efeito sai fora de controle (invertido, desviado ou pior).</li>
+                <li>Sem forçar, ou depois de um Paradoxo, só tenta de novo depois do tempo de <b>Depois de falhar</b>.</li>
+            </ul>
+            <h4>Graus de um ritual</h4>
+            <dl>
+                <dt>Incompleto · Comum · Verdadeiro</dt><dd>Sabe pedaços (versão mais fraca ou alterada) · replica como aprendeu · entende cada símbolo e etapa e sabe modificar.</dd>
+                <dt>Estudo Profundo (Inatividade)</dt><dd>Anomalia dominada + uma fonte: perde 1d4 de Lucidez Máxima por nível de Complexidade e ela fica Verdadeira.</dd>
+                <dt>Transmutação Pura</dt><dd>Exige Verdadeiro. Sem encantamento: teste com Desvantagem; falhar é Paradoxo direto. Depois do primeiro sucesso, sai como Ação Livre (paga o custo inteiro a cada uso).</dd>
+            </dl>
+            <h4>Resistindo a uma anomalia</h4>
+            <p>Reflexos (físico e energia), Fortitude (invasão ao corpo) ou Resiliência (mente) contra a <b>DT das Anomalias = 10 + SAG + Esoterismo</b> (+2 para o Transmutador).</p>
         </div>
 
         <div class="gaveta-sec" data-sec="descanso">
