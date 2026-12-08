@@ -4148,6 +4148,7 @@ let filtroSubAtualAtaques = 'Todos';
             if (window.sincronizarPericiasCustom) window.sincronizarPericiasCustom(d_raw.periciasCustom);
             let pLoad = hF ? (d_raw.pericias_hexa || d_raw.pericias || {}) : (d_raw.pericias || {});
             if (pLoad && !pLoad['Esoterismo'] && pLoad['Ciências' + ' Ocultas']) pLoad = Object.assign({}, pLoad, { 'Esoterismo': pLoad['Ciências' + ' Ocultas'] });
+            { const npcAntes = !!window.__fichaNpc; window.__fichaNpc = !!d_raw.isNpcAmeaca; if (npcAntes !== window.__fichaNpc && typeof window.carregarRituais === 'function') try { window.carregarRituais(); } catch (e) {} }
             nomesPericias.forEach(p => {
                 const hasSubs = bancoPericias[p].subs || bancoPericias[p].subsInputs;
                 const dP = pLoad[p] || { bonus: 0, treino: 0, atributo: bancoPericias[p].attr, subs: [0,0,0,0], subsBonus: [0,0,0,0], subsTreino: [0,0,0,0], subsNames: ["","","",""], baseTreinado: false };
@@ -8668,7 +8669,8 @@ let filtroSubAtualAtaques = 'Todos';
         const { id, r, v, buf, cor, aberto, btns, toggleJs, symbolJs } = o, E = ritEsc;
         const modoArg = typeof buf === 'string' ? `'${buf}'` : (buf ? `'buffed'` : `'normal'`);
         const comp = COMPLEXIDADES[v.complexidade], mod = MODALIDADES[v.modalidade] ? v.modalidade : 'ritual';
-        const pend = !!r.primeiraExecucao, inc = !!r.incompleto, ver = !!r.aprendido, pura = !!r.puraDominada;
+        const npc = !!window.__fichaNpc;   // ficha de NPC/ameaça: o Mestre não usa domínio nem teste de aprender
+        const pend = !npc && !!r.primeiraExecucao, inc = !!r.incompleto, ver = !!r.aprendido, pura = !!r.puraDominada;
         const esp = (r.espontanea !== undefined) ? !!r.espontanea : !!v.primeiraConjuracao;
         const campo = (rot, k, ph, cheio) => `<label class="rit-field${cheio ? ' full' : ''}"><span class="rit-label" style="color:${cor}">${rot}</span><input type="text" class="rit-input" placeholder="${ph}" value="${E(v[k])}" onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','${k}',this.value,${modoArg})"></label>`;
         const marca = (k, on, txt, dica) => `<label class="rit-chip${on ? ' on' : ''}" title="${dica}"><input type="checkbox" ${on ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','${k}',this.checked,'normal')">${txt}</label>`;
@@ -8693,10 +8695,10 @@ let filtroSubAtualAtaques = 'Todos';
         </div>
         <div class="rit-info">${info}${inc ? '<div>Editando a versão Incompleta (salva à parte).</div>' : ''}</div>
         <div class="rit-chips">
-            <label class="rit-chip${!pend ? ' on' : ''}" title="Já conjurou com sucesso: só paga o custo"><input type="checkbox" ${!pend ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','primeiraExecucao',!this.checked,'normal')">Dominado</label>
+            ${npc ? '' : `<label class="rit-chip${!pend ? ' on' : ''}" title="Já conjurou com sucesso: só paga o custo"><input type="checkbox" ${!pend ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','primeiraExecucao',!this.checked,'normal')">Dominado</label>`}
             <label class="rit-chip${inc ? ' on' : ''}" title="Sabe só pedaços: versão mais fraca ou alterada (salva à parte)"><input type="checkbox" ${inc ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.ritIncompleto('${id}',this.checked)">Incompleto</label>
             <label class="rit-chip${ver ? ' on' : ''}" title="Estudo Profundo: sabe modificar e pode tentar a Pura (salvo à parte)"><input type="checkbox" ${ver ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.ritAprendido('${id}',this.checked)">Verdadeiro</label>
-            ${ver ? marca('puraDominada', pura, 'Pura dominada', 'Já fez sem encantamento: sai como Ação Livre') : ''}
+            ${(ver && !npc) ? marca('puraDominada', pura, 'Pura dominada', 'Já fez sem encantamento: sai como Ação Livre') : ''}
             ${marca('espontanea', esp, 'Manifestação espontânea', 'Fenômeno sem conhecimento ou execução deliberada')}
         </div>
         ${inc ? `<div class="rit-field" style="margin-top:12px"><span class="rit-label rit-label-acao" style="color:${cor}">Efeitos de estar incompleto ou alterado<button type="button" class="rit-negrito" title="Negrito: selecione o texto e clique (fica **assim**)" onclick="event.stopPropagation(); window.ritNegrito(this)">B</button></span><textarea class="cris-textarea" placeholder="O que falta, o que sai diferente, o risco..." onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','efeitoIncompleto',this.value,'normal')">${E(r.efeitoIncompleto)}</textarea></div>` : ''}
@@ -8719,7 +8721,8 @@ let filtroSubAtualAtaques = 'Todos';
 
     window.ritViewHTML = function(o) {
         const { id, v, cor, aberto, extra } = o, E = ritEsc, comp = COMPLEXIDADES[v.complexidade], modk = MODALIDADES[v.modalidade] ? v.modalidade : 'ritual', mod = MODALIDADES[modk];
-        const pend = !!v.primeiraExecucao, esp = (v.espontanea !== undefined) ? !!v.espontanea : !!v.primeiraConjuracao, custo = ritCustoTxt(v);
+        const npc = !!window.__fichaNpc;
+        const pend = !npc && !!v.primeiraExecucao, esp = (v.espontanea !== undefined) ? !!v.espontanea : !!v.primeiraConjuracao, custo = ritCustoTxt(v);
         const kv = (k, x) => (x && String(x).trim()) ? `<div class="d-kv"><b style="color:${cor}">${k}</b><span>${x}</span></div>` : '';
         const t = ritTeste(v, modk);
         let enc = '';
@@ -8736,7 +8739,7 @@ let filtroSubAtualAtaques = 'Todos';
                     + `<div class="d-teste">Teste de Esoterismo <b>${ritSinal(t.tot)}</b>${t.semEnc ? ' com <b>Desvantagem</b>' : ''} contra DT 20</div>`;
             }
         }
-        const pura = (v.aprendido && !v.puraDominada && !esp && !pend) ? `<div class="d-teste">Pura: Teste de Esoterismo <b>${ritSinal(t.base)}</b> com <b>Desvantagem</b> contra DT 20</div>` : '';
+        const pura = (!npc && v.aprendido && !v.puraDominada && !esp && !pend) ? `<div class="d-teste">Pura: Teste de Esoterismo <b>${ritSinal(t.base)}</b> com <b>Desvantagem</b> contra DT 20</div>` : '';
         const desc = [v.descricao, v.efeito].filter(x => x && String(x).trim()).join('\n\n');
         const falhou = pend && !esp && v.aguardando;
         let corpo = (v.simbolo ? `<img src="${v.simbolo}" alt="">` : '')
@@ -8749,7 +8752,7 @@ let filtroSubAtualAtaques = 'Todos';
         if (falhou) corpo = `<div class="d-falhou"><div>Falhou na primeira conjuração</div><small>Nova tentativa depois de ${comp ? comp.falha : 'estudar de novo'} de estudo.</small><button type="button" onclick="event.stopPropagation(); window.ritTempoPassou('${id}')">Tentar de novo</button></div><div class="d-apagado">${corpo}</div>`;
         const tagModo = v.aprendido ? '<small>[VERDADEIRO]</small>' : (v.incompleto ? '<small>[INCOMPLETO]</small>' : '');
         const badges = (comp ? `<span class="rit-badge" title="${comp.nome}">${v.complexidade}</span>` : '') + `<span class="rit-badge" title="${mod.nome}">${mod.curto}</span>`
-            + ((pend && !esp) ? '<span class="rit-badge alerta">Não dominado</span>' : '') + ((v.aprendido && v.puraDominada) ? '<span class="rit-badge">Pura</span>' : '');
+            + ((pend && !esp) ? '<span class="rit-badge alerta">Não dominado</span>' : '') + ((!npc && v.aprendido && v.puraDominada) ? '<span class="rit-badge">Pura</span>' : '');
         return `<div class="d-rit d-rit-anomalia${aberto ? ' aberto' : ''}" id="rv-${id}" style="border-left-color:${cor}"><div class="d-rit-h" onclick="ritToggleV('${id}')"><span style="color:${cor}">❖ ${E(v.nome) || 'Nova Anomalia'}${tagModo}${custo ? `<span class="d-custo">${E(custo)}</span>` : ''}</span><span class="d-rit-dir"><span class="rit-badges">${badges}</span><i>▸</i></span></div><div class="d-rit-b" id="rvb-${id}" style="display:${aberto ? 'block' : 'none'}">${corpo || '<em>Sem detalhes.</em>'}${extra ? `<div class="rit-botoes">${extra}</div>` : ''}</div></div>`;
     };
 
