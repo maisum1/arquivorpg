@@ -754,6 +754,21 @@ button.rit-chip.on{background:var(--op-ink)}
 body.tema-escuro .d-amp.mais{color:#6fbf73;border-color:#6fbf73}
 .d-teste{font:13.5px/1.6 'Special Elite',monospace;margin:2px 0 8px;color:var(--op-ink)}
 .d-teste b{font-weight:900}
+.mun-ctl{display:inline-flex;align-items:center;gap:4px}
+.mun-ctl button{width:24px;height:24px;padding:0;border:1px solid var(--card-border);background:transparent;color:var(--op-ink);font-weight:900;cursor:pointer;border-radius:0}
+.mun-ctl button:hover:not(:disabled){border-color:var(--op-ink)}
+.mun-ctl button:disabled{opacity:.3;cursor:default}
+.mun-ctl .mun-val{width:72px !important;font-size:14px !important;text-align:center}
+body.somente-leitura .mun-ctl button{display:none}
+.d-rit-b p.d-desc-topo{margin:2px 0 10px}
+.d-falhou{text-align:center;margin:6px 0 14px;padding:12px 10px;border:1px dashed var(--op-red);color:var(--op-red)}
+.d-falhou div{font:900 13px/1.5 'Inter',sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.d-falhou small{display:block;font:14px/1.5 'Special Elite',monospace;letter-spacing:0;text-transform:none;margin-top:2px}
+.d-falhou button{margin-top:10px;-webkit-appearance:none;appearance:none;background:var(--op-red);color:var(--bg-paper);border:none;border-radius:0;padding:7px 16px;font:900 11px 'Inter',sans-serif;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+.d-falhou button:hover{filter:brightness(1.1)}
+body.somente-leitura .d-falhou button{display:none}
+.d-apagado{opacity:.4;filter:grayscale(.6)}
+.d-apagado::after{content:'';display:block;clear:both}
 .d-enc-sep{width:1px;align-self:stretch;background:var(--card-border);margin:0 4px}
 .d-amp.d-res{color:var(--op-ink);opacity:.7}
 body.somente-leitura .d-amp{pointer-events:none}
@@ -3007,13 +3022,13 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         "Balística": { attr: "AGI", tipo: "profissao", subs: ["Pistolas", "Rifles", "Espingardas", "Artilharia"], desc: "Domínio técnico das armas de disparo: mirar, atirar e manter o armamento. Sem armas de fogo, cobre arcos e bestas." },
         "Briga": { attr: "FOR", tipo: "pessoal", desc: "Luta instintiva, sem técnica formal: socos, chutes, agarrões e objetos improvisados. Vale a força e a agressividade." },
         "Ciências": { attr: "SAG", tipo: "profissao", desc: "Biologia, química, física, matemática e astronomia." },
-        "Esoterismo": { attr: "SAG", tipo: "profissao", desc: "Tradições místicas, astrologia, alquimia, rituais, entidades e lendas tratadas como ocultas ou proibidas." },
         "Combate": { attr: "FOR", tipo: "profissao", subs: ["Artes Marciais", "Armas Leves", "Armas Pesadas", "Armas Exóticas"], desc: "Domínio tático do confronto corpo a corpo. Engloba a execução de ataques letais e a leitura de inimigos e situações de perigo." },
         "Crime": { attr: "AGI", tipo: "profissao", desc: "Artes ilícitas: abrir fechaduras, sabotar, furtar com prestidigitação e apagar rastros." },
         "Direção": { attr: "AGI", tipo: "pessoal", desc: "Conduzir veículos terrestres comuns sob risco: manobrar em alta velocidade, fugir ou perseguir." },
         "Direito": { attr: "SAG", tipo: "profissao", desc: "Conhecimento de leis, processos penais, burocracia e advocacia." },
         "Educação": { attr: "SAG", tipo: "profissao", subs: ["Humanas", "Biológicas", "Exatas"], desc: "Formação acadêmica específica e conhecimentos teóricos aprofundados." },
         "Engenharia": { attr: "SAG", tipo: "profissao", desc: "Construção, arquitetura, eletrônica e consertos complexos." },
+        "Esoterismo": { attr: "SAG", tipo: "profissao", desc: "Tradições místicas, astrologia, alquimia, rituais, entidades e lendas tratadas como ocultas ou proibidas." },
         "Fortitude": { attr: "VIG", tipo: "pessoal", desc: "Robustez do corpo: resistir à fadiga, tolerar dor extrema e lutar contra doenças, venenos e toxinas." },
         "Furtividade": { attr: "AGI", tipo: "pessoal", desc: "Passar despercebido: esgueirar-se sem barulho, esconder-se e seguir um alvo sem ser notado." },
         "Gastronomia": { attr: "SAG", tipo: "profissao", desc: "Culinária, conservação de alimentos, identificação de toxinas e cortes precisos." },
@@ -6386,6 +6401,19 @@ let filtroSubAtualAtaques = 'Todos';
     // Desgaste: campo próprio do item; itens antigos sem o campo herdam pela descrição ("role o Desgaste")
     function itemDesgaste(v) { if (v && v.desgaste !== undefined && v.desgaste !== null) return String(v.desgaste).trim(); return /desgaste/i.test((v && v.descricao) || '') ? '1-2' : ''; }
     window.itemDesgaste = itemDesgaste;
+    window.munAj = function(btn, id, d) {
+        const inp = btn.parentElement.querySelector('.mun-val'); const t = String(inp.value || '').trim();
+        const [a, b] = t.includes('/') ? t.split('/').map(x => x.trim()) : [t, ''];
+        let n = Math.max(0, (parseInt(a) || 0) + d); const mx = parseInt(b);
+        if (!isNaN(mx) && n > mx) n = mx;
+        inp.value = b !== '' ? n + '/' + b : String(n);
+        clearTimeout(window['__munT' + id]); window['__munT' + id] = setTimeout(() => updateSub(id, 'ataques', 'municao', inp.value), 350);
+    };
+    window.munRec = function(btn, id) {
+        const inp = btn.parentElement.querySelector('.mun-val'); const t = String(inp.value || '');
+        if (!t.includes('/')) return; const b = t.split('/')[1].trim(); inp.value = b + '/' + b;
+        updateSub(id, 'ataques', 'municao', inp.value);
+    };
     window.ajQtdItem = function(btn, id, d) {
         if (document.body.classList.contains('somente-leitura')) return;
         const b = btn.parentElement.querySelector('b'); const n = Math.max(0, (parseInt(b.textContent) || 0) + d);
@@ -6404,7 +6432,8 @@ let filtroSubAtualAtaques = 'Todos';
             badges = `<span class="rit-badges"><span class="rit-badge">${E(v.categoria || getAtaqueCat(v))}</span></span>`;
             const temMun = (mun && mun !== '-') || (v.categoria || getAtaqueCat(v)) === 'À Distância';
             // munição fica editável direto na visualização (sem entrar no modo de edição)
-            const campoMun = temMun ? `<div class="d-kv"><b>Munição</b><input type="text" class="rit-input" style="width:110px;font-size:13px" placeholder="Ex: 12/12" value="${E(mun === '-' ? '' : mun)}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'ataques', 'municao', this.value)"></div>` : '';
+            const munMax = /\//.test(mun) ? mun.split('/')[1].trim() : '';
+            const campoMun = temMun ? `<div class="d-kv"><b>Munição</b><span class="mun-ctl" onclick="event.stopPropagation()"><button type="button" onclick="window.munAj(this,'${id}',-1)" title="Gastar uma">−</button><input type="text" class="rit-input mun-val" placeholder="12/12" value="${E(mun === '-' ? '' : mun)}" onchange="updateSub('${id}', 'ataques', 'municao', this.value)"><button type="button" onclick="window.munAj(this,'${id}',1)" title="Somar uma">+</button><button type="button" class="mun-rec" onclick="window.munRec(this,'${id}')" title="${munMax ? 'Recarregar' : 'Use atual/máximo (ex: 12/12) para recarregar'}" ${munMax ? '' : 'disabled'}>⟳</button></span></div>` : '';
             corpo = `<div class="d-kv-grid">` + kv('Perícia', [v.pericia, v.atributo ? '(' + v.atributo + ')' : ''].filter(Boolean).join(' ')) + kv('Alcance', v.alcance) + kv('Bônus de ataque', bn ? (bn > 0 ? '+' + bn : bn) : '') + campoMun + `</div>`
                 + (String(v.efeito || '').trim() ? `<div class="d-kv" style="margin-top:6px"><b>Efeito especial</b></div><p class="d-atq-efeito" style="margin-top:2px">${E(v.efeito)}</p>` : '');
         } else if (col === 'inventario') {
@@ -6420,7 +6449,8 @@ let filtroSubAtualAtaques = 'Todos';
             const nexOk = (parseInt(document.getElementById('nex-personagem')?.value) || 0) >= 50;
             nome = v.nome || (ehPod ? (vinc ? 'Vínculo' : 'Especialização') : 'Traço'); custo = fmtCustoTalento(v);
             badges = ehPod ? `<span class="rit-badges">${(vinc && comp) ? `<span class="rit-badge" title="${comp.nome}">${v.complexidade}</span>` : ''}<span class="rit-badge">${vinc ? 'Vínculo' : 'Especialização'}</span></span>` : '';
-            corpo = kv('Pré-requisito', v.preRequisito) + (vinc ? kv('Condição', v.condicao) + kv('Efeito', v.efeito) : '') + (v.descricao ? `<p>${E(v.descricao)}</p>` : '');
+            const dsc = v.descricao ? `<p${ehPod ? ' class="d-desc-topo"' : ''}>${E(v.descricao)}</p>` : '';
+            corpo = (ehPod ? dsc : '') + kv('Pré-requisito', v.preRequisito) + (vinc ? kv('Condição', v.condicao) + kv('Efeito', v.efeito) : '') + (ehPod ? '' : dsc);
         }
         return `<div class="d-rit${aberto ? ' aberto' : ''}${o.cls ? ' ' + o.cls : ''}" id="sv-${key}" ${o.attrs || ''} style="border-left-color:${cor}"><div class="d-rit-h" onclick="subToggleV('${key}')"><span style="color:${cor}">❖ ${E(nome)}${custo ? `<span class="d-custo">${E(custo)}</span>` : ''}</span><span class="d-rit-dir">${headExtra}${badges}<i>▸</i></span></div><div class="d-rit-b" id="svb-${key}" style="display:${aberto ? 'block' : 'none'}">${corpo || '<em>Sem detalhes.</em>'}${extra ? `<div class="rit-botoes">${extra}</div>` : ''}</div></div>`;
     }
@@ -8695,7 +8725,7 @@ let filtroSubAtualAtaques = 'Todos';
         let enc = '';
         if (pend && !esp) {
             if (v.aguardando) {
-                enc = kv('Nova tentativa', `depois de ${comp ? comp.falha : 'estudar de novo'} <button type="button" class="d-amp" onclick="event.stopPropagation(); window.ritTempoPassou('${id}')" title="Libera uma nova tentativa">Tempo passou</button>`);
+                enc = '';
             } else {
                 const chips = t.amps.map(([k, n]) => {
                     const x = t.a[k], mais = x === 'certo', menos = x === 'nao' || x === 'errado';
@@ -8708,13 +8738,15 @@ let filtroSubAtualAtaques = 'Todos';
         }
         const pura = (v.aprendido && !v.puraDominada && !esp && !pend) ? `<div class="d-teste">Pura: Teste de Esoterismo <b>${ritSinal(t.base)}</b> com <b>Desvantagem</b> contra DT 20</div>` : '';
         const desc = [v.descricao, v.efeito].filter(x => x && String(x).trim()).join('\n\n');
-        const corpo = (v.simbolo ? `<img src="${v.simbolo}" alt="">` : '')
+        const falhou = pend && !esp && v.aguardando;
+        let corpo = (v.simbolo ? `<img src="${v.simbolo}" alt="">` : '')
             + enc + pura
             + kv('Pré-requisitos', E(v.preRequisitos))
             + (v.incompleto ? kv('Incompleto', ritFmt(v.efeitoIncompleto)) : '')
             + kv('Tempo de execução', E(v.tempoConjuracao)) + kv('Alcance', E(v.alcance)) + kv('Alvo / área', E(v.alvo)) + kv('Duração', E(v.duracao))
             + kv('Resistência', E(v.resistencia))
             + (desc ? `<p class="d-desc">${ritFmt(desc)}</p>` : '');
+        if (falhou) corpo = `<div class="d-falhou"><div>Falhou na primeira conjuração</div><small>Nova tentativa depois de ${comp ? comp.falha : 'estudar de novo'} de estudo.</small><button type="button" onclick="event.stopPropagation(); window.ritTempoPassou('${id}')">Tentar de novo</button></div><div class="d-apagado">${corpo}</div>`;
         const tagModo = v.aprendido ? '<small>[VERDADEIRO]</small>' : (v.incompleto ? '<small>[INCOMPLETO]</small>' : '');
         const badges = (comp ? `<span class="rit-badge" title="${comp.nome}">${v.complexidade}</span>` : '') + `<span class="rit-badge" title="${mod.nome}">${mod.curto}</span>`
             + ((pend && !esp) ? '<span class="rit-badge alerta">Não dominado</span>' : '') + ((v.aprendido && v.puraDominada) ? '<span class="rit-badge">Pura</span>' : '');
@@ -11442,6 +11474,7 @@ body.somente-leitura .qtd-step button{ display:none; }
 #btn-choque[data-ins]:not([data-ins="0"]){ background:var(--san-purple); color:var(--bg-paper); border-color:var(--san-purple); }
 .menu-insanidade{ display:none; position:absolute; right:0; top:calc(100% + 4px); z-index:60; min-width:230px; max-width:min(300px, 86vw); background:var(--bg-paper); border:1px solid var(--san-purple); box-shadow:3px 3px 0 rgba(0,0,0,.25); padding:4px; text-align:left; }
 .menu-insanidade.on{ display:block; }
+.menu-insanidade.fixo{ position:fixed; right:auto; overflow-y:auto; z-index:1200; }
 .menu-insanidade button{ display:block; width:100%; text-align:left; background:transparent; border:none; border-bottom:1px dotted var(--card-border); padding:7px 8px; cursor:pointer; color:var(--op-ink); font:700 11px 'Inter',sans-serif; letter-spacing:.06em; text-transform:uppercase; }
 .menu-insanidade button:last-child{ border-bottom:none; }
 .menu-insanidade button small{ display:block; margin-top:2px; font:400 10.5px/1.35 'Inter',sans-serif; letter-spacing:0; text-transform:none; color:var(--cor-geral); }
@@ -11682,6 +11715,7 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
   }
   window.marcarInsanidade = marcarInsanidade;
   function fecharMenu(){ var m = $('menu-insanidade'); if (m) m.classList.remove('on'); }
+  window.addEventListener('scroll', function(){ var m = $('menu-insanidade'); if (m && m.classList.contains('on')) fecharMenu(); }, { passive: true });
   window.toggleChoque = function(){
     if (RO) return;
     var m = $('menu-insanidade'); if (!m) return;
@@ -11689,7 +11723,12 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
     var n = faseAtual();
     m.innerHTML = [1, 2, 3].map(function(i){ return '<button type="button" data-f="' + i + '" class="' + (i === n ? 'sel' : '') + '">' + FASES[i][0] + '<small>' + FASES[i][1] + '</small></button>'; }).join('')
       + (n ? '<button type="button" data-f="0" class="limpar">✕ Sem insanidade</button>' : '');
-    m.classList.add('on');
+    m.classList.add('on', 'fixo');
+    var bt = $('btn-choque').getBoundingClientRect(), vh = window.innerHeight, h = m.scrollHeight, w = m.offsetWidth;
+    var baixo = vh - bt.bottom - 10, cima = bt.top - 10;
+    m.style.left = Math.max(8, Math.min(bt.right - w, window.innerWidth - w - 8)) + 'px';
+    if (baixo >= h || baixo >= cima) { m.style.top = (bt.bottom + 4) + 'px'; m.style.bottom = 'auto'; m.style.maxHeight = baixo + 'px'; }
+    else { m.style.bottom = (vh - bt.top + 4) + 'px'; m.style.top = 'auto'; m.style.maxHeight = cima + 'px'; }
   };
   document.addEventListener('click', function(ev){
     var m = $('menu-insanidade'); if (!m || !m.classList.contains('on')) return;
