@@ -759,6 +759,7 @@ if(new URLSearchParams(location.search).get("embed")==="1"){ document.documentEl
         <span id="tipo-badge" class="tipo-badge"></span>
         <span data-s="mundana ocultista"><button id="btn-par" class="pill" onclick="togglePar()"></button></span>
         <span data-s="mundana"><button id="btn-civil" class="pill" onclick="toggleCivil()"></button></span>
+        <span><button id="btn-vamp" class="pill" onclick="toggleVampNPC()">+ 🦇 Vampiro</button></span>
         <div class="seg sm" id="papel-row" style="margin-left:auto"></div>
     </div>
 
@@ -814,6 +815,8 @@ if(new URLSearchParams(location.search).get("embed")==="1"){ document.documentEl
         <div class="derivados"><span id="m-esq">ESQUIVA<b id="d-esq">-</b></span><span id="m-blq">BLOQUEIO<b id="d-blq">-</b></span><span id="m-lim">LIMIAR VD/DEC<b id="d-lim">-</b></span></div>
         <div data-s="ocultista criatura" style="text-align:center;margin-top:12px"><button id="btn-pe" class="pill" onclick="togglePE()"></button></div>
     </div>
+
+    <div class="card bloco-stats" id="vamp-npc" style="display:none"></div>
 
     <div class="card bloco-stats" id="area-per">
         <h4>Perícias</h4>
@@ -982,7 +985,7 @@ if(new URLSearchParams(location.search).get("embed")==="1"){ document.documentEl
 
     function aplicarSegredosAmeaca() {
         const hexatombeFinal = isHexatombe || globalHexatombe;
-        if (hexatombeFinal) document.body.classList.add('tema-hexatombe'); else document.body.classList.remove('tema-hexatombe');
+        if (hexatombeFinal || window.__vampNPC) document.body.classList.add('tema-hexatombe'); else document.body.classList.remove('tema-hexatombe');   // vampiro usa o visual do Hexatombe
     }
 
     function carregarListas() {
@@ -1113,7 +1116,7 @@ if(new URLSearchParams(location.search).get("embed")==="1"){ document.documentEl
             papel=d.papel||(d.tipoAmeaca==='mundana'?'neutro':'hostil'); if(!pendingUpdates['perfil']) perfil=LEGADO_PERFIL[d.perfil]||d.perfil||''; if(!pendingUpdates['comp']) comp=(d.comp!==undefined)?d.comp:-1;
             usaPE=(d.usaPE!==undefined)?d.usaPE:(d.tipoAmeaca==='ocultista'); modoCivil=!!d.modoCivil;
             aplicarTipo(tipoAtual);
-            setTimeout(()=>{renderNA();renderPapel();refresh();},0);
+            setTimeout(()=>{renderNA();renderPapel();refresh(); try { window.renderVampNPC && window.renderVampNPC(d_raw); } catch (e) {} },0);
             if (hexatombeFinal && d_raw.hexatombe_data) { 
                 d = { ...d_raw, ...d_raw.hexatombe_data }; 
                 d.agi = d_raw.agi; d.for = d_raw.for; d.sag = d_raw.sag; d.von = d_raw.von; d.vig = d_raw.vig;
@@ -2803,5 +2806,74 @@ html.embed body{ padding:10px 8px !important; }
 html.embed .book-container{ margin-top:0 !important; }
 html.embed .btn-config{ top:6px; right:6px; }
 </style>
+<style>
+/* ===== Vampiro (NPC) ===== */
+:root{--vamp-red:#8b1a1a} body.tema-escuro{--vamp-red:#c0565b} body.tema-hexatombe{--vamp-red:#d0585e}
+#vamp-npc .vn-cab{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#vamp-npc .vn-cab h4{margin:0}
+#vamp-npc .vn-linha{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:9px;font:700 10px 'Inter',sans-serif;letter-spacing:1px;opacity:.95}
+#vamp-npc .vn-linha b{font:700 14px 'Special Elite',monospace;letter-spacing:0}
+#vamp-npc .vn-gota{width:13px;height:13px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:1.5px solid var(--vamp-red);background:transparent;cursor:pointer;padding:0;margin:0 2px}
+#vamp-npc .vn-gota.on{background:var(--vamp-red)}
+#vamp-npc .vn-alerta{margin-top:8px;padding:5px 8px;border-left:3px solid var(--vamp-red);font:700 11px 'Inter',sans-serif;color:var(--vamp-red)}
+#vamp-npc ul{margin:8px 0 0 16px;padding:0;font:12px 'Courier Prime',monospace}
+#vamp-npc li{margin:2px 0}
+</style>
+<script>
+(function () {
+    const FASES = [
+        { nome: 'Despertar',  rd: 2,  fome: 'noite', dado: '1d6', torpor: 'até alguém dar sangue', estaca: 'até tirarem a madeira', membro: 'não renasce; gruda de volta se encostado com sangue em até uma noite' },
+        { nome: 'Predador',   rd: 5,  fome: 'mês',   dado: '2d6', torpor: '1d6 horas',   estaca: '1d6 horas',   membro: 'gruda em minutos; perdido, renasce em semanas' },
+        { nome: 'Antigo',     rd: 10, fome: 'ano',   dado: '4d6', torpor: '1d6 minutos', estaca: '1d6 minutos', membro: 'renasce em algumas rodadas' },
+        { nome: 'Calamidade', rd: 10, fome: 'ano',   dado: '4d6', torpor: '1d6 minutos', estaca: '1d6 minutos', membro: 'renasce em algumas rodadas' }
+    ];
+    let D = {}, mordidaChecada = false;
+    window.__vampNPC = false;
+    const salvar = up => db.collection('ameacas').doc(atual).update(up).catch(e => console.warn(e));
+
+    window.toggleVampNPC = function () { salvar({ vampiro: !window.__vampNPC }); };
+    window.vampNPCFase = i => salvar({ vampFase: i });
+    window.vampNPCFome = i => { const f = parseInt(D.vampFome) || 0; salvar({ vampFome: i === f ? i - 1 : i }); };
+
+    async function garantirMordida() {
+        if (mordidaChecada || SOMENTE_LEITURA) return; mordidaChecada = true;
+        const path = (isHexatombe || globalHexatombe) ? 'hexa_acoes' : 'acoes';
+        try {
+            const ref = db.collection('ameacas').doc(atual).collection(path);
+            if (!(await ref.where('vampMordida', '==', true).get()).empty) return;
+            const o = { tipo: 'Padrão', nome: 'Mordida', alcance: 'Corpo a corpo', dano: (typeof calcDano === 'function' ? calcDano('1d4+FOR') : '1d4+FOR'),
+                efeitos: 'Dano Perfuração. Com o alvo agarrado ou indefeso, pode beber: um gole baixa 1 de Fome; drenar zera a Fome e mata.', pericia: 'Briga', atributo: 'FOR', bonus: 0, vampMordida: true };
+            try { o.teste = calcTeste(o); } catch (e) { o.teste = 'd20+0'; }
+            await ref.add(o);
+        } catch (e) { console.warn('mordida', e); mordidaChecada = false; }
+    }
+
+    window.renderVampNPC = function (d) {
+        D = d || {}; window.__vampNPC = !!D.vampiro;
+        try { aplicarSegredosAmeaca(); } catch (e) {}
+        const bt = document.getElementById('btn-vamp'); if (bt) bt.innerText = window.__vampNPC ? '✔ 🦇 Vampiro' : '+ 🦇 Vampiro';
+        const el = document.getElementById('vamp-npc'); if (!el) return;
+        if (!window.__vampNPC) { el.style.display = 'none'; return; }
+        garantirMordida();
+        const fi = Math.max(0, Math.min(3, parseInt(D.vampFase) || 0)), f = FASES[fi], fome = Math.max(0, Math.min(5, parseInt(D.vampFome) || 0));
+        const pv = parseInt(document.getElementById('pv-atual')?.value), pvMax = parseInt(document.getElementById('pv-max')?.value);
+        let alerta = '';
+        if (pvMax > 0 && pv <= 0) alerta = `TORPOR — caído e imóvel: ${f.torpor}. Só o sol mata.`;
+        else if (fome >= 5) alerta = 'FRENESI — ataca o mais próximo, sem escolher, até se alimentar.';
+        el.style.display = '';
+        el.innerHTML = `<div class="vn-cab"><h4>🦇 Vampirismo</h4><div class="seg sm" style="margin-left:auto">${FASES.map((x, i) => `<button type="button" class="${i === fi ? 'on' : ''}" onclick="vampNPCFase(${i})">${x.nome}</button>`).join('')}</div></div>
+            <div class="vn-linha"><span>FOME ${[1, 2, 3, 4, 5].map(i => `<button type="button" class="vn-gota${i <= fome ? ' on' : ''}" title="Fome ${i}" onclick="vampNPCFome(${i})"></button>`).join('')}${fome ? ` <b>−${fome}</b> sociais e Vontade` : ''}</span>
+                <span>RD MENTAL <b>${f.rd}</b></span><span>REGENERAR <b>${f.dado}</b> <small>(1 de Fome)</small></span></div>
+            ${alerta ? `<div class="vn-alerta">${alerta}</div>` : ''}
+            <ul>
+                <li><b>Fome:</b> sobe 1 grau a cada ${f.fome}. Gole: −1. Drenar: zera e mata. Fome 5: Frenesi.</li>
+                <li><b>PV 0 → Torpor:</b> ${f.torpor}. <b>Estaca no coração:</b> ${f.estaca}. Só o sol mata.</li>
+                <li><b>Membro arrancado:</b> ${f.membro}.</li>
+                <li><b>RD mental ${f.rd}:</b> cadáveres, sangue e morte não abalam.</li>
+            </ul>`;
+    };
+})();
+</script>
+
 </body>
 </html>
