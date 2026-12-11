@@ -167,6 +167,21 @@
         .sel-lista a:hover { border-color: var(--op-ink); background: var(--card-hover); }
         .sel-lista a small { font: 900 9px 'Inter', sans-serif; letter-spacing: .14em; color: var(--op-red); }
 
+        /* ===================== TUTORIAL ===================== */
+        .tut { position: fixed; inset: 0; z-index: 250; display: none; pointer-events: none; }
+        .tut.on { display: block; }
+        .tut-luz { position: fixed; border: 2px solid #f2c14e; border-radius: 3px; box-shadow: 0 0 0 9999px rgba(0,0,0,.6); transition: left .25s, top .25s, width .25s, height .25s; pointer-events: none; }
+        .tut-card { position: fixed; width: min(340px, calc(100vw - 24px)); background: var(--bg-paper); border: 1px solid var(--op-ink); box-shadow: 6px 6px 0 rgba(0,0,0,.35); padding: 12px 14px; pointer-events: auto; transition: left .25s, top .25s; }
+        body.tema-escuro .tut-card { background: #1b1b1b; border-color: var(--accent-gold); }
+        .tut-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; border-bottom: 1px dotted var(--card-border); padding-bottom: 6px; margin-bottom: 6px; }
+        .tut-cab b { font: 900 1.05rem 'Crimson Text', serif; letter-spacing: 1px; text-transform: uppercase; }
+        body.tema-escuro .tut-cab b { color: var(--accent-gold); }
+        .tut-cab span { font: 900 10px 'Inter', sans-serif; letter-spacing: .1em; color: var(--op-red); white-space: nowrap; }
+        .tut-card p { margin: 0 0 10px; font: 13px/1.5 'Inter', sans-serif; }
+        .tut-card p b { font-weight: 900; }
+        .tut-pe { display: flex; gap: 6px; align-items: center; }
+        .tut-pe .esp { flex: 1; }
+
         @media (max-width: 760px) {
             :root { --topo: 52px; --lado: 100vw; }
             .mt-titulo b { max-width: 40vw; font-size: 1rem; }
@@ -195,6 +210,7 @@
         <button type="button" class="mt-btn so-jog" id="b-meu" title="Centralizar no meu marcador">🎯<span class="txt"> Meu marcador</span></button>
         <button type="button" class="mt-btn" id="b-enq" title="Enquadrar o mapa inteiro (F)">◎</button>
         <button type="button" class="mt-btn" id="b-lado" title="Painel">▤<span class="txt"> Painel</span></button>
+        <button type="button" class="mt-btn" id="b-tut" title="Tutorial passo a passo">❓<span class="txt"> Ajuda</span></button>
         <button type="button" class="mt-btn" id="b-tema" title="Alternar modo claro/escuro">🌗</button>
     </div>
 </header>
@@ -234,6 +250,9 @@
 
 <div class="bloqueio" id="bloqueio"><h2>MAPA</h2><p id="bloqueio-txt">Carregando…</p><div class="sel-lista" id="sel-lista"></div><a href="index.html" class="mt-voltar">↩ VOLTAR AO HUB</a></div>
 <div class="toast" id="toast"></div>
+<div class="tut" id="tut"><div class="tut-luz" id="tut-luz"></div>
+    <div class="tut-card" id="tut-card"><div class="tut-cab"><b id="tut-t"></b><span id="tut-n"></span></div><p id="tut-p"></p>
+        <div class="tut-pe"><button type="button" class="btn mini" id="tut-sair">Sair</button><span class="esp"></span><button type="button" class="btn mini" id="tut-ant">Voltar</button><button type="button" class="btn mini solido" id="tut-prox">Próximo</button></div></div></div>
 
 <script>
 (function () {
@@ -722,6 +741,7 @@
         const alvo = e.target;
         if (alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'SELECT' || alvo.tagName === 'TEXTAREA')) return;
         if ($('m-marc').classList.contains('on')) { if (e.key === 'Escape') fecharEditorMarc(); return; }
+        if (TUT.on && e.key === 'Escape') { fecharTut(); return; }
         const k = e.key.toLowerCase();
         if (e.key === 'Escape') { if (RASC) { RASC = null; redesenhar(); } else if (FERR === 'casa') setFerr('mover'); else { SEL = null; redesenhar(); } }
         else if (e.key === 'Enter' && RASC && RASC.length >= 3) fecharCasa(RASC);
@@ -1450,6 +1470,7 @@
         document.body.classList.remove('carregando');
         if (localStorage.getItem('vtt_lado') !== '0' && innerWidth > 760) abrirLado(); else { ABA = EH_MESTRE ? 'cenas' : 'mapa'; }
         redesenhar();
+        if (!localStorage.getItem(EH_MESTRE ? 'vtt_tut_mestre' : 'vtt_tut_jog')) setTimeout(abrirTut, 700);
     }
 
     async function iniciarMestre() {
@@ -1504,6 +1525,78 @@
         }, e => { console.warn(e); VTT_OK = false; redesenhar(); setTimeout(ouvir, 15000); });
         ouvir();
     }
+
+    // ======================================================================
+    // TUTORIAL PASSO A PASSO (abre sozinho na primeira vez; depois, pelo ❓)
+    // Dá para clicar nas coisas com o tutorial aberto: a parte escura é só visual.
+    // ======================================================================
+    const TUT = { on: false, i: 0, passos: [], t: null };
+    function passosTut() {
+        if (EH_MESTRE) return [
+            { t: 'Bem-vindo ao Mapa', x: 'Aqui você monta as cenas da sessão e os jogadores veem tudo no celular ou PC deles, na hora. As imagens dos mapas ficam <b>só no seu computador</b>. Use <b>Próximo</b> para seguir. Você pode clicar nas coisas com o tutorial aberto.' },
+            { a: '#b-lado', t: 'O painel', x: 'Este botão abre e fecha o painel da direita. É nele que fica quase tudo: cenas, camadas, casas, marcadores e quem está conectado.' },
+            { a: '[data-aba=cenas]', antes: () => abrirLado('cenas'), t: '1. Crie uma cena', x: 'Uma cena é um mapa (uma rua, um porão, uma floresta). Na aba <b>Cenas</b>, clique em <b>＋ Nova cena</b> e dê um nome. Você pode ter várias e trocar quando quiser.' },
+            { a: '[data-aba=camadas]', antes: () => abrirLado('camadas'), t: '2. Escolha a imagem', x: 'Na aba <b>Camadas</b>, em <b>Chão</b>, clique em <b>📂 Arquivo</b> e escolha a imagem do mapa no seu computador. <b>Interior</b> e <b>Telhados</b> são opcionais: servem para casas com telhado que você abre durante o jogo.' },
+            { a: '[data-campo="grade.tam"]', antes: () => abrirLado('cenas'), t: '3. Acerte a grade', x: 'Digite quantos pixels tem um quadrado do seu mapa (muitos usam 70, 100 ou 140). Se as linhas não baterem com o desenho, mexa em <b>Deslocar X</b> e <b>Y</b>. Dá também para esconder a grade.' },
+            { a: '#f-casa', t: '4. Casas com telhado', x: 'Opcional. Clique em <b>⌂ Casa</b> e depois nos cantos da casa no mapa (<b>Enter</b> fecha), ou arraste um retângulo por cima dela. Pronta a casa, <b>dois cliques</b> nela abrem e fecham o telhado. Fechada, os jogadores não veem o que tem dentro.' },
+            { a: '[data-aba=marc]', antes: () => abrirLado('marc'), t: '5. Marcadores', x: 'São as peças do mapa: um círculo com cor e inicial. <b>＋ Personas</b> cria um para cada personagem, já ligado ao jogador. <b>＋ Marcador</b> cria um avulso (monstro, NPC). Arraste para mover; <b>dois cliques</b> editam (cor, tamanho, esconder dos jogadores).' },
+            { a: '#b-vista', t: '6. Veja como o jogador', x: 'Liga e desliga a visão do jogador: os telhados ficam sólidos e os marcadores ocultos somem. Use para conferir antes de mostrar.' },
+            { a: '#b-levar', t: '7. Leve os jogadores', x: 'Os jogadores só veem a cena que você mandar. Abra a cena e clique aqui. Se este botão estiver <b>vermelho</b>, eles estão vendo outra cena.' },
+            { a: '[data-aba=conex]', antes: () => abrirLado('conex'), t: '8. Quem está conectado', x: 'Aqui você vê se cada jogador está conectado e quantos mapas recebeu. <b>Deixe esta página aberta durante a sessão:</b> é do seu computador que as imagens saem.' },
+            { a: '#palco', t: 'Mexendo no mapa', x: '<b>Arraste o fundo</b> para andar pelo mapa. <b>Roda do mouse</b> aproxima e afasta (no celular, pinça com dois dedos). <b>◎</b> mostra o mapa inteiro. Atalhos: <b>V</b> mover · <b>C</b> casa · <b>F</b> enquadrar · <b>Delete</b> apaga o marcador escolhido · <b>Esc</b> cancela.' },
+            { a: '#b-tut', t: 'Pronto!', x: 'Para ver este tutorial de novo, clique no <b>❓</b> quando quiser.' }
+        ];
+        return [
+            { t: 'Bem-vindo ao Mapa', x: 'Aqui você vê o mapa que o Mestre está mostrando. Ele chega direto do computador do Mestre; na primeira vez pode levar alguns segundos.' },
+            { a: '#palco', t: 'Mexendo no mapa', x: '<b>Arraste o fundo</b> para andar. <b>Roda do mouse</b> ou <b>pinça com dois dedos</b> para aproximar e afastar. <b>◎</b> mostra o mapa inteiro.' },
+            { a: '#b-meu', t: 'Seu marcador', x: 'Este botão leva a tela até o seu personagem. Você pode <b>arrastar o seu marcador</b> para movê-lo; os dos outros, não.' },
+            { a: '#b-lado', antes: () => abrirLado('mapa'), t: 'O painel', x: 'Mostra se os mapas já chegaram e se este aparelho guarda os mapas da campanha (para abrir mais rápido na próxima vez).' },
+            { a: '#b-tut', t: 'Pronto!', x: 'Para ver este tutorial de novo, toque no <b>❓</b>.' }
+        ];
+    }
+    function abrirTut() {
+        TUT.passos = passosTut(); TUT.i = 0; TUT.on = true;
+        $('tut').classList.add('on'); mostrarPasso();
+        clearInterval(TUT.t); TUT.t = setInterval(posTut, 300);
+    }
+    function fecharTut() {
+        TUT.on = false; $('tut').classList.remove('on'); clearInterval(TUT.t);
+        localStorage.setItem(EH_MESTRE ? 'vtt_tut_mestre' : 'vtt_tut_jog', '1');
+    }
+    function mostrarPasso() {
+        const p = TUT.passos[TUT.i];
+        if (p.antes) { try { p.antes(); } catch (e) {} }
+        $('tut-t').textContent = p.t; $('tut-p').innerHTML = p.x;
+        $('tut-n').textContent = (TUT.i + 1) + ' / ' + TUT.passos.length;
+        $('tut-ant').disabled = TUT.i === 0;
+        $('tut-prox').textContent = TUT.i === TUT.passos.length - 1 ? 'Concluir' : 'Próximo';
+        posTut(); setTimeout(posTut, 60);
+    }
+    function posTut() {
+        if (!TUT.on) return;
+        const p = TUT.passos[TUT.i], luz = $('tut-luz'), card = $('tut-card');
+        const el = p.a ? document.querySelector(p.a) : null;
+        let r = el ? el.getBoundingClientRect() : null;
+        if (r && (r.width < 2 || r.height < 2)) r = null;
+        const W = innerWidth, H = innerHeight, cw = card.offsetWidth, ch = card.offsetHeight;
+        if (!r) {
+            Object.assign(luz.style, { left: W / 2 + 'px', top: H / 2 + 'px', width: '0px', height: '0px', borderWidth: '0px' });
+            card.style.left = (W - cw) / 2 + 'px'; card.style.top = (H - ch) / 2 + 'px'; return;
+        }
+        Object.assign(luz.style, { left: (r.left - 4) + 'px', top: (r.top - 4) + 'px', width: (r.width + 8) + 'px', height: (r.height + 8) + 'px', borderWidth: '2px' });
+        let x, y;
+        if (r.bottom + ch + 16 < H) { y = r.bottom + 12; x = r.left + r.width / 2 - cw / 2; }
+        else if (r.top - ch - 16 > 0) { y = r.top - ch - 12; x = r.left + r.width / 2 - cw / 2; }
+        else if (r.left - cw - 16 > 0) { x = r.left - cw - 12; y = r.top + r.height / 2 - ch / 2; }
+        else { x = (W - cw) / 2; y = H - ch - 14; }
+        card.style.left = clamp(x, 8, Math.max(8, W - cw - 8)) + 'px';
+        card.style.top = clamp(y, 8, Math.max(8, H - ch - 8)) + 'px';
+    }
+    $('tut-sair').onclick = fecharTut;
+    $('tut-ant').onclick = () => { if (TUT.i > 0) { TUT.i--; mostrarPasso(); } };
+    $('tut-prox').onclick = () => { if (TUT.i < TUT.passos.length - 1) { TUT.i++; mostrarPasso(); } else fecharTut(); };
+    $('b-tut').onclick = () => TUT.on ? fecharTut() : abrirTut();
+    window.addEventListener('resize', posTut);
 
     // ======================================================================
     // BOTÕES DO TOPO
