@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>A.R.Q.U.I.V.O. — Mapa</title>
+    <meta name="theme-color" content="#dcd7cb">
+
+    <script>
+        if (localStorage.getItem('temaFichaAmeaca') === 'escuro') document.documentElement.classList.add('pre-escuro');
+    </script>
+
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;700;900&family=Special+Elite&family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400&display=swap');
+
+        :root {
+            --op-red: #9e0b0f; --op-dark-red: #5a0000; --op-ink: #1a1a1a;
+            --bg-paper: #dcd7cb; --card-bg: rgba(0,0,0,0.03); --card-border: rgba(0,0,0,0.15); --card-hover: rgba(0,0,0,0.07);
+            --san-purple: #2b3a4a; --cor-geral: #666; --accent-gold: #a68a64;
+            --topo: 58px; --lado: 340px;
+        }
+        html.pre-escuro body, body.tema-escuro {
+            --bg-paper: #161616; --op-ink: #d4d4d4; --op-red: #cc2929;
+            --card-bg: rgba(255,255,255,0.02); --card-border: rgba(255,255,255,0.09); --card-hover: rgba(255,255,255,0.05);
+            --san-purple: #6a829e; --cor-geral: #888;
+        }
+        * { box-sizing: border-box; }
+        html, body { height: 100%; overflow: hidden; }
+        body { margin: 0; color: var(--op-ink); font-family: 'Courier Prime', monospace; background: var(--bg-paper); }
+        button, input, select { font-family: inherit; color: inherit; }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-thumb { background: var(--card-border); border-radius: 2px; }
+
+        /* ===================== TOPO ===================== */
+        .vtt-top {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 50; height: var(--topo);
+            display: flex; align-items: center; gap: 12px; padding: 0 12px;
+            background: var(--bg-paper); border-bottom: 4px double var(--op-ink);
+        }
+        body.tema-escuro .vtt-top { background: #121212; }
+        .mt-voltar { color: var(--op-ink); text-decoration: none; font: 700 11px 'Inter', sans-serif; letter-spacing: 1px; border: 1px dashed var(--card-border); padding: 7px 10px; white-space: nowrap; }
+        .mt-voltar:hover { border-color: var(--op-ink); }
+        .mt-titulo { display: flex; flex-direction: column; min-width: 0; line-height: 1; }
+        .mt-titulo small { font: 900 9px 'Inter', sans-serif; letter-spacing: .25em; color: var(--op-red); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .mt-titulo b { font: 900 1.35rem 'Crimson Text', serif; letter-spacing: 2px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; margin-top: 3px; }
+        body.tema-escuro .mt-titulo b { color: var(--accent-gold); }
+        .mt-ferr { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+        .mt-sep { width: 1px; align-self: stretch; margin: 12px 2px; background: var(--card-border); }
+        .mt-btn { background: transparent; border: 1px solid var(--card-border); padding: 6px 9px; cursor: pointer; font: 700 10px 'Inter', sans-serif; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; border-radius: 2px; text-decoration: none; color: inherit; }
+        .mt-btn:hover { border-color: var(--op-ink); background: var(--card-hover); }
+        .mt-btn.on { background: var(--op-ink); color: var(--bg-paper); border-color: var(--op-ink); }
+        .mt-btn.alerta { border-color: var(--op-red); color: var(--op-red); }
+        .so-mestre { display: none !important; }
+        body.mestre .so-mestre { display: inline-flex !important; }
+        body.mestre .so-jog { display: none !important; }
+
+        /* ===================== PALCO ===================== */
+        #palco { position: fixed; top: var(--topo); left: 0; right: 0; bottom: 0; background: #0b0b0b; overflow: hidden; }
+        body.lado-on #palco { right: var(--lado); }
+        #mapa { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+        #mapa.arrastando { cursor: grabbing; }
+        #mapa.desenho { cursor: crosshair; }
+        #mapa.sobre-marc { cursor: pointer; }
+
+        .hud { position: absolute; left: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; pointer-events: none; }
+        .hud span { background: rgba(0,0,0,.72); color: #e8e2d4; font: 700 10px 'Inter', sans-serif; letter-spacing: .06em; padding: 4px 8px; border-radius: 2px; }
+        .hud span.aviso { background: rgba(158,11,15,.88); color: #fff; }
+        .zoom { position: absolute; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 4px; }
+        .zoom button { width: 34px; height: 34px; background: rgba(0,0,0,.72); color: #e8e2d4; border: 1px solid rgba(255,255,255,.15); cursor: pointer; font: 700 16px 'Inter', sans-serif; border-radius: 2px; }
+        .zoom button:hover { background: rgba(0,0,0,.9); }
+
+        .vazio { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 14px; text-align: center; padding: 30px; color: #cfc8b8; }
+        .vazio.on { display: flex; }
+        .vazio h3 { margin: 0; font: 900 1.6rem 'Crimson Text', serif; letter-spacing: 3px; text-transform: uppercase; color: #e8e2d4; }
+        .vazio p { margin: 0; font: 1rem 'Special Elite', monospace; max-width: 460px; color: #9d968a; }
+
+        .receb { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: none; min-width: 260px; max-width: 90%; background: rgba(0,0,0,.82); color: #e8e2d4; border: 1px solid rgba(255,255,255,.15); padding: 9px 12px; font: 700 11px 'Inter', sans-serif; letter-spacing: .04em; text-align: center; }
+        .receb.on { display: block; }
+        .receb .barra { height: 4px; background: rgba(255,255,255,.12); margin-top: 7px; }
+        .receb .barra i { display: block; height: 100%; width: 0; background: #c9a24a; transition: width .2s; }
+
+        /* ===================== PAINEL LATERAL ===================== */
+        .lado { position: fixed; top: var(--topo); right: 0; bottom: 0; width: var(--lado); z-index: 40; background: var(--bg-paper); border-left: 1px solid var(--op-ink); display: none; flex-direction: column; }
+        body.tema-escuro .lado { background: #141414; border-color: #333; }
+        body.lado-on .lado { display: flex; }
+        .abas { display: flex; border-bottom: 1px solid var(--op-ink); }
+        .abas button { flex: 1; padding: 9px 2px; background: transparent; border: none; border-right: 1px dotted var(--card-border); cursor: pointer; font: 900 9px 'Inter', sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+        .abas button:last-child { border-right: none; }
+        .abas button.on { background: var(--op-ink); color: var(--bg-paper); }
+        body.tema-escuro .abas button.on { background: #222; color: var(--accent-gold); }
+        .lado-corpo { flex: 1; overflow-y: auto; padding: 12px; }
+
+        .sec-t { font: 900 10px 'Inter', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--op-red); margin: 16px 0 7px; padding-bottom: 4px; border-bottom: 1px dotted var(--card-border); }
+        .sec-t:first-child { margin-top: 0; }
+        .dica { font: 11px/1.45 'Inter', sans-serif; color: var(--cor-geral); margin: 0 0 8px; }
+        .btn { background: rgba(0,0,0,0.04); border: 1px dashed var(--op-ink); padding: 8px 10px; cursor: pointer; font: 700 11px 'Courier Prime', monospace; letter-spacing: 1px; text-transform: uppercase; border-radius: 2px; }
+        .btn:hover { background: rgba(128,128,128,0.18); }
+        .btn.cheio { width: 100%; }
+        .btn.solido { background: var(--op-ink); color: var(--bg-paper); border-style: solid; }
+        body.tema-escuro .btn.solido { background: #2a2a2a; color: var(--accent-gold); border-color: var(--accent-gold); }
+        .btn.perigo { border-color: var(--op-red); color: var(--op-red); }
+        .btn.mini { padding: 4px 7px; font-size: 10px; }
+        .btn:disabled { opacity: .4; cursor: default; }
+        .linha { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+        .linha > .btn { flex: 1; }
+
+        .lista { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+        .lista li { display: flex; align-items: center; gap: 4px; border: 1px dotted var(--card-border); padding: 3px 4px 3px 8px; font-size: 12px; }
+        .lista li.atual { border-style: solid; border-color: var(--op-ink); background: var(--card-bg); }
+        .lista .li-main { flex: 1; min-width: 0; text-align: left; background: none; border: none; cursor: pointer; padding: 4px 0; font: 700 12px 'Courier Prime', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .lista .li-main small { font: 700 9px 'Inter', sans-serif; letter-spacing: .05em; color: var(--cor-geral); margin-left: 4px; }
+        .ico { width: 28px; height: 26px; flex: none; background: transparent; border: 1px dotted var(--card-border); cursor: pointer; font-size: 12px; padding: 0; border-radius: 2px; }
+        .ico:hover { border-color: var(--op-ink); }
+        .ico.on { background: var(--op-ink); color: var(--bg-paper); }
+        .tag { font: 900 9px 'Inter', sans-serif; letter-spacing: 1px; padding: 1px 5px; border: 1px solid currentColor; color: var(--op-red); white-space: nowrap; margin-left: 4px; vertical-align: middle; }
+        .pino { width: 14px; height: 14px; border-radius: 50%; flex: none; border: 2px solid #f4efe6; box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
+
+        .campo { width: 100%; height: 30px; padding: 0 8px; border: 1px solid var(--card-border); background: var(--card-bg); font: 700 12px 'Courier Prime', monospace; border-radius: 2px; }
+        .campo:focus { outline: none; border-color: var(--op-ink); }
+        input[type=color].campo { padding: 2px; width: 46px; flex: none; }
+        .grade2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; }
+        .rot { display: block; font: 900 9px 'Inter', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--cor-geral); margin-bottom: 3px; }
+        .chk { display: flex; align-items: center; gap: 7px; font: 700 11px 'Inter', sans-serif; cursor: pointer; margin: 6px 0; }
+        .chk input { accent-color: var(--op-red); margin: 0; }
+
+        .cam { border: 1px solid var(--card-border); padding: 9px 10px; margin-bottom: 8px; background: var(--card-bg); }
+        .cam h4 { margin: 0 0 3px; font: 900 12px 'Inter', sans-serif; letter-spacing: .08em; text-transform: uppercase; display: flex; justify-content: space-between; gap: 6px; }
+        .cam .st { font: 700 11px 'Inter', sans-serif; margin: 6px 0 2px; word-break: break-all; }
+        .cam .st.ok { color: #3f7d3a; } body.tema-escuro .cam .st.ok { color: #7fd17f; }
+        .cam .st.mal { color: var(--op-red); }
+        .cam .st.vaz { color: var(--cor-geral); font-weight: 400; }
+
+        .conex { display: flex; align-items: center; gap: 8px; border: 1px dotted var(--card-border); padding: 6px 8px; margin-bottom: 4px; font-size: 12px; }
+        .conex b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .conex b small { display: block; font: 700 9px 'Inter', sans-serif; color: var(--cor-geral); letter-spacing: .04em; }
+        .luz { width: 9px; height: 9px; border-radius: 50%; background: #777; flex: none; }
+        .luz.ok { background: #3fae3a; } .luz.meio { background: #d8a630; } .luz.mal { background: #cc2929; }
+        .conex em { font: 700 10px 'Inter', sans-serif; font-style: normal; color: var(--cor-geral); white-space: nowrap; }
+
+        /* ===================== MODAIS, TOAST, BLOQUEIO ===================== */
+        .modal { position: fixed; inset: 0; z-index: 120; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; padding: 14px; }
+        .modal.on { display: flex; }
+        .modal-caixa { width: min(400px, 100%); max-height: 88vh; display: flex; flex-direction: column; background: var(--bg-paper); border: 1px solid var(--op-ink); box-shadow: 6px 6px 0 rgba(0,0,0,.35); }
+        body.tema-escuro .modal-caixa { background: #161616; border-color: #333; }
+        .modal-caixa > header { padding: 9px 12px; background: var(--op-ink); color: var(--bg-paper); font: 900 11px 'Inter', sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+        body.tema-escuro .modal-caixa > header { background: #222; color: var(--accent-gold); }
+        .modal-caixa > .corpo { padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; }
+        .modal-caixa > footer { display: flex; gap: 6px; padding: 10px 12px; border-top: 1px dotted var(--card-border); }
+        .modal-caixa > footer .esp { flex: 1; }
+        .cores { display: flex; flex-wrap: wrap; gap: 5px; }
+        .cores button { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #f4efe6; box-shadow: 0 0 0 1px rgba(0,0,0,.35); cursor: pointer; padding: 0; }
+
+        .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%) translateY(20px); z-index: 200; opacity: 0; pointer-events: none; transition: .2s; background: var(--op-ink); color: var(--bg-paper); padding: 9px 14px; font: 700 12px 'Inter', sans-serif; letter-spacing: .04em; box-shadow: 3px 3px 0 rgba(0,0,0,.35); max-width: 90vw; text-align: center; }
+        body.tema-escuro .toast { background: #2a2a2a; color: var(--accent-gold); }
+        .toast.on { opacity: 1; transform: translateX(-50%); }
+
+        .bloqueio { position: fixed; inset: 0; z-index: 300; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 16px; text-align: center; padding: 30px; background: var(--bg-paper); }
+        .bloqueio.on { display: flex; }
+        .bloqueio h2 { font: 900 2rem 'Crimson Text', serif; letter-spacing: 3px; margin: 0; border-bottom: 4px double var(--op-ink); padding-bottom: 8px; }
+        .bloqueio p { font: 1.05rem 'Special Elite', monospace; color: var(--cor-geral); margin: 0; max-width: 520px; }
+        .sel-lista { display: flex; flex-direction: column; gap: 6px; width: min(420px, 100%); }
+        .sel-lista a { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 14px; border: 1px solid var(--card-border); color: var(--op-ink); text-decoration: none; font: 700 15px 'Crimson Text', serif; letter-spacing: 1px; text-transform: uppercase; text-align: left; }
+        .sel-lista a:hover { border-color: var(--op-ink); background: var(--card-hover); }
+        .sel-lista a small { font: 900 9px 'Inter', sans-serif; letter-spacing: .14em; color: var(--op-red); }
+
+        @media (max-width: 760px) {
+            :root { --topo: 52px; --lado: 100vw; }
+            .mt-titulo b { max-width: 40vw; font-size: 1rem; }
+            .mt-btn .txt, .mt-voltar .txt { display: none; }
+            .mt-btn { padding: 6px 7px; }
+            .mt-sep { display: none; }
+            body.lado-on #palco { right: 0; }
+            .lado { top: auto; height: 62vh; width: 100%; border-left: none; border-top: 1px solid var(--op-ink); box-shadow: 0 -8px 24px rgba(0,0,0,.4); }
+            .zoom { display: none; }
+        }
+    </style>
+</head>
+<body class="carregando">
+
+<header class="vtt-top">
+    <a href="index.html" class="mt-voltar" title="Voltar ao Hub">↩<span class="txt"> HUB</span></a>
+    <div class="mt-titulo"><small id="t-sub">MAPA</small><b id="t-camp">—</b></div>
+    <div class="mt-ferr">
+        <button type="button" class="mt-btn so-mestre on" id="f-mover" title="Mover e arrastar marcadores (V)">✋<span class="txt"> Mover</span></button>
+        <button type="button" class="mt-btn so-mestre" id="f-casa" title="Desenhar uma casa: clique ponto a ponto ou arraste um retângulo (C)">⌂<span class="txt"> Casa</span></button>
+        <span class="mt-sep so-mestre"></span>
+        <button type="button" class="mt-btn so-mestre" id="b-vista" title="Ver o mapa exatamente como os jogadores veem">👁<span class="txt"> Visão do jogador</span></button>
+        <button type="button" class="mt-btn so-mestre" id="b-levar" title="Levar os jogadores para a cena que você está vendo">📡<span class="txt"> Levar jogadores</span></button>
+        <a class="mt-btn so-mestre" id="b-mesa" href="#" title="Mesa do Mestre">🗂<span class="txt"> Mesa</span></a>
+        <span class="mt-sep so-mestre"></span>
+        <button type="button" class="mt-btn so-jog" id="b-meu" title="Centralizar no meu marcador">🎯<span class="txt"> Meu marcador</span></button>
+        <button type="button" class="mt-btn" id="b-enq" title="Enquadrar o mapa inteiro (F)">◎</button>
+        <button type="button" class="mt-btn" id="b-lado" title="Painel">▤<span class="txt"> Painel</span></button>
+        <button type="button" class="mt-btn" id="b-tema" title="Alternar modo claro/escuro">🌗</button>
+    </div>
+</header>
+
+<main id="palco">
+    <canvas id="mapa"></canvas>
+    <div class="vazio" id="vazio"><h3 id="vazio-t">—</h3><p id="vazio-p"></p><button type="button" class="btn solido" id="vazio-btn" style="display:none">＋ Criar a primeira cena</button></div>
+    <div class="receb" id="receb"><span id="receb-txt">—</span><div class="barra"><i id="receb-barra"></i></div></div>
+    <div class="hud" id="hud"></div>
+    <div class="zoom"><button type="button" id="z-mais" title="Aproximar">+</button><button type="button" id="z-menos" title="Afastar">−</button></div>
+</main>
+
+<aside class="lado" id="lado">
+    <nav class="abas" id="abas"></nav>
+    <div class="lado-corpo" id="lado-corpo"></div>
+</aside>
+
+<!-- editor de marcador (mestre) -->
+<div class="modal" id="m-marc">
+    <div class="modal-caixa">
+        <header id="mm-tit">Marcador</header>
+        <div class="corpo">
+            <div class="grade2" style="grid-template-columns: 1fr 70px;">
+                <div><label class="rot" for="mm-nome">Nome</label><input class="campo" id="mm-nome" autocomplete="off"></div>
+                <div><label class="rot" for="mm-ini">Inicial</label><input class="campo" id="mm-ini" maxlength="2" autocomplete="off" style="text-align:center;text-transform:uppercase"></div>
+            </div>
+            <div><span class="rot">Cor</span><div class="linha" style="margin:0"><input type="color" class="campo" id="mm-cor"><div class="cores" id="mm-cores"></div></div></div>
+            <div class="grade2">
+                <div><label class="rot" for="mm-tam">Tamanho</label><select class="campo" id="mm-tam"><option value="1">1 quadrado</option><option value="2">2×2</option><option value="3">3×3</option><option value="4">4×4</option></select></div>
+                <div><label class="rot" for="mm-dono">Quem move</label><select class="campo" id="mm-dono"></select></div>
+            </div>
+            <label class="chk"><input type="checkbox" id="mm-oculto"> Oculto dos jogadores</label>
+        </div>
+        <footer><button type="button" class="btn perigo" id="mm-del">Excluir</button><span class="esp"></span><button type="button" class="btn" id="mm-cancel">Cancelar</button><button type="button" class="btn solido" id="mm-ok">Salvar</button></footer>
+    </div>
+</div>
+
+<div class="bloqueio" id="bloqueio"><h2>MAPA</h2><p id="bloqueio-txt">Carregando…</p><div class="sel-lista" id="sel-lista"></div><a href="index.html" class="mt-voltar">↩ VOLTAR AO HUB</a></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+    "use strict";
+
+    // ======================================================================
+    // FIREBASE (mesma configuração do hub)
+    // ======================================================================
+    const firebaseConfig = {
+        apiKey: "AIzaSyAzOGimCx5mgObg1ulI0SdnbyS0zlU-DkI",
+        authDomain: "fichasrpg-7fc69.firebaseapp.com",
+        projectId: "fichasrpg-7fc69",
+        storageBucket: "fichasrpg-7fc69.firebasestorage.app",
+        messagingSenderId: "758802032764",
+        appId: "1:758802032764:web:40467e15fdc24c570081f9"
+    };
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    const PARAMS = new URLSearchParams(location.search);
+    const CODIGO = (PARAMS.get('campanha') || PARAMS.get('join') || '').trim().toUpperCase();
+    const SUPER_ADMIN = 'pedroacpr@gmail.com';
+
+    // Servidores STUN públicos e grátis. Em redes muito fechadas (4G com CGNAT), o P2P pode falhar:
+    // aí o mapa vai pelo "plano B" (Firestore, em pedaços). Se quiser, dá para pôr um TURN aqui.
+    const ICE = { iceServers: [
+        { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+        { urls: 'stun:stun.cloudflare.com:3478' }
+    ] };
+    const RELAY_PEDACO = 900000;            // bytes por documento no plano B (limite do Firestore é 1 MiB)
+    const RELAY_VALIDADE = 12 * 3600e3;     // o plano B é apagado depois de 12 h
+    const CORES = ['#9e0b0f', '#2b6a85', '#5b3a8c', '#3f7d3a', '#b8731c', '#a3477a', '#1f8a8a', '#4a4a4a', '#d8c9a3'];
+    const CAMADAS = [
+        ['chao', 'Chão', 'O mapa base. Define o tamanho da cena.'],
+        ['interior', 'Interior', 'Opcional. Interiores e móveis (PNG do mesmo tamanho). Fica escondido debaixo dos telhados fechados.'],
+        ['telhados', 'Telhados', 'Opcional. Imagem do mesmo tamanho com os telhados; cada casa mostra o recorte dela. Sem ela, a casa fechada vira um telhado liso.']
+    ];
+
+    // ======================================================================
+    // UTILITÁRIOS
+    // ======================================================================
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const num = (v, p) => { const n = parseFloat(v); return isFinite(n) ? n : (p === undefined ? 0 : p); };
+    const rid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mb = b => b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + ' MB';
+
+    let toastTimer = null;
+    function toast(msg, ms) {
+        const t = $('toast'); t.innerHTML = msg; t.classList.add('on');
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), ms || 3200);
+    }
+    function bloquear(msg) {
+        $('bloqueio-txt').textContent = msg; $('sel-lista').innerHTML = '';
+        $('bloqueio').classList.add('on'); document.body.classList.remove('carregando');
+    }
+
+    // ======================================================================
+    // ESTADO
+    // ======================================================================
+    let USER = null, CAMP = null, VTT = {}, EH_MESTRE = false, VER_JOG = false;
+    let NOME_JOG = '';
+    const CENAS = new Map();         // id -> dados (mestre: todas; jogador: só a ativa)
+    let CENA_ID = null;              // cena na tela
+    const MARC = new Map();          // marcadores da cena na tela
+    let FICHAS_CAMP = [];            // (mestre) fichas vinculadas
+    let unsubCena = null, unsubMarc = null;
+    let FERR = 'mover';
+    let TRANSL = localStorage.getItem('vtt_translucido') !== '0';
+    let GUARDAR = localStorage.getItem('vtt_guardar') !== '0';
+    let ABA = null;
+    let SEL = null, HOVER = null;
+    let VTT_OK = false;
+
+    const rVtt = () => db.collection('vtt').doc(CODIGO);
+    const rCenas = () => rVtt().collection('cenas');
+    const rCena = id => rCenas().doc(id);
+    const rMarcs = id => rCena(id).collection('marcadores');
+    const rP2P = () => rVtt().collection('p2p');
+    const rRelay = () => rVtt().collection('relay');
+
+    // ======================================================================
+    // INDEXEDDB: "mestre" = originais do mestre (só no PC dele) · "cache" = mapas recebidos pelo jogador
+    // ======================================================================
+    let _idb = null;
+    function idb() {
+        if (_idb) return _idb;
+        _idb = new Promise((res, rej) => {
+            const r = indexedDB.open('arquivo_vtt', 1);
+            r.onupgradeneeded = () => {
+                const d = r.result;
+                if (!d.objectStoreNames.contains('mestre')) d.createObjectStore('mestre', { keyPath: 'hash' });
+                if (!d.objectStoreNames.contains('cache')) d.createObjectStore('cache', { keyPath: 'hash' });
+            };
+            r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+        });
+        return _idb;
+    }
+    async function idbOp(store, modo, fn) {
+        const d = await idb();
+        return new Promise((res, rej) => {
+            const tx = d.transaction(store, modo); const rq = fn(tx.objectStore(store));
+            tx.oncomplete = () => res(rq ? rq.result : undefined);
+            tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error);
+        });
+    }
+    const idbGet = (s, k) => idbOp(s, 'readonly', st => st.get(k));
+    const idbPut = (s, v) => idbOp(s, 'readwrite', st => st.put(v));
+    const idbDel = (s, k) => idbOp(s, 'readwrite', st => st.delete(k));
+    const idbAll = s => idbOp(s, 'readonly', st => st.getAll());
+
+    async function sha(blob) {
+        const h = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+        return [...new Uint8Array(h)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    function carregarImg(src) {
+        return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('imagem')); im.src = src; });
+    }
+
+    // ======================================================================
+    // IMAGENS DAS CAMADAS
+    // ======================================================================
+    const IMGS = new Map();          // chave -> Image
+    const MEM = new Map();           // hash -> Blob (recebidos nesta sessão)
+    const CARREG = new Set();        // chaves sendo carregadas
+    const FALTA = new Set();         // (mestre) arquivos que não estão neste PC
+    const chaveCam = c => !c ? null : (c.tipo === 'url' ? 'url:' + c.url : c.hash);
+
+    function img(c) {
+        const k = chaveCam(c); if (!k) return null;
+        const im = IMGS.get(k);
+        if (!im && !CARREG.has(k) && !FALTA.has(k)) garantirImagem(c);
+        return im || null;
+    }
+    async function garantirImagem(c) {
+        const k = chaveCam(c);
+        if (!k || IMGS.has(k) || CARREG.has(k) || FALTA.has(k)) return;
+        CARREG.add(k);
+        try {
+            let src = null;
+            if (c.tipo === 'url') src = c.url;
+            else {
+                let blob = MEM.get(c.hash) || null;
+                if (!blob && EH_MESTRE) {
+                    const reg = await idbGet('mestre', c.hash).catch(() => null);
+                    if (!reg) { FALTA.add(k); return; }
+                    blob = reg.blob;
+                }
+                if (!blob && GUARDAR) {
+                    const reg = await idbGet('cache', c.hash).catch(() => null);
+                    if (reg && reg.camp === CODIGO) blob = reg.blob;
+                }
+                if (!blob) blob = await pedirArquivo(c);
+                MEM.set(c.hash, blob);
+                src = URL.createObjectURL(blob);
+            }
+            const im = await carregarImg(src);
+            IMGS.set(k, im);
+        } catch (e) {
+            console.warn('camada', e); FALTA.add(k);
+        } finally {
+            CARREG.delete(k); redesenhar(); renderPainel();
+        }
+    }
+
+    // ======================================================================
+    // CENA
+    // ======================================================================
+    const cenaAtual = () => (CENA_ID && CENAS.get(CENA_ID)) || null;
+    const modoJog = () => !EH_MESTRE || VER_JOG;
+    function grade(c) {
+        const g = (c && c.grade) || {};
+        return { tam: Math.max(8, num(g.tam, 70)), ox: num(g.ox), oy: num(g.oy), mostrar: g.mostrar !== false, snap: g.snap !== false, cor: g.cor || '#000000', alfa: clamp(num(g.alfa, .25), 0, 1) };
+    }
+    function dimCena(c) {
+        const ch = c && c.camadas && c.camadas.chao, g = grade(c);
+        return { W: (ch && ch.w) || g.tam * 30, H: (ch && ch.h) || g.tam * 20 };
+    }
+    const casasDe = c => Object.entries((c && c.casas) || {}).map(([id, v]) => ({ id, ...v }))
+        .filter(k => Array.isArray(k.pts) && k.pts.length >= 6).sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt', { numeric: true }));
+    const cenasOrdenadas = () => [...CENAS.entries()].map(([id, v]) => ({ id, ...v })).sort((a, b) => num(a.ordem) - num(b.ordem));
+
+    function caminho(pts) {
+        ctx.moveTo(pts[0], pts[1]);
+        for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+        ctx.closePath();
+    }
+    function dentro(pts, x, y) {
+        let d = false;
+        for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) {
+            const xi = pts[i], yi = pts[i + 1], xj = pts[j], yj = pts[j + 1];
+            if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) d = !d;
+        }
+        return d;
+    }
+    function centro(pts) { let x = 0, y = 0; const n = pts.length / 2; for (let i = 0; i < pts.length; i += 2) { x += pts[i]; y += pts[i + 1]; } return [x / n, y / n]; }
+
+    // ======================================================================
+    // DESENHO
+    // ======================================================================
+    const cv = $('mapa'), ctx = cv.getContext('2d');
+    const cam = { z: 1, ox: 0, oy: 0 };
+    let chaveEnq = null;
+    let ARR = null;      // marcador sendo arrastado
+    let RASC = null;     // casa sendo desenhada: [{x,y}]
+    let RET = null;      // retângulo sendo arrastado: {a:{x,y}, b:{x,y}}
+    let MOUSE = null;
+
+    let rafDes = false;
+    function redesenhar() { if (rafDes) return; rafDes = true; requestAnimationFrame(() => { rafDes = false; desenhar(); }); }
+
+    function corTexto(hex) {
+        const h = String(hex || '').replace('#', ''); if (h.length < 6) return '#fff';
+        const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+        return (r * .299 + g * .587 + b * .114) > 150 ? '#111' : '#fff';
+    }
+    function rotulo(txt, x, y, cor) {
+        const fs = 12 / cam.z;
+        ctx.font = `700 ${fs}px Inter, sans-serif`;
+        const w = ctx.measureText(txt).width;
+        ctx.fillStyle = 'rgba(0,0,0,.75)';
+        ctx.fillRect(x - w / 2 - 5 / cam.z, y - fs * .8, w + 10 / cam.z, fs * 1.6);
+        ctx.fillStyle = cor || '#f4efe6'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(txt, x, y);
+    }
+    const raioMarc = (m, g) => (m.tam || 1) * g.tam * 0.42;
+
+    function desenhar() {
+        const dpr = window.devicePixelRatio || 1, cw = cv.clientWidth, ch = cv.clientHeight;
+        if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#0b0b0b'; ctx.fillRect(0, 0, cw, ch);
+        const c = cenaAtual();
+        atualizarVazio(c);
+        if (!c) { renderHud(); return; }
+
+        const { W, H } = dimCena(c);
+        const k = CENA_ID + ':' + W + 'x' + H;
+        if (k !== chaveEnq && cw > 0) { chaveEnq = k; enquadrar(true); }
+
+        const jog = modoJog(), g = grade(c), cams = c.camadas || {};
+        ctx.setTransform(dpr * cam.z, 0, 0, dpr * cam.z, dpr * cam.ox, dpr * cam.oy);
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+
+        // 1) chão
+        const iCh = img(cams.chao), iIn = img(cams.interior), iTe = img(cams.telhados);
+        if (iCh) ctx.drawImage(iCh, 0, 0, W, H);
+        else { ctx.fillStyle = '#1a1a1a'; ctx.fillRect(0, 0, W, H); }
+
+        // 2) interior (escondido sob telhados fechados)
+        const casas = casasDe(c), fech = casas.filter(x => !x.aberto);
+        const transl = !jog && TRANSL;
+        if (iIn) {
+            ctx.save();
+            if (!transl && fech.length) { ctx.beginPath(); ctx.rect(0, 0, W, H); fech.forEach(x => caminho(x.pts)); ctx.clip('evenodd'); }
+            ctx.drawImage(iIn, 0, 0, W, H);
+            ctx.restore();
+        }
+
+        // 3) telhados fechados
+        if (fech.length) {
+            ctx.save(); ctx.globalAlpha = transl ? .45 : 1;
+            fech.forEach(x => {
+                ctx.save(); ctx.beginPath(); caminho(x.pts); ctx.clip();
+                ctx.fillStyle = c.corTelhado || '#3b2b24'; ctx.fillRect(0, 0, W, H);
+                if (iTe) ctx.drawImage(iTe, 0, 0, W, H);
+                ctx.restore();
+            });
+            ctx.restore();
+        }
+
+        // 4) grade
+        if (g.mostrar) {
+            ctx.save(); ctx.beginPath();
+            const x0 = ((g.ox % g.tam) + g.tam) % g.tam, y0 = ((g.oy % g.tam) + g.tam) % g.tam;
+            for (let x = x0; x <= W; x += g.tam) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+            for (let y = y0; y <= H; y += g.tam) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+            ctx.globalAlpha = g.alfa; ctx.strokeStyle = g.cor; ctx.lineWidth = 1 / cam.z; ctx.stroke();
+            ctx.restore();
+        }
+
+        // 5) contornos das casas (só o mestre)
+        if (!jog) {
+            casas.forEach(x => {
+                const cor = x.aberto ? '#7fd17f' : '#e0a060';
+                ctx.save(); ctx.beginPath(); caminho(x.pts);
+                ctx.setLineDash([8 / cam.z, 6 / cam.z]); ctx.lineWidth = 2 / cam.z; ctx.strokeStyle = cor; ctx.stroke();
+                ctx.setLineDash([]);
+                const [cx, cy] = centro(x.pts);
+                rotulo((x.aberto ? '◌ ' : '⌂ ') + (x.nome || 'Casa'), cx, cy, cor);
+                ctx.restore();
+            });
+        }
+
+        // 6) marcadores
+        const lista = [...MARC.values()].filter(m => !(jog && m.oculto))
+            .sort((a, b) => ((b.tam || 1) - (a.tam || 1)) || ((a.id === SEL) - (b.id === SEL)));
+        lista.forEach(m => desenharMarc(m, g));
+
+        // 7) casa em desenho
+        if (RASC && RASC.length) {
+            ctx.save(); ctx.beginPath(); ctx.moveTo(RASC[0].x, RASC[0].y);
+            RASC.slice(1).forEach(p => ctx.lineTo(p.x, p.y));
+            if (MOUSE) ctx.lineTo(MOUSE.x, MOUSE.y);
+            ctx.lineWidth = 2 / cam.z; ctx.strokeStyle = '#f2c14e'; ctx.setLineDash([6 / cam.z, 4 / cam.z]); ctx.stroke(); ctx.setLineDash([]);
+            RASC.forEach((p, i) => { ctx.beginPath(); ctx.arc(p.x, p.y, (i === 0 ? 7 : 4) / cam.z, 0, Math.PI * 2); ctx.fillStyle = i === 0 ? '#f2c14e' : '#fff'; ctx.fill(); });
+            ctx.restore();
+        }
+        if (RET) {
+            ctx.save(); ctx.lineWidth = 2 / cam.z; ctx.strokeStyle = '#f2c14e'; ctx.setLineDash([6 / cam.z, 4 / cam.z]);
+            ctx.strokeRect(Math.min(RET.a.x, RET.b.x), Math.min(RET.a.y, RET.b.y), Math.abs(RET.b.x - RET.a.x), Math.abs(RET.b.y - RET.a.y));
+            ctx.restore();
+        }
+        renderHud();
+    }
+
+    function desenharMarc(m, g) {
+        const p = (ARR && ARR.id === m.id) ? ARR : m;
+        const r = raioMarc(m, g);
+        ctx.save();
+        if (m.oculto) ctx.globalAlpha = .55;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.shadowColor = 'rgba(0,0,0,.65)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+        ctx.fillStyle = m.cor || CORES[0]; ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.lineWidth = Math.max(2 / cam.z, r * .1);
+        ctx.strokeStyle = SEL === m.id ? '#f2c14e' : '#f4efe6';
+        if (m.oculto) ctx.setLineDash([r * .3, r * .2]);
+        ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = corTexto(m.cor || CORES[0]);
+        ctx.font = `900 ${r * (String(m.ini || '').length > 1 ? .8 : 1.05)}px Inter, sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(m.ini || (m.nome || '?')[0]).toUpperCase(), p.x, p.y + r * .06);
+        ctx.restore();
+        if (SEL === m.id || HOVER === m.id || (ARR && ARR.id === m.id)) rotulo((m.oculto ? '👁 ' : '') + (m.nome || 'Marcador'), p.x, p.y + r + 13 / cam.z);
+    }
+
+    function enquadrar(silencioso) {
+        const c = cenaAtual(); if (!c) return;
+        const { W, H } = dimCena(c), cw = cv.clientWidth, ch = cv.clientHeight;
+        cam.z = clamp(Math.min(cw / W, ch / H) * .94, .02, 8);
+        cam.ox = (cw - W * cam.z) / 2; cam.oy = (ch - H * cam.z) / 2;
+        if (!silencioso) redesenhar();
+    }
+    const telaParaMapa = (sx, sy) => ({ x: (sx - cam.ox) / cam.z, y: (sy - cam.oy) / cam.z });
+    function zoomEm(sx, sy, f) {
+        const nz = clamp(cam.z * f, .02, 8), k = nz / cam.z;
+        cam.ox = sx - (sx - cam.ox) * k; cam.oy = sy - (sy - cam.oy) * k; cam.z = nz; redesenhar();
+    }
+    function centrarEm(x, y) { cam.ox = cv.clientWidth / 2 - x * cam.z; cam.oy = cv.clientHeight / 2 - y * cam.z; redesenhar(); }
+
+    function atualizarVazio(c) {
+        const v = $('vazio');
+        let t = '', p = '', btn = false;
+        if (!c) {
+            if (EH_MESTRE) { t = 'Nenhuma cena'; p = CENAS.size ? 'Escolha uma cena no painel.' : 'Crie uma cena e escolha a imagem do mapa. O arquivo fica só neste PC; os jogadores recebem direto de você.'; btn = !CENAS.size; }
+            else if (VTT_OK) { t = 'Sem mapa'; p = 'O Mestre ainda não abriu nenhuma cena para a mesa.'; }
+            else { t = 'Aguardando'; p = 'O Mestre ainda não abriu o mapa desta campanha.'; }
+        }
+        v.classList.toggle('on', !!t);
+        $('vazio-t').textContent = t; $('vazio-p').textContent = p;
+        $('vazio-btn').style.display = btn ? '' : 'none';
+    }
+    function renderHud() {
+        const c = cenaAtual(), h = [];
+        if (c) h.push(`<span>${esc(c.nome || 'Cena')} · ${Math.round(cam.z * 100)}%</span>`);
+        if (EH_MESTRE && c && VTT.cenaAtiva !== CENA_ID) {
+            const at = VTT.cenaAtiva && CENAS.get(VTT.cenaAtiva);
+            h.push(`<span class="aviso">Os jogadores estão em: ${esc(at ? at.nome : 'nenhuma cena')}</span>`);
+        }
+        if (EH_MESTRE && VER_JOG) h.push('<span class="aviso">Visão do jogador</span>');
+        if (FERR === 'casa' && EH_MESTRE) h.push(`<span>${RASC && RASC.length ? 'Clique no 1º ponto ou Enter para fechar · Backspace desfaz · Esc cancela' : 'Clique ponto a ponto ou arraste um retângulo · botão direito move o mapa'}</span>`);
+        const html = h.join('');
+        if ($('hud').innerHTML !== html) $('hud').innerHTML = html;
+    }
+
+    // ======================================================================
+    // ENTRADA (mouse, toque, teclado)
+    // ======================================================================
+    const PTR = new Map();
+    let ACAO = null;
+    let ultimoToque = { t: 0, x: 0, y: 0 };
+    const podeMover = m => EH_MESTRE || (m && m.dono && USER && m.dono === USER.uid);
+    function posTela(e) { const r = cv.getBoundingClientRect(); return { sx: e.clientX - r.left, sy: e.clientY - r.top }; }
+    function marcEm(p) {
+        const c = cenaAtual(); if (!c) return null; const g = grade(c), jog = modoJog();
+        const lista = [...MARC.values()].filter(m => !(jog && m.oculto)).sort((a, b) => ((a.tam || 1) - (b.tam || 1)) || ((b.id === SEL) - (a.id === SEL)));
+        return lista.find(m => Math.hypot(p.x - m.x, p.y - m.y) <= raioMarc(m, g)) || null;
+    }
+    function casaEm(p) { return casasDe(cenaAtual()).filter(x => dentro(x.pts, p.x, p.y)).pop() || null; }
+    function duplo(sx, sy) {
+        const t = performance.now(), ok = t - ultimoToque.t < 380 && Math.hypot(sx - ultimoToque.x, sy - ultimoToque.y) < 16;
+        ultimoToque = ok ? { t: 0, x: 0, y: 0 } : { t, x: sx, y: sy };
+        return ok;
+    }
+
+    cv.addEventListener('contextmenu', e => e.preventDefault());
+    cv.addEventListener('pointerdown', e => {
+        if (!cenaAtual()) return;
+        try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+        const { sx, sy } = posTela(e);
+        PTR.set(e.pointerId, { sx, sy });
+        if (PTR.size === 2) {
+            ARR = null; RET = null;
+            const [a, b] = [...PTR.values()];
+            ACAO = { tipo: 'pinca', d: Math.hypot(a.sx - b.sx, a.sy - b.sy) || 1, cx: (a.sx + b.sx) / 2, cy: (a.sy + b.sy) / 2, z0: cam.z, ox0: cam.ox, oy0: cam.oy };
+            return;
+        }
+        if (PTR.size > 2) return;
+        const p = telaParaMapa(sx, sy);
+        if (e.button === 1 || e.button === 2) { ACAO = { tipo: 'pan', sx, sy, ox: cam.ox, oy: cam.oy, moveu: true }; cv.classList.add('arrastando'); return; }
+        if (FERR === 'casa' && EH_MESTRE && !VER_JOG) { ACAO = { tipo: 'casa', sx, sy, p }; return; }
+        const m = marcEm(p);
+        if (m && podeMover(m)) {
+            SEL = m.id; ARR = { id: m.id, x: m.x, y: m.y, dx: p.x - m.x, dy: p.y - m.y, moveu: false };
+            ACAO = { tipo: 'marc', sx, sy }; cv.classList.add('arrastando'); redesenhar(); return;
+        }
+        ACAO = { tipo: 'pan', sx, sy, ox: cam.ox, oy: cam.oy, moveu: false, p, m };
+        cv.classList.add('arrastando');
+    });
+    cv.addEventListener('pointermove', e => {
+        const { sx, sy } = posTela(e);
+        if (PTR.has(e.pointerId)) PTR.set(e.pointerId, { sx, sy });
+        MOUSE = telaParaMapa(sx, sy);
+        if (!ACAO) {
+            const m = cenaAtual() ? marcEm(MOUSE) : null, hid = m ? m.id : null;
+            if (hid !== HOVER) { HOVER = hid; redesenhar(); }
+            cv.classList.toggle('sobre-marc', !!m && FERR !== 'casa');
+            if (RASC) redesenhar();
+            return;
+        }
+        if (ACAO.tipo === 'pinca') {
+            if (PTR.size < 2) return;
+            const [a, b] = [...PTR.values()];
+            const d = Math.hypot(a.sx - b.sx, a.sy - b.sy) || 1, cx = (a.sx + b.sx) / 2, cy = (a.sy + b.sy) / 2;
+            const nz = clamp(ACAO.z0 * d / ACAO.d, .02, 8);
+            const mx = (ACAO.cx - ACAO.ox0) / ACAO.z0, my = (ACAO.cy - ACAO.oy0) / ACAO.z0;
+            cam.z = nz; cam.ox = cx - mx * nz; cam.oy = cy - my * nz; redesenhar();
+        } else if (ACAO.tipo === 'pan') {
+            if (Math.hypot(sx - ACAO.sx, sy - ACAO.sy) > 4) ACAO.moveu = true;
+            if (ACAO.moveu) { cam.ox = ACAO.ox + sx - ACAO.sx; cam.oy = ACAO.oy + sy - ACAO.sy; redesenhar(); }
+        } else if (ACAO.tipo === 'marc') {
+            if (Math.hypot(sx - ACAO.sx, sy - ACAO.sy) > 3) ARR.moveu = true;
+            if (ARR.moveu) { ARR.x = MOUSE.x - ARR.dx; ARR.y = MOUSE.y - ARR.dy; redesenhar(); }
+        } else if (ACAO.tipo === 'casa') {
+            if (!RASC && Math.hypot(sx - ACAO.sx, sy - ACAO.sy) > 6) RET = { a: ACAO.p, b: MOUSE };
+            if (RET) { RET.b = MOUSE; redesenhar(); }
+        }
+    });
+    function fimPonteiro(e) {
+        PTR.delete(e.pointerId);
+        cv.classList.remove('arrastando');
+        if (!ACAO) return;
+        const a = ACAO;
+        if (a.tipo === 'pinca') { if (PTR.size < 2) ACAO = null; return; }
+        ACAO = null;
+        const { sx, sy } = posTela(e);
+        if (a.tipo === 'marc') {
+            const arr = ARR; ARR = null;
+            if (arr && arr.moveu) soltarMarc(arr);
+            else if (duplo(sx, sy) && EH_MESTRE) abrirEditorMarc(arr.id);
+            renderPainel();
+        } else if (a.tipo === 'pan' && !a.moveu) {
+            const dbl = duplo(sx, sy);
+            SEL = a.m ? a.m.id : null;
+            if (dbl && EH_MESTRE) {
+                if (a.m) abrirEditorMarc(a.m.id);
+                else { const k = casaEm(a.p); if (k) alternarCasa(k.id, !k.aberto); }
+            }
+            renderPainel();
+        } else if (a.tipo === 'casa') {
+            if (RET) { const r = RET; RET = null; const x0 = Math.min(r.a.x, r.b.x), x1 = Math.max(r.a.x, r.b.x), y0 = Math.min(r.a.y, r.b.y), y1 = Math.max(r.a.y, r.b.y); if (x1 - x0 > 4 && y1 - y0 > 4) fecharCasa([{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }]); }
+            else adicionarPonto(a.p);
+        }
+        redesenhar();
+    }
+    cv.addEventListener('pointerup', fimPonteiro);
+    cv.addEventListener('pointercancel', fimPonteiro);
+    cv.addEventListener('pointerleave', () => { if (HOVER) { HOVER = null; redesenhar(); } });
+    cv.addEventListener('wheel', e => { e.preventDefault(); const { sx, sy } = posTela(e); zoomEm(sx, sy, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015))); }, { passive: false });
+    window.addEventListener('resize', redesenhar);
+
+    window.addEventListener('keydown', e => {
+        const alvo = e.target;
+        if (alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'SELECT' || alvo.tagName === 'TEXTAREA')) return;
+        if ($('m-marc').classList.contains('on')) { if (e.key === 'Escape') fecharEditorMarc(); return; }
+        const k = e.key.toLowerCase();
+        if (e.key === 'Escape') { if (RASC) { RASC = null; redesenhar(); } else if (FERR === 'casa') setFerr('mover'); else { SEL = null; redesenhar(); } }
+        else if (e.key === 'Enter' && RASC && RASC.length >= 3) fecharCasa(RASC);
+        else if (e.key === 'Backspace' && RASC) { e.preventDefault(); RASC.pop(); if (!RASC.length) RASC = null; redesenhar(); }
+        else if ((e.key === 'Delete') && SEL && EH_MESTRE) excluirMarc(SEL);
+        else if (k === 'v' && EH_MESTRE) setFerr('mover');
+        else if (k === 'c' && EH_MESTRE) setFerr('casa');
+        else if (k === 'f') enquadrar();
+        else if (e.key === '+' || e.key === '=') zoomEm(cv.clientWidth / 2, cv.clientHeight / 2, 1.25);
+        else if (e.key === '-') zoomEm(cv.clientWidth / 2, cv.clientHeight / 2, 0.8);
+    });
+
+    function setFerr(f) {
+        if (VER_JOG && f === 'casa') { toast('Saia da visão do jogador para desenhar casas.'); return; }
+        FERR = f; RASC = null; RET = null;
+        $('f-mover').classList.toggle('on', f === 'mover'); $('f-casa').classList.toggle('on', f === 'casa');
+        cv.classList.toggle('desenho', f === 'casa'); redesenhar();
+    }
+
+    // ======================================================================
+    // MARCADORES
+    // ======================================================================
+    function encaixar(x, y, t, g) {
+        const T = g.tam;
+        if (t % 2 === 1) return { x: g.ox + (Math.floor((x - g.ox) / T) + .5) * T, y: g.oy + (Math.floor((y - g.oy) / T) + .5) * T };
+        return { x: g.ox + Math.round((x - g.ox) / T) * T, y: g.oy + Math.round((y - g.oy) / T) * T };
+    }
+    async function soltarMarc(arr) {
+        const m = MARC.get(arr.id), c = cenaAtual(); if (!m || !c) return;
+        const g = grade(c), { W, H } = dimCena(c);
+        let { x, y } = arr;
+        if (g.snap) ({ x, y } = encaixar(x, y, m.tam || 1, g));
+        x = Math.round(clamp(x, 0, W) * 10) / 10; y = Math.round(clamp(y, 0, H) * 10) / 10;
+        m.x = x; m.y = y; redesenhar();
+        try { await rMarcs(CENA_ID).doc(m.id).update({ x, y, ts: Date.now() }); }
+        catch (e) { console.warn(e); toast('Não foi possível mover o marcador.'); }
+    }
+    function posLivre(i) {
+        const c = cenaAtual(), g = grade(c), { W, H } = dimCena(c);
+        const cx = clamp((cv.clientWidth / 2 - cam.ox) / cam.z, 0, W), cy = clamp((cv.clientHeight / 2 - cam.oy) / cam.z, 0, H);
+        return encaixar(cx + (i % 6) * g.tam, cy + Math.floor(i / 6) * g.tam, 1, g);
+    }
+    let editMarc = null;
+    function opcoesDono(sel) {
+        const jog = new Map();
+        FICHAS_CAMP.filter(f => !f.isNpcAmeaca && f.dono && f.dono !== USER.uid).forEach(f => {
+            const atual = jog.get(f.dono); jog.set(f.dono, atual ? atual + ', ' + (f.nome || 'Persona') : (f.nomeJogador ? f.nomeJogador + ' — ' : '') + (f.nome || 'Persona'));
+        });
+        return `<option value="">Só o Mestre</option>` + [...jog.entries()].map(([u, n]) => `<option value="${esc(u)}"${u === sel ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    }
+    function abrirEditorMarc(id) {
+        const m = id ? MARC.get(id) : null;
+        if (id && !m) return;
+        editMarc = id || null;
+        $('mm-tit').textContent = m ? 'Marcador' : 'Novo marcador';
+        $('mm-nome').value = m ? (m.nome || '') : '';
+        $('mm-ini').value = m ? (m.ini || '') : '';
+        $('mm-cor').value = m ? (m.cor || CORES[0]) : CORES[MARC.size % CORES.length];
+        $('mm-tam').value = String(m ? (m.tam || 1) : 1);
+        $('mm-dono').innerHTML = opcoesDono(m ? m.dono : '');
+        $('mm-oculto').checked = !!(m && m.oculto);
+        $('mm-del').style.visibility = m ? 'visible' : 'hidden';
+        $('m-marc').classList.add('on');
+        setTimeout(() => $('mm-nome').focus(), 30);
+    }
+    function fecharEditorMarc() { $('m-marc').classList.remove('on'); editMarc = null; }
+    $('mm-cores').innerHTML = CORES.map(c => `<button type="button" data-cor="${c}" style="background:${c}" title="${c}"></button>`).join('');
+    $('mm-cores').addEventListener('click', e => { const b = e.target.closest('[data-cor]'); if (b) $('mm-cor').value = b.dataset.cor; });
+    $('mm-nome').addEventListener('input', () => { if (!editMarc) $('mm-ini').value = ($('mm-nome').value.trim()[0] || '').toUpperCase(); });
+    $('mm-cancel').onclick = fecharEditorMarc;
+    $('m-marc').addEventListener('click', e => { if (e.target === $('m-marc')) fecharEditorMarc(); });
+    $('mm-del').onclick = () => { const id = editMarc; fecharEditorMarc(); if (id) excluirMarc(id); };
+    $('mm-ok').onclick = async () => {
+        const nome = $('mm-nome').value.trim() || 'Marcador';
+        const dados = { nome, ini: ($('mm-ini').value.trim() || nome[0] || '?').toUpperCase().slice(0, 2), cor: $('mm-cor').value, tam: num($('mm-tam').value, 1), dono: $('mm-dono').value || '', oculto: $('mm-oculto').checked, ts: Date.now() };
+        const id = editMarc; fecharEditorMarc();
+        try {
+            if (id) await rMarcs(CENA_ID).doc(id).update(dados);
+            else { const p = posLivre(0); const ref = await rMarcs(CENA_ID).add({ ...dados, x: p.x, y: p.y, fichaId: '' }); SEL = ref.id; }
+        } catch (e) { console.warn(e); toast('Não foi possível salvar o marcador.'); }
+    };
+    async function excluirMarc(id) {
+        const m = MARC.get(id); if (!m || !confirm(`Excluir o marcador "${m.nome || ''}"?`)) return;
+        if (SEL === id) SEL = null;
+        try { await rMarcs(CENA_ID).doc(id).delete(); } catch (e) { toast('Não foi possível excluir.'); }
+    }
+    async function addPersonas() {
+        const ja = new Set([...MARC.values()].map(m => m.fichaId).filter(Boolean));
+        const novas = FICHAS_CAMP.filter(f => !f.isNpcAmeaca && !ja.has(f.id));
+        if (!novas.length) { toast('Todas as personas da campanha já têm marcador nesta cena.'); return; }
+        const lote = db.batch();
+        novas.forEach((f, i) => {
+            const p = posLivre(i), nome = (f.nome || 'Persona').trim();
+            lote.set(rMarcs(CENA_ID).doc(), { nome, ini: (nome[0] || '?').toUpperCase(), cor: CORES[(MARC.size + i) % CORES.length], tam: 1, dono: f.dono || '', fichaId: f.id, oculto: false, x: p.x, y: p.y, ts: Date.now() });
+        });
+        try { await lote.commit(); toast(`${novas.length} marcador(es) criados no centro da tela.`); } catch (e) { toast('Não foi possível criar os marcadores.'); }
+    }
+
+    // ======================================================================
+    // CASAS / TELHADOS
+    // ======================================================================
+    function adicionarPonto(p) {
+        if (!RASC) RASC = [];
+        const ini = RASC[0];
+        if (ini && RASC.length >= 3 && Math.hypot((p.x - ini.x) * cam.z, (p.y - ini.y) * cam.z) < 14) { fecharCasa(RASC); return; }
+        RASC.push(p); redesenhar();
+    }
+    async function fecharCasa(pts) {
+        RASC = null; RET = null; redesenhar();
+        const c = cenaAtual(); if (!c || pts.length < 3) return;
+        const n = casasDe(c).length + 1;
+        const nome = prompt('Nome da casa:', 'Casa ' + n);
+        if (nome === null) return;
+        const id = rid();
+        try {
+            await rCena(CENA_ID).update({ ['casas.' + id]: { nome: nome.trim() || ('Casa ' + n), pts: pts.flatMap(q => [Math.round(q.x), Math.round(q.y)]), aberto: false } });
+            setFerr('mover');
+            toast('Casa criada. Dois cliques nela abrem e fecham o telhado.');
+        } catch (e) { console.warn(e); toast('Não foi possível salvar a casa.'); }
+    }
+    async function alternarCasa(id, aberto) {
+        try { await rCena(CENA_ID).update({ ['casas.' + id + '.aberto']: aberto }); } catch (e) { toast('Não foi possível mudar o telhado.'); }
+    }
+    async function todasCasas(aberto) {
+        const c = cenaAtual(); if (!c) return; const upd = {};
+        casasDe(c).forEach(x => { upd['casas.' + x.id + '.aberto'] = aberto; });
+        if (Object.keys(upd).length) try { await rCena(CENA_ID).update(upd); } catch (e) { toast('Não foi possível mudar os telhados.'); }
+    }
+
+    // ======================================================================
+    // CENAS E CAMADAS (mestre)
+    // ======================================================================
+    async function novaCena() {
+        const nome = prompt('Nome da cena:', 'Cena ' + (CENAS.size + 1));
+        if (!nome) return;
+        try {
+            const ref = await rCenas().add({ nome: nome.trim(), ordem: Date.now(), camadas: { chao: null, interior: null, telhados: null }, grade: { tam: 70, ox: 0, oy: 0, mostrar: true, snap: true, cor: '#000000', alfa: .25 }, casas: {}, corTelhado: '#3b2b24' });
+            verCena(ref.id);
+            if (!VTT.cenaAtiva) await rVtt().update({ cenaAtiva: ref.id });
+            abrirLado('camadas');
+        } catch (e) { console.warn(e); toast('Não foi possível criar a cena. Confira as regras do Firestore.'); }
+    }
+    async function renomearCena(id) {
+        const c = CENAS.get(id); if (!c) return;
+        const nome = prompt('Novo nome da cena:', c.nome || ''); if (!nome || nome.trim() === c.nome) return;
+        try { await rCena(id).update({ nome: nome.trim() }); } catch (e) { toast('Não foi possível renomear.'); }
+    }
+    async function excluirCena(id) {
+        const c = CENAS.get(id); if (!c) return;
+        if (!confirm(`Excluir a cena "${c.nome}" e os marcadores dela?\n(As imagens continuam no seu PC.)`)) return;
+        try {
+            const ms = await rMarcs(id).get();
+            const lote = db.batch(); ms.forEach(d => lote.delete(d.ref)); lote.delete(rCena(id));
+            if (VTT.cenaAtiva === id) lote.update(rVtt(), { cenaAtiva: null });
+            await lote.commit();
+        } catch (e) { console.warn(e); toast('Não foi possível excluir a cena.'); }
+    }
+    async function levarJogadores() {
+        if (!CENA_ID) return;
+        try { await rVtt().update({ cenaAtiva: CENA_ID }); toast('Os jogadores agora veem: ' + esc((cenaAtual() || {}).nome || '')); }
+        catch (e) { toast('Não foi possível mudar a cena dos jogadores.'); }
+    }
+    function escolherArquivo(chave) {
+        const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+        inp.onchange = () => { if (inp.files && inp.files[0]) subirArquivo(chave, inp.files[0]); };
+        inp.click();
+    }
+    async function subirArquivo(chave, file) {
+        const cid = CENA_ID; if (!cid) return;
+        toast('Preparando ' + esc(file.name) + '…', 20000);
+        try {
+            const blob = new Blob([await file.arrayBuffer()], { type: file.type || 'image/png' });
+            const url = URL.createObjectURL(blob), im = await carregarImg(url);
+            const hash = await sha(blob);
+            await idbPut('mestre', { hash, blob, nome: file.name, mime: blob.type, tam: blob.size, ts: Date.now() });
+            IMGS.set(hash, im); FALTA.delete(hash); MEM.set(hash, blob);
+            const meta = { tipo: 'local', hash, nome: file.name, tam: blob.size, mime: blob.type, w: im.naturalWidth, h: im.naturalHeight };
+            await rCena(cid).update({ ['camadas.' + chave]: meta });
+            const ch = (CENAS.get(cid) || {}).camadas || {};
+            const base = chave === 'chao' ? null : ch.chao;
+            if (base && Math.abs(base.w / base.h - meta.w / meta.h) > .02) toast('Atenção: essa imagem não tem a mesma proporção do chão; ela vai ser esticada.', 6000);
+            else toast('Camada salva. O arquivo fica só neste PC; os jogadores recebem direto de você.', 4500);
+        } catch (e) { console.error(e); toast('Não foi possível usar essa imagem.'); }
+    }
+    async function camadaUrl(chave) {
+        const url = (prompt('Endereço da imagem (ex.: um mapa fixo no Cloudflare Pages):') || '').trim();
+        if (!url) return;
+        try {
+            const im = await carregarImg(url);
+            IMGS.set('url:' + url, im);
+            await rCena(CENA_ID).update({ ['camadas.' + chave]: { tipo: 'url', url, nome: url.split('/').pop().split('?')[0] || 'imagem', w: im.naturalWidth, h: im.naturalHeight } });
+            toast('Camada salva pelo endereço.');
+        } catch (e) { toast('Não consegui abrir essa imagem.'); }
+    }
+    async function removerCamada(chave) {
+        if (!confirm('Tirar esta camada da cena? (O arquivo continua no seu PC.)')) return;
+        try { await rCena(CENA_ID).update({ ['camadas.' + chave]: null }); } catch (e) { toast('Não foi possível remover.'); }
+    }
+    async function salvarCampoCena(campo, valor) {
+        if (!CENA_ID) return;
+        try { await rCena(CENA_ID).update({ [campo]: valor }); } catch (e) { toast('Não foi possível salvar.'); }
+    }
+    async function arquivosNestePC() {
+        const todos = await idbAll('mestre').catch(() => []);
+        const usados = new Set();
+        CENAS.forEach(c => Object.values(c.camadas || {}).forEach(x => { if (x && x.hash) usados.add(x.hash); }));
+        return { todos, usados, sobra: todos.filter(r => !usados.has(r.hash)) };
+    }
+    async function limparNaoUsados() {
+        const { sobra } = await arquivosNestePC();
+        if (!sobra.length) { toast('Nada para limpar.'); return; }
+        if (!confirm(`Apagar deste PC ${sobra.length} arquivo(s) que nenhuma cena usa (${mb(sobra.reduce((a, r) => a + (r.tam || 0), 0))})?`)) return;
+        for (const r of sobra) await idbDel('mestre', r.hash).catch(() => {});
+        renderPainel(true);
+    }
+
+    // ======================================================================
+    // P2P — LADO DO JOGADOR
+    // O jogador manda uma oferta WebRTC pelo Firestore (p2p/{uid}); o Mestre responde.
+    // O arquivo vai direto do PC do Mestre pelo canal de dados.
+    // ======================================================================
+    const P2P = { pc: null, dc: null, sessao: null, unsub: null, estado: 'off', falhou: false };
+    const PEND = new Map();          // hash -> pedido
+    let RX = null;                   // arquivo chegando agora
+
+    function enviarDC(o) { try { P2P.dc.send(JSON.stringify(o)); } catch (e) {} }
+    function fecharP2P() {
+        try { P2P.unsub && P2P.unsub(); } catch (e) {}
+        try { P2P.dc && P2P.dc.close(); } catch (e) {}
+        try { P2P.pc && P2P.pc.close(); } catch (e) {}
+        Object.assign(P2P, { pc: null, dc: null, unsub: null, sessao: null, estado: 'off' }); RX = null;
+    }
+    function esperarIce(pc, ms) {
+        return new Promise(res => {
+            if (pc.iceGatheringState === 'complete') return res();
+            const t = setTimeout(res, ms);
+            pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
+        });
+    }
+    async function conectarP2P() {
+        if (P2P.pc) return;
+        const pc = new RTCPeerConnection(ICE);
+        const dc = pc.createDataChannel('arquivos', { ordered: true }); dc.binaryType = 'arraybuffer';
+        const sessao = rid();
+        Object.assign(P2P, { pc, dc, sessao, estado: 'aguardando' });
+        dc.onopen = () => {
+            if (P2P.pc !== pc) return;
+            P2P.estado = 'conectado'; P2P.falhou = false;
+            PEND.forEach(p => { if (!p.feito) { p.pedidoP2P = true; enviarDC({ t: 'pedir', h: p.hash }); } });
+            progresso();
+        };
+        dc.onclose = () => {
+            if (P2P.pc !== pc) return;
+            fecharP2P(); PEND.forEach(p => { p.pedidoP2P = false; p.recebido = 0; });
+            progresso(); if (PEND.size) setTimeout(() => { if (PEND.size) conectarP2P(); }, 2500);
+        };
+        dc.onmessage = ev => rxMsg(ev.data);
+        pc.onconnectionstatechange = () => {
+            if (P2P.pc !== pc) return;
+            if (pc.connectionState === 'failed') {
+                P2P.falhou = true; fecharP2P(); PEND.forEach(p => usarRelay(p)); progresso();
+            }
+        };
+        await pc.setLocalDescription(await pc.createOffer());
+        await esperarIce(pc, 4000);
+        if (P2P.pc !== pc) return;
+        const ref = rP2P().doc(USER.uid);
+        const relay = [...PEND.values()].filter(p => p.relayPedido && !p.feito).map(p => p.hash);
+        await ref.set({ offer: pc.localDescription.sdp, sessao, answer: null, sessaoResp: null, relay, nome: NOME_JOG, ts: Date.now() }, { merge: true });
+        if (P2P.pc !== pc) return;
+        P2P.unsub = ref.onSnapshot(async s => {
+            const d = s.data();
+            if (!d || P2P.pc !== pc) return;
+            if (d.answer && d.sessaoResp === sessao && !pc.currentRemoteDescription) {
+                try { await pc.setRemoteDescription({ type: 'answer', sdp: d.answer }); P2P.estado = 'negociando'; progresso(); }
+                catch (e) { console.warn(e); }
+            }
+        }, e => console.warn(e));
+    }
+    function pedirArquivo(meta) {
+        const h = meta.hash;
+        if (PEND.has(h)) return PEND.get(h).prom;
+        let res; const prom = new Promise(r => { res = r; });
+        const p = { hash: h, tam: meta.tam || 0, recebido: 0, prom, res, feito: false, via: null, erro: null };
+        PEND.set(h, p);
+        if (P2P.falhou) usarRelay(p);
+        if (P2P.dc && P2P.dc.readyState === 'open') { p.pedidoP2P = true; enviarDC({ t: 'pedir', h }); }
+        else conectarP2P().catch(e => { console.warn(e); fecharP2P(); usarRelay(p); });
+        p.timer = setTimeout(() => { if (!p.feito && !(RX && RX.h === h)) usarRelay(p); }, 20000);
+        progresso();
+        return prom;
+    }
+    function rxMsg(data) {
+        if (typeof data === 'string') {
+            let o; try { o = JSON.parse(data); } catch (e) { return; }
+            if (o.t === 'ini') { RX = { h: o.h, tam: o.tam, mime: o.mime, partes: [], n: 0 }; const p = PEND.get(o.h); if (p) { p.via = 'p2p'; p.tam = o.tam; p.erro = null; } }
+            else if (o.t === 'fim') {
+                if (RX && RX.h === o.h) { const p = PEND.get(o.h); if (p && RX.n === RX.tam) concluir(p, new Blob(RX.partes, { type: RX.mime })); RX = null; }
+            } else if (o.t === 'erro') {
+                const p = PEND.get(o.h);
+                if (p) { p.erro = o.msg || 'erro'; setTimeout(() => { if (!p.feito && P2P.dc && P2P.dc.readyState === 'open') enviarDC({ t: 'pedir', h: p.hash }); }, 15000); }
+            }
+            progresso();
+        } else if (RX) {
+            RX.partes.push(data); RX.n += data.byteLength;
+            const p = PEND.get(RX.h); if (p) p.recebido = RX.n;
+            progresso();
+        }
+    }
+    function concluir(p, blob) {
+        if (p.feito) return;
+        p.feito = true; clearTimeout(p.timer);
+        if (p.unsubRelay) { p.unsubRelay(); p.unsubRelay = null; }
+        PEND.delete(p.hash); MEM.set(p.hash, blob);
+        if (GUARDAR) idbPut('cache', { hash: p.hash, blob, camp: CODIGO, tam: blob.size, ts: Date.now() }).catch(() => {});
+        p.res(blob); progresso();
+    }
+    // plano B: o Mestre sobe o arquivo em pedaços para o Firestore e o jogador baixa
+    function usarRelay(p) {
+        if (p.feito || p.relayPedido) return;
+        p.relayPedido = true;
+        rP2P().doc(USER.uid).set({ relay: firebase.firestore.FieldValue.arrayUnion(p.hash), nome: NOME_JOG, ts: Date.now() }, { merge: true }).catch(e => console.warn(e));
+        p.unsubRelay = rRelay().doc(p.hash).onSnapshot(async s => {
+            if (p.feito || !s.exists) return;
+            const m = s.data(); if (!m.pronto) return;
+            if (p.unsubRelay) { p.unsubRelay(); p.unsubRelay = null; }
+            p.via = 'relay'; p.tam = m.tam;
+            try {
+                const partes = []; let n = 0;
+                for (let i = 0; i < m.n; i++) {
+                    if (p.feito) return;
+                    const d = await rRelay().doc(p.hash + '_' + i).get();
+                    const u8 = d.data().d.toUint8Array(); partes.push(u8); n += u8.length;
+                    if (!(RX && RX.h === p.hash)) { p.recebido = n; progresso(); }
+                }
+                concluir(p, new Blob(partes, { type: m.mime }));
+            } catch (e) { console.warn(e); p.relayPedido = false; p.via = null; }
+        }, e => console.warn(e));
+    }
+
+    let rafProg = false;
+    function progresso() {
+        if (rafProg) return; rafProg = true;
+        requestAnimationFrame(() => {
+            rafProg = false;
+            const el = $('receb');
+            if (EH_MESTRE || !PEND.size) { el.classList.remove('on'); if (ABA === 'mapa') renderPainel(); return; }
+            let tam = 0, rec = 0, erro = false, relay = false;
+            PEND.forEach(p => { tam += p.tam || 0; rec += p.recebido || 0; if (p.erro) erro = true; if (p.via === 'relay') relay = true; });
+            const pct = tam ? Math.min(100, Math.floor(rec / tam * 100)) : 0;
+            let txt;
+            if (erro) txt = 'O Mestre não tem um dos mapas neste PC. Avise o Mestre.';
+            else if (rec > 0) txt = `Recebendo o mapa do Mestre… ${pct}%${relay ? ' (plano B)' : ''}`;
+            else if (P2P.estado === 'conectado' || P2P.estado === 'negociando') txt = 'Conectado ao Mestre. Pedindo o mapa…';
+            else txt = 'Aguardando o Mestre (ele precisa estar com o mapa aberto)…';
+            $('receb-txt').textContent = txt; $('receb-barra').style.width = pct + '%';
+            el.classList.add('on');
+            if (ABA === 'mapa') renderPainel();
+        });
+    }
+
+    // ======================================================================
+    // P2P — LADO DO MESTRE
+    // ======================================================================
+    const PEERS = new Map();          // uid -> conexão
+    const RELAY_FEITO = new Set();
+    function fecharPeer(pe) { try { pe.dc && pe.dc.close(); } catch (e) {} try { pe.pc.close(); } catch (e) {} }
+    function ouvirP2P() {
+        rP2P().onSnapshot(snap => {
+            snap.docChanges().forEach(ch => {
+                if (ch.type === 'removed') return;
+                const uid = ch.doc.id, d = ch.doc.data(), pe = PEERS.get(uid);
+                if (d.nome && pe) pe.nome = d.nome;
+                const idade = Date.now() - num(d.ts);
+                if (d.offer && d.sessao && d.sessaoResp !== d.sessao && (!pe || pe.sessao !== d.sessao) && idade < 6 * 3600e3) atender(uid, d);
+                if (idade < 3600e3) (d.relay || []).forEach(h => servirRelay(h, uid));
+            });
+            renderConexoes();
+        }, e => console.warn('p2p', e));
+    }
+    async function atender(uid, d) {
+        const velho = PEERS.get(uid); if (velho) fecharPeer(velho);
+        const pc = new RTCPeerConnection(ICE);
+        const pe = { uid, sessao: d.sessao, nome: d.nome || '', pc, dc: null, fila: [], enviando: false, estado: 'negociando', enviados: 0, relay: false };
+        PEERS.set(uid, pe);
+        pc.ondatachannel = ev => {
+            const dc = ev.channel; pe.dc = dc; dc.binaryType = 'arraybuffer'; dc.bufferedAmountLowThreshold = 512 * 1024;
+            dc.onopen = () => { pe.estado = 'conectado'; renderConexoes(); };
+            dc.onclose = () => { if (PEERS.get(uid) === pe) { pe.estado = 'desconectado'; renderConexoes(); } };
+            dc.onmessage = m => {
+                let o; try { o = JSON.parse(m.data); } catch (e) { return; }
+                if (o.t === 'pedir' && o.h) { if (!pe.fila.includes(o.h)) pe.fila.push(o.h); processarFila(pe); }
+            };
+            if (dc.readyState === 'open') dc.onopen();
+        };
+        pc.onconnectionstatechange = () => {
+            if (PEERS.get(uid) !== pe) return;
+            if (pc.connectionState === 'failed') pe.estado = 'falhou';
+            renderConexoes();
+        };
+        setTimeout(() => { if (PEERS.get(uid) === pe && pe.estado === 'negociando') { pe.estado = 'sem resposta'; renderConexoes(); } }, 45000);
+        renderConexoes();
+        try {
+            await pc.setRemoteDescription({ type: 'offer', sdp: d.offer });
+            await pc.setLocalDescription(await pc.createAnswer());
+            await esperarIce(pc, 4000);
+            if (PEERS.get(uid) !== pe) return;
+            await rP2P().doc(uid).update({ answer: pc.localDescription.sdp, sessaoResp: d.sessao });
+        } catch (e) { console.warn(e); pe.estado = 'erro'; renderConexoes(); }
+    }
+    const esperarBuffer = dc => new Promise(r => { const f = () => { dc.removeEventListener('bufferedamountlow', f); r(); }; dc.addEventListener('bufferedamountlow', f); setTimeout(f, 4000); });
+    async function processarFila(pe) {
+        if (pe.enviando) return; pe.enviando = true;
+        try {
+            while (pe.fila.length && pe.dc && pe.dc.readyState === 'open') {
+                const h = pe.fila.shift();
+                const reg = await idbGet('mestre', h).catch(() => null);
+                if (!reg) { pe.dc.send(JSON.stringify({ t: 'erro', h, msg: 'falta' })); continue; }
+                const buf = await reg.blob.arrayBuffer();
+                const mms = pe.pc.sctp && pe.pc.sctp.maxMessageSize;
+                const max = Math.min(65536, mms > 0 ? mms : 16384);
+                pe.dc.send(JSON.stringify({ t: 'ini', h, tam: buf.byteLength, mime: reg.mime || 'image/png' }));
+                for (let off = 0; off < buf.byteLength; off += max) {
+                    if (pe.dc.readyState !== 'open') throw new Error('canal fechado');
+                    if (pe.dc.bufferedAmount > 4 * 1024 * 1024) await esperarBuffer(pe.dc);
+                    pe.dc.send(buf.slice(off, off + max));
+                }
+                pe.dc.send(JSON.stringify({ t: 'fim', h }));
+                pe.enviados++; renderConexoes();
+            }
+        } catch (e) { console.warn(e); }
+        finally { pe.enviando = false; }
+    }
+    async function servirRelay(h, uid) {
+        const pe = PEERS.get(uid); if (pe) { pe.relay = true; }
+        if (RELAY_FEITO.has(h)) return;
+        RELAY_FEITO.add(h);
+        try {
+            const meta = await rRelay().doc(h).get();
+            if (meta.exists && meta.data().pronto) return;
+            const reg = await idbGet('mestre', h).catch(() => null);
+            if (!reg) { RELAY_FEITO.delete(h); return; }
+            const u8 = new Uint8Array(await reg.blob.arrayBuffer());
+            const n = Math.max(1, Math.ceil(u8.length / RELAY_PEDACO)), ts = Date.now();
+            for (let i = 0; i < n; i++) {
+                await rRelay().doc(h + '_' + i).set({ d: firebase.firestore.Blob.fromUint8Array(u8.subarray(i * RELAY_PEDACO, (i + 1) * RELAY_PEDACO)), h, i, ts });
+            }
+            await rRelay().doc(h).set({ n, tam: u8.length, mime: reg.mime || 'image/png', pronto: true, h, ts });
+            renderConexoes();
+        } catch (e) { console.warn('relay', e); RELAY_FEITO.delete(h); }
+    }
+    async function limparRelayAntigo() {
+        try {
+            const s = await rRelay().where('ts', '<', Date.now() - RELAY_VALIDADE).get();
+            const docs = []; s.forEach(d => docs.push(d.ref));
+            for (let i = 0; i < docs.length; i += 400) { const lote = db.batch(); docs.slice(i, i + 400).forEach(r => lote.delete(r)); await lote.commit(); }
+        } catch (e) { console.warn(e); }
+    }
+
+    // ======================================================================
+    // PAINEL LATERAL
+    // ======================================================================
+    const ABAS_MESTRE = [['cenas', 'Cenas'], ['camadas', 'Camadas'], ['casas', 'Casas'], ['marc', 'Marcadores'], ['conex', 'Conexões']];
+    const ABAS_JOG = [['mapa', 'Mapa']];
+    function abrirLado(aba) {
+        document.body.classList.add('lado-on'); $('b-lado').classList.add('on');
+        ABA = aba || ABA || (EH_MESTRE ? 'cenas' : 'mapa');
+        localStorage.setItem('vtt_lado', '1');
+        renderPainel(true); redesenhar();
+    }
+    function fecharLado() { document.body.classList.remove('lado-on'); $('b-lado').classList.remove('on'); localStorage.setItem('vtt_lado', '0'); redesenhar(); }
+
+    let painelPendente = false;
+    function renderPainel(forcar) {
+        if (!document.body.classList.contains('lado-on')) return;
+        const corpo = $('lado-corpo'), foco = document.activeElement;
+        if (!forcar && foco && corpo.contains(foco) && /INPUT|SELECT/.test(foco.tagName) && foco.type !== 'checkbox') { painelPendente = true; return; }
+        painelPendente = false;
+        const abas = EH_MESTRE ? ABAS_MESTRE : ABAS_JOG;
+        if (!abas.some(a => a[0] === ABA)) ABA = abas[0][0];
+        $('abas').innerHTML = abas.map(([k, n]) => `<button type="button" data-aba="${k}" class="${k === ABA ? 'on' : ''}">${n}</button>`).join('');
+        const rolagem = corpo.scrollTop;
+        corpo.innerHTML = ({ cenas: htmlCenas, camadas: htmlCamadas, casas: htmlCasas, marc: htmlMarc, conex: htmlConex, mapa: htmlMapaJog })[ABA]();
+        corpo.scrollTop = rolagem;
+        if (ABA === 'camadas') preencherArquivosPC();
+    }
+    $('lado-corpo').addEventListener('focusout', () => setTimeout(() => { if (painelPendente) renderPainel(); }, 0));
+
+    function htmlCenas() {
+        const c = cenaAtual(), g = grade(c);
+        let h = '<div class="sec-t">Cenas</div>';
+        const lista = cenasOrdenadas();
+        h += lista.length ? '<ul class="lista">' + lista.map(x => `<li class="${x.id === CENA_ID ? 'atual' : ''}"><button type="button" class="li-main" data-acao="ver-cena" data-id="${x.id}">${esc(x.nome || 'Cena')}${VTT.cenaAtiva === x.id ? '<span class="tag">JOGADORES</span>' : ''}</button><button type="button" class="ico" data-acao="ren-cena" data-id="${x.id}" title="Renomear">✎</button><button type="button" class="ico" data-acao="del-cena" data-id="${x.id}" title="Excluir">🗑</button></li>`).join('') + '</ul>'
+            : '<p class="dica">Nenhuma cena ainda.</p>';
+        h += '<button type="button" class="btn cheio" data-acao="nova-cena">＋ Nova cena</button>';
+        if (!c) return h;
+        h += `<button type="button" class="btn solido cheio" style="margin-top:6px" data-acao="levar" ${VTT.cenaAtiva === CENA_ID ? 'disabled' : ''}>📡 ${VTT.cenaAtiva === CENA_ID ? 'Os jogadores estão nesta cena' : 'Levar jogadores para esta cena'}</button>`;
+        h += `<div class="sec-t">Grade</div>
+            <p class="dica">Tamanho de um quadrado em pixels da imagem do mapa (ex.: 70, 100, 140). Ajuste o deslocamento até as linhas baterem com o desenho.</p>
+            <div class="grade2">
+                <div><label class="rot">Quadrado (px)</label><input class="campo" type="number" min="8" step="1" data-campo="grade.tam" value="${g.tam}"></div>
+                <div><label class="rot">Opacidade</label><input class="campo" type="number" min="0" max="1" step="0.05" data-campo="grade.alfa" value="${g.alfa}"></div>
+                <div><label class="rot">Deslocar X</label><input class="campo" type="number" step="1" data-campo="grade.ox" value="${g.ox}"></div>
+                <div><label class="rot">Deslocar Y</label><input class="campo" type="number" step="1" data-campo="grade.oy" value="${g.oy}"></div>
+            </div>
+            <div class="linha"><label class="chk" style="flex:1"><input type="checkbox" data-campo="grade.mostrar" ${g.mostrar ? 'checked' : ''}> Mostrar grade</label><input type="color" class="campo" data-campo="grade.cor" value="${esc(g.cor)}" title="Cor da grade"></div>
+            <label class="chk"><input type="checkbox" data-campo="grade.snap" ${g.snap ? 'checked' : ''}> Marcadores encaixam na grade</label>`;
+        return h;
+    }
+    function statusCamada(x) {
+        if (!x) return '<div class="st vaz">Vazia</div>';
+        const k = chaveCam(x), info = `${x.w || '?'}×${x.h || '?'} px${x.tam ? ' · ' + mb(x.tam) : ''}`;
+        if (x.tipo === 'url') return `<div class="st ${FALTA.has(k) ? 'mal' : 'ok'}">${FALTA.has(k) ? '⚠ Endereço não abriu' : '🔗 Endereço'} · ${info}<br><small>${esc(x.url)}</small></div>`;
+        if (FALTA.has(k)) return `<div class="st mal">⚠ ${esc(x.nome)} não está neste PC. Escolha o arquivo de novo.</div>`;
+        return `<div class="st ok">✓ ${esc(x.nome)} · ${info}</div>`;
+    }
+    function htmlCamadas() {
+        const c = cenaAtual();
+        if (!c) return '<p class="dica">Crie ou escolha uma cena primeiro.</p>';
+        const cams = c.camadas || {};
+        let h = `<div class="sec-t">Camadas de «${esc(c.nome)}»</div>`;
+        CAMADAS.forEach(([k, nome, desc]) => {
+            const x = cams[k];
+            h += `<div class="cam"><h4>${nome}</h4><p class="dica" style="margin:0">${desc}</p>${statusCamada(x)}
+                <div class="linha"><button type="button" class="btn mini" data-acao="arq" data-cam="${k}">📂 Arquivo</button><button type="button" class="btn mini" data-acao="url" data-cam="${k}">🔗 Endereço</button>${x ? `<button type="button" class="btn mini perigo" data-acao="rem-cam" data-cam="${k}" style="flex:none">✕</button>` : ''}</div></div>`;
+        });
+        h += `<div class="sec-t">Arquivos neste PC</div><p class="dica" id="arq-pc">…</p>
+            <p class="dica">Os originais ficam guardados só neste navegador. Mantenha o mapa aberto durante a sessão: é daqui que os jogadores recebem as imagens.</p>`;
+        return h;
+    }
+    async function preencherArquivosPC() {
+        const { todos, sobra } = await arquivosNestePC();
+        const el = $('arq-pc'); if (!el) return;
+        el.innerHTML = `${todos.length} arquivo(s) · ${mb(todos.reduce((a, r) => a + (r.tam || 0), 0))}` + (sobra.length ? ` · ${sobra.length} sem uso <button type="button" class="btn mini" data-acao="limpar-pc" style="margin-left:6px">Limpar</button>` : '');
+    }
+    function htmlCasas() {
+        const c = cenaAtual();
+        if (!c) return '<p class="dica">Crie ou escolha uma cena primeiro.</p>';
+        const casas = casasDe(c);
+        let h = `<div class="sec-t">Casas</div>
+            <p class="dica">Cada casa é um telhado que você abre para mostrar o interior. Desenhe clicando ponto a ponto (Enter fecha) ou arrastando um retângulo. Dois cliques numa casa abrem ou fecham o telhado.</p>
+            <button type="button" class="btn solido cheio" data-acao="desenhar">⌂ Desenhar casa</button>`;
+        h += casas.length ? '<ul class="lista" style="margin-top:8px">' + casas.map(x => `<li><button type="button" class="li-main" data-acao="foco-casa" data-id="${x.id}">${x.aberto ? '◌' : '⌂'} ${esc(x.nome || 'Casa')}<small>${x.aberto ? 'ABERTA' : 'FECHADA'}</small></button><button type="button" class="ico ${x.aberto ? 'on' : ''}" data-acao="alt-casa" data-id="${x.id}" title="${x.aberto ? 'Fechar telhado' : 'Abrir telhado'}">${x.aberto ? '◌' : '⌂'}</button><button type="button" class="ico" data-acao="ren-casa" data-id="${x.id}" title="Renomear">✎</button><button type="button" class="ico" data-acao="del-casa" data-id="${x.id}" title="Excluir">🗑</button></li>`).join('') + '</ul>'
+            + '<div class="linha"><button type="button" class="btn mini" data-acao="abrir-todas">Abrir todas</button><button type="button" class="btn mini" data-acao="fechar-todas">Fechar todas</button></div>'
+            : '<p class="dica" style="margin-top:8px">Nenhuma casa nesta cena.</p>';
+        h += `<div class="sec-t">Aparência</div>
+            <label class="chk"><input type="checkbox" data-acao="transl" ${TRANSL ? 'checked' : ''}> Telhados translúcidos para mim (os jogadores veem sólidos)</label>
+            <div class="linha"><span class="rot" style="flex:1;margin:0">Cor do telhado liso (sem imagem de telhados)</span><input type="color" class="campo" data-campo="corTelhado" value="${esc(c.corTelhado || '#3b2b24')}"></div>`;
+        return h;
+    }
+    function nomeDono(uid) {
+        if (!uid) return '';
+        const f = FICHAS_CAMP.filter(x => x.dono === uid && !x.isNpcAmeaca);
+        return f.length ? (f[0].nomeJogador || f.map(x => x.nome).join(', ')) : 'jogador';
+    }
+    function htmlMarc() {
+        const c = cenaAtual();
+        if (!c) return '<p class="dica">Crie ou escolha uma cena primeiro.</p>';
+        const lista = [...MARC.values()].sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt'));
+        let h = `<div class="sec-t">Marcadores</div>
+            <p class="dica">Círculo com cor e inicial. Arraste no mapa; dois cliques editam. Quem tem dono pode ser movido pelo jogador.</p>
+            <div class="linha" style="margin-top:0"><button type="button" class="btn" data-acao="novo-marc">＋ Marcador</button><button type="button" class="btn" data-acao="personas">＋ Personas</button></div>`;
+        h += lista.length ? '<ul class="lista" style="margin-top:8px">' + lista.map(m => `<li class="${m.id === SEL ? 'atual' : ''}"><span class="pino" style="background:${esc(m.cor)}"></span><button type="button" class="li-main" data-acao="foco-marc" data-id="${m.id}">${esc(m.nome || 'Marcador')}<small>${m.dono ? esc(nomeDono(m.dono)) : ''}</small></button><button type="button" class="ico ${m.oculto ? 'on' : ''}" data-acao="ocultar" data-id="${m.id}" title="${m.oculto ? 'Mostrar aos jogadores' : 'Ocultar dos jogadores'}">${m.oculto ? '🚫' : '👁'}</button><button type="button" class="ico" data-acao="edit-marc" data-id="${m.id}" title="Editar">✎</button></li>`).join('') + '</ul>'
+            : '<p class="dica" style="margin-top:8px">Nenhum marcador nesta cena.</p>';
+        return h;
+    }
+    function htmlConex() {
+        const jog = new Map();
+        FICHAS_CAMP.filter(f => !f.isNpcAmeaca && f.dono && f.dono !== USER.uid).forEach(f => {
+            const x = jog.get(f.dono) || { nomes: [], jogador: f.nomeJogador || '' }; x.nomes.push(f.nome || 'Persona'); jog.set(f.dono, x);
+        });
+        PEERS.forEach((pe, uid) => { if (!jog.has(uid)) jog.set(uid, { nomes: [pe.nome || 'Jogador'], jogador: '' }); });
+        let h = `<div class="sec-t">Jogadores</div>
+            <p class="dica">Os mapas vão do seu PC para o de cada jogador (P2P). Se a rede de alguém bloquear, o mapa vai pelo plano B (Firestore, apagado depois de 12 h).</p>`;
+        if (!jog.size) h += '<p class="dica">Nenhum jogador vinculado à campanha.</p>';
+        jog.forEach((x, uid) => {
+            const pe = PEERS.get(uid), est = pe ? pe.estado : 'offline';
+            const luz = est === 'conectado' ? 'ok' : (est === 'negociando' ? 'meio' : (est === 'offline' || est === 'desconectado' ? '' : 'mal'));
+            const rot = { conectado: 'conectado', negociando: 'conectando…', offline: 'fora do mapa', desconectado: 'saiu', falhou: 'P2P bloqueado', 'sem resposta': 'sem resposta', erro: 'erro' }[est] || est;
+            h += `<div class="conex"><span class="luz ${luz}"></span><b>${esc(x.jogador || x.nomes[0])}<small>${esc(x.nomes.join(', '))}</small></b><em>${rot}${pe && pe.relay ? ' · plano B' : ''}${pe && pe.enviados ? ' · ' + pe.enviados + ' enviado(s)' : ''}</em></div>`;
+        });
+        return h;
+    }
+    function htmlMapaJog() {
+        const c = cenaAtual();
+        let h = '<div class="sec-t">Mapa</div>';
+        if (!c) h += '<p class="dica">Nenhuma cena aberta pelo Mestre.</p>';
+        else {
+            h += `<p class="dica"><b>${esc(c.nome || 'Cena')}</b></p>`;
+            CAMADAS.forEach(([k, nome]) => {
+                const x = (c.camadas || {})[k]; if (!x) return;
+                const ch = chaveCam(x), p = x.hash && PEND.get(x.hash);
+                let st;
+                if (IMGS.has(ch)) st = '<span class="st ok">✓ recebido</span>';
+                else if (p && p.erro) st = '<span class="st mal">⚠ o Mestre não tem o arquivo</span>';
+                else if (p && p.recebido) st = `<span class="st">⏳ ${Math.floor(p.recebido / (p.tam || 1) * 100)}%</span>`;
+                else if (FALTA.has(ch)) st = '<span class="st mal">⚠ não abriu</span>';
+                else st = '<span class="st vaz">aguardando…</span>';
+                h += `<div class="conex"><b>${nome}<small>${x.tam ? mb(x.tam) : ''}</small></b>${st}</div>`;
+            });
+        }
+        const est = { conectado: 'conectado ao Mestre', negociando: 'conectando…', aguardando: 'aguardando o Mestre', off: 'parado' }[P2P.estado] || P2P.estado;
+        h += `<p class="dica">Conexão direta: ${est}${P2P.falhou ? ' (bloqueada pela rede, usando o plano B)' : ''}.</p>`;
+        h += `<div class="sec-t">Neste aparelho</div>
+            <label class="chk"><input type="checkbox" data-acao="guardar" ${GUARDAR ? 'checked' : ''}> Guardar os mapas desta campanha</label>
+            <p class="dica">Ligado: guarda só os mapas desta campanha e apaga ao abrir outra. Desligado: não guarda nada; o Mestre reenvia a cada sessão.</p>
+            <button type="button" class="btn cheio" data-acao="apagar-cache">Apagar mapas guardados</button>`;
+        return h;
+    }
+    function renderConexoes() { if (ABA === 'conex') renderPainel(); }
+
+    $('abas').addEventListener('click', e => { const b = e.target.closest('[data-aba]'); if (b) { ABA = b.dataset.aba; renderPainel(true); } });
+    $('lado-corpo').addEventListener('click', async e => {
+        const b = e.target.closest('[data-acao]'); if (!b || b.tagName === 'INPUT') return;
+        const id = b.dataset.id, a = b.dataset.acao;
+        if (a === 'ver-cena') verCena(id);
+        else if (a === 'ren-cena') renomearCena(id);
+        else if (a === 'del-cena') excluirCena(id);
+        else if (a === 'nova-cena') novaCena();
+        else if (a === 'levar') levarJogadores();
+        else if (a === 'arq') escolherArquivo(b.dataset.cam);
+        else if (a === 'url') camadaUrl(b.dataset.cam);
+        else if (a === 'rem-cam') removerCamada(b.dataset.cam);
+        else if (a === 'limpar-pc') limparNaoUsados();
+        else if (a === 'desenhar') { setFerr('casa'); if (innerWidth <= 760) fecharLado(); }
+        else if (a === 'alt-casa') { const x = casasDe(cenaAtual()).find(k => k.id === id); if (x) alternarCasa(id, !x.aberto); }
+        else if (a === 'foco-casa') { const x = casasDe(cenaAtual()).find(k => k.id === id); if (x) { const [cx, cy] = centro(x.pts); centrarEm(cx, cy); } }
+        else if (a === 'ren-casa') { const x = casasDe(cenaAtual()).find(k => k.id === id); const n = x && prompt('Nome da casa:', x.nome || ''); if (n) salvarCampoCena('casas.' + id + '.nome', n.trim()); }
+        else if (a === 'del-casa') { const x = casasDe(cenaAtual()).find(k => k.id === id); if (x && confirm(`Excluir a casa "${x.nome}"?`)) salvarCampoCena('casas.' + id, firebase.firestore.FieldValue.delete()); }
+        else if (a === 'abrir-todas') todasCasas(true);
+        else if (a === 'fechar-todas') todasCasas(false);
+        else if (a === 'novo-marc') abrirEditorMarc(null);
+        else if (a === 'personas') addPersonas();
+        else if (a === 'edit-marc') abrirEditorMarc(id);
+        else if (a === 'foco-marc') { const m = MARC.get(id); if (m) { SEL = id; centrarEm(m.x, m.y); renderPainel(); } }
+        else if (a === 'ocultar') { const m = MARC.get(id); if (m) rMarcs(CENA_ID).doc(id).update({ oculto: !m.oculto, ts: Date.now() }).catch(() => toast('Não foi possível mudar.')); }
+        else if (a === 'apagar-cache') { await apagarCache(); toast('Mapas guardados apagados deste aparelho.'); renderPainel(); }
+    });
+    $('lado-corpo').addEventListener('change', e => {
+        const el = e.target;
+        if (el.dataset.acao === 'transl') { TRANSL = el.checked; localStorage.setItem('vtt_translucido', TRANSL ? '1' : '0'); redesenhar(); return; }
+        if (el.dataset.acao === 'guardar') { GUARDAR = el.checked; localStorage.setItem('vtt_guardar', GUARDAR ? '1' : '0'); if (!GUARDAR) apagarCache(); return; }
+        const campo = el.dataset.campo; if (!campo) return;
+        let v = el.type === 'checkbox' ? el.checked : el.value;
+        if (el.type === 'number') { v = num(v, NaN); if (!isFinite(v)) return; if (campo === 'grade.tam') v = Math.max(8, v); if (campo === 'grade.alfa') v = clamp(v, 0, 1); }
+        salvarCampoCena(campo, v);
+    });
+
+    // ======================================================================
+    // CACHE DO JOGADOR
+    // ======================================================================
+    async function apagarCache(soOutras) {
+        try {
+            const todos = await idbAll('cache');
+            for (const r of todos) if (!soOutras || r.camp !== CODIGO) await idbDel('cache', r.hash);
+        } catch (e) { console.warn(e); }
+    }
+
+    // ======================================================================
+    // TROCA DE CENA
+    // ======================================================================
+    function verCena(id) {
+        id = id || null;
+        if (CENA_ID === id && (unsubMarc || !id)) { aoMudarCena(); return; }
+        CENA_ID = id; SEL = null; HOVER = null; RASC = null; RET = null; ARR = null; MARC.clear(); chaveEnq = null;
+        if (unsubMarc) { unsubMarc(); unsubMarc = null; }
+        if (!EH_MESTRE) {
+            if (unsubCena) { unsubCena(); unsubCena = null; }
+            CENAS.clear();
+            if (id) unsubCena = rCena(id).onSnapshot(s => { if (s.exists) CENAS.set(id, s.data()); else CENAS.delete(id); aoMudarCena(); }, e => console.warn('cena', e));
+        }
+        if (id) {
+            let q = rMarcs(id);
+            if (!EH_MESTRE) q = q.where('oculto', '==', false);
+            unsubMarc = q.onSnapshot(snap => {
+                MARC.clear(); snap.forEach(d => MARC.set(d.id, { id: d.id, ...d.data() }));
+                if (SEL && !MARC.has(SEL)) SEL = null;
+                redesenhar(); if (ABA === 'marc') renderPainel();
+            }, e => console.warn('marcadores', e));
+        }
+        aoMudarCena();
+    }
+    function aoMudarCena() {
+        const c = cenaAtual();
+        if (c) Object.values(c.camadas || {}).forEach(x => { if (x) garantirImagem(x); });
+        $('t-sub').textContent = (EH_MESTRE ? 'MAPA · MESTRE' : 'MAPA') + (c ? ' · ' + String(c.nome || '').toUpperCase() : '');
+        $('b-levar').classList.toggle('alerta', !!(EH_MESTRE && CENA_ID && VTT.cenaAtiva !== CENA_ID));
+        renderPainel(); redesenhar();
+    }
+
+    // ======================================================================
+    // ACESSO E INÍCIO
+    // ======================================================================
+    auth.onAuthStateChanged(async user => {
+        if (!user) { bloquear('Faça login pelo Hub para abrir o mapa.'); return; }
+        USER = user;
+        if (!CODIGO) { mostrarSeletor(); return; }
+        try { await iniciar(); }
+        catch (e) { if (e && e.silencioso) return; console.error(e); bloquear('Não foi possível abrir o mapa agora. Tente recarregar a página.'); }
+    });
+
+    async function mostrarSeletor() {
+        const itens = new Map();
+        try {
+            const fs = await db.collection('fichas').where('dono', '==', USER.uid).get();
+            fs.forEach(d => { const f = d.data(); if (f.campanhaId && !f.isNpcAmeaca) { const cod = String(f.campanhaId).toUpperCase(); if (!itens.has(cod)) itens.set(cod, { cod, nome: f.campanhaOculta ? 'Campanha ' + cod : (f.campanhaNome || cod), papel: 'JOGADOR' }); } });
+        } catch (e) { console.warn(e); }
+        try {
+            const cs = await db.collection('campanhas').where('dono', '==', USER.uid).get();
+            cs.forEach(d => { const c = d.data(); if (c.codigo) itens.set(c.codigo, { cod: c.codigo, nome: c.nome || c.codigo, papel: 'MESTRE' }); });
+        } catch (e) { console.warn(e); }
+        bloquear(itens.size ? 'Escolha a campanha:' : 'Você ainda não está em nenhuma campanha. Vincule uma persona pelo Hub.');
+        $('sel-lista').innerHTML = [...itens.values()].map(x => `<a href="vtt.html?campanha=${encodeURIComponent(x.cod)}">${esc(x.nome)}<small>${x.papel}</small></a>`).join('');
+    }
+
+    async function iniciar() {
+        const perspSim = localStorage.getItem('arquivo_perspectiva_sim') || 'padrao';
+        const email = (USER.email || '').toLowerCase();
+        try {
+            const snap = await db.collection('campanhas').where('codigo', '==', CODIGO).get();
+            if (!snap.empty) CAMP = { id: snap.docs[0].id, ...snap.docs[0].data() };
+        } catch (e) { /* jogadores podem não ter leitura de campanhas */ }
+        EH_MESTRE = !!CAMP && perspSim !== 'admin' && perspSim !== 'jogador' && (CAMP.dono === USER.uid || (email === SUPER_ADMIN && perspSim === 'padrao'));
+        document.body.classList.toggle('mestre', EH_MESTRE);
+        if (EH_MESTRE) await iniciarMestre(); else await iniciarJogador();
+        document.body.classList.remove('carregando');
+        if (localStorage.getItem('vtt_lado') !== '0' && innerWidth > 760) abrirLado(); else { ABA = EH_MESTRE ? 'cenas' : 'mapa'; }
+        redesenhar();
+    }
+
+    async function iniciarMestre() {
+        $('t-camp').textContent = CAMP.nome || CODIGO;
+        document.title = 'Mapa — ' + (CAMP.nome || CODIGO);
+        $('b-mesa').href = 'mesa.html?campanha=' + encodeURIComponent(CODIGO);
+        const v0 = await rVtt().get().catch(() => null);
+        if (v0 && v0.exists) { VTT = v0.data(); }
+        const fs = await db.collection('fichas').where('campanhaId', '==', CODIGO).get();
+        FICHAS_CAMP = []; fs.forEach(d => FICHAS_CAMP.push({ id: d.id, ...d.data() }));
+        const jogadoresDe = () => [...new Set(FICHAS_CAMP.filter(f => !f.isNpcAmeaca && f.dono).map(f => f.dono))].sort();
+        await rVtt().set({ dono: CAMP.dono, campId: CAMP.id, codigo: CODIGO, jogadores: jogadoresDe() }, { merge: true });
+
+        db.collection('fichas').where('campanhaId', '==', CODIGO).onSnapshot(snap => {
+            FICHAS_CAMP = []; snap.forEach(d => FICHAS_CAMP.push({ id: d.id, ...d.data() }));
+            const jog = jogadoresDe();
+            if (VTT_OK && JSON.stringify(jog) !== JSON.stringify((VTT.jogadores || []).slice().sort())) rVtt().set({ jogadores: jog }, { merge: true }).catch(e => console.warn(e));
+            if (ABA === 'conex' || ABA === 'marc') renderPainel();
+        }, e => console.warn(e));
+
+        let primeiraCena = true;
+        rVtt().onSnapshot(s => {
+            VTT = s.exists ? s.data() : {}; VTT_OK = true;
+            if (!primeiraCena) aoMudarCena();
+        }, e => console.warn(e));
+        rCenas().onSnapshot(snap => {
+            CENAS.clear(); snap.forEach(d => CENAS.set(d.id, d.data()));
+            if (primeiraCena || !CENA_ID || !CENAS.has(CENA_ID)) {
+                primeiraCena = false;
+                const lista = cenasOrdenadas();
+                const alvo = (CENA_ID && CENAS.has(CENA_ID)) ? CENA_ID : (VTT.cenaAtiva && CENAS.has(VTT.cenaAtiva) ? VTT.cenaAtiva : (lista[0] ? lista[0].id : null));
+                verCena(alvo);
+            } else aoMudarCena();
+        }, e => { console.warn(e); toast('Sem permissão para as cenas. Confira as regras do Firestore.', 6000); });
+        ouvirP2P();
+        limparRelayAntigo();
+    }
+
+    async function iniciarJogador() {
+        const fs = await db.collection('fichas').where('dono', '==', USER.uid).get();
+        const minhas = []; fs.forEach(d => { const f = d.data(); if (String(f.campanhaId || '').toUpperCase() === CODIGO && !f.isNpcAmeaca) minhas.push(f); });
+        if (!minhas.length) { bloquear('Você não tem nenhuma persona nesta campanha.'); throw Object.assign(new Error('sem acesso'), { silencioso: true }); }
+        const f = minhas[0];
+        NOME_JOG = f.nomeJogador || f.nome || 'Jogador';
+        const nomeCamp = f.campanhaOculta ? 'Campanha' : (f.campanhaNome || CODIGO);
+        $('t-camp').textContent = nomeCamp; document.title = 'Mapa — ' + nomeCamp;
+        await apagarCache(true);          // só a campanha atual fica guardada
+        if (!GUARDAR) await apagarCache();
+        const ouvir = () => rVtt().onSnapshot(s => {
+            VTT = s.exists ? s.data() : {}; VTT_OK = s.exists;
+            if ((VTT.cenaAtiva || null) !== CENA_ID) verCena(VTT.cenaAtiva || null); else aoMudarCena();
+        }, e => { console.warn(e); VTT_OK = false; redesenhar(); setTimeout(ouvir, 15000); });
+        ouvir();
+    }
+
+    // ======================================================================
+    // BOTÕES DO TOPO
+    // ======================================================================
+    $('f-mover').onclick = () => setFerr('mover');
+    $('f-casa').onclick = () => setFerr(FERR === 'casa' ? 'mover' : 'casa');
+    $('b-vista').onclick = () => { VER_JOG = !VER_JOG; $('b-vista').classList.toggle('on', VER_JOG); if (VER_JOG && FERR === 'casa') setFerr('mover'); redesenhar(); };
+    $('b-levar').onclick = levarJogadores;
+    $('b-enq').onclick = () => enquadrar();
+    $('b-meu').onclick = () => { const m = [...MARC.values()].find(x => x.dono === (USER && USER.uid)); if (m) { SEL = m.id; centrarEm(m.x, m.y); } else toast('Você ainda não tem marcador nesta cena.'); };
+    $('b-lado').onclick = () => document.body.classList.contains('lado-on') ? fecharLado() : abrirLado();
+    $('vazio-btn').onclick = novaCena;
+    $('z-mais').onclick = () => zoomEm(cv.clientWidth / 2, cv.clientHeight / 2, 1.25);
+    $('z-menos').onclick = () => zoomEm(cv.clientWidth / 2, cv.clientHeight / 2, 0.8);
+    function aplicarTema(escuro) {
+        document.body.classList.toggle('tema-escuro', escuro); document.documentElement.classList.remove('pre-escuro');
+        document.querySelector('meta[name=theme-color]').content = escuro ? '#121212' : '#dcd7cb';
+    }
+    $('b-tema').onclick = () => { const escuro = !document.body.classList.contains('tema-escuro'); localStorage.setItem('temaFichaAmeaca', escuro ? 'escuro' : 'claro'); aplicarTema(escuro); };
+    aplicarTema(localStorage.getItem('temaFichaAmeaca') === 'escuro');
+})();
+</script>
+</body>
+</html>
