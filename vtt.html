@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>A.R.Q.U.I.V.O. — Mapa</title>
+    <title>A.R.Q.U.I.V.O. — VTT</title>
     <meta name="theme-color" content="#dcd7cb">
 
     <script>
@@ -248,6 +248,31 @@
         .trava.on { display: flex; }
         .trava button { background: #fff; color: #b3121a; border: none; border-radius: 3px; padding: 6px 10px; font: 900 11px 'Inter', sans-serif; cursor: pointer; letter-spacing: .06em; }
         @keyframes pisca { 50% { box-shadow: 0 0 0 3px rgba(255,255,255,.85), 0 0 26px 6px rgba(255,40,40,.85); } }
+
+        /* VTT aberto/fechado para os jogadores */
+        #b-aberto { font-weight: 900; }
+        #b-aberto.fechado { background: #b3121a !important; color: #fff !important; border-color: #b3121a !important; }
+        #b-aberto.aberto { background: #2f7d43 !important; color: #fff !important; border-color: #2f7d43 !important; }
+        .fechado-jog { position: absolute; inset: 0; z-index: 9; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: radial-gradient(ellipse at center, #1a1714 0%, #050505 75%); color: #e9e2d3; text-align: center; padding: 20px; }
+        .fechado-jog.on { display: flex; }
+        .fechado-jog b { font: 900 22px 'Crimson Text', serif; letter-spacing: .14em; }
+        .fechado-jog span { font: 13px 'Special Elite', monospace; opacity: .75; max-width: 420px; }
+        /* documentos */
+        .doc-it { display: flex; align-items: center; gap: 6px; padding: 7px 0; border-bottom: 1px dotted var(--card-border); }
+        .doc-it .nm { flex: 1; min-width: 0; font: 700 12px 'Inter', sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .doc-it .nm small { display: block; font: 400 10px 'Inter', sans-serif; opacity: .65; }
+        .docv { position: fixed; inset: 0; z-index: 140; background: rgba(0,0,0,.78); display: none; align-items: center; justify-content: center; padding: 18px; }
+        .docv.on { display: flex; }
+        .docv-caixa { width: min(860px, 100%); max-height: 94vh; display: flex; flex-direction: column; background: #efe8d8; color: #1b1712; border: 1px solid #1b1712; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+        .docv-caixa > header { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: #1b1712; color: #efe8d8; font: 900 12px 'Inter', sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+        .docv-caixa > header b { flex: 1; }
+        .docv-caixa > header button { background: transparent; color: inherit; border: 1px solid rgba(255,255,255,.4); padding: 4px 9px; cursor: pointer; font: 900 10px 'Inter', sans-serif; letter-spacing: .06em; }
+        .docv-corpo { overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+        .docv-corpo img { max-width: 100%; max-height: 72vh; object-fit: contain; box-shadow: 0 3px 14px rgba(0,0,0,.35); }
+        .docv-corpo iframe { width: 100%; height: 72vh; border: none; background: #fff; }
+        .docv-corpo .txt { align-self: stretch; white-space: pre-wrap; font: 15px/1.55 'Special Elite', 'Courier Prime', monospace; }
+        .docv-quem { font: 11px 'Inter', sans-serif; opacity: .7; }
+        .luz-efs { display: flex; flex-wrap: wrap; gap: 4px; }
         body.camera { --topo: 0px; }
         body.camera .vtt-top, body.camera .ferr, body.camera .sub, body.camera .hud, body.camera .zoom, body.camera .lado, body.camera .bolhas, body.camera .menu, body.camera .tut { display: none !important; }
         body.camera #palco { right: 0 !important; }
@@ -294,8 +319,9 @@
 
 <header class="vtt-top">
     <a href="index.html" class="mt-voltar" title="Voltar ao Hub">↩<span class="txt"> HUB</span></a>
-    <div class="mt-titulo"><small id="t-sub">MAPA</small><b id="t-camp">—</b></div>
+    <div class="mt-titulo"><small id="t-sub">VTT</small><b id="t-camp">—</b></div>
     <div class="mt-ferr">
+        <button type="button" class="mt-btn so-mestre" id="b-aberto" title="Abrir ou fechar o VTT para os jogadores (fechado: eles não veem nada enquanto você prepara)">🔒<span class="txt"> Fechado</span></button>
         <button type="button" class="mt-btn so-mestre" id="b-vista" title="Ver o mapa exatamente como os jogadores veem">👁<span class="txt"> Visão do jogador</span></button>
         <button type="button" class="mt-btn so-mestre" id="b-levar" title="Levar os jogadores para a cena que você está vendo">📡<span class="txt"> Levar jogadores</span></button>
         <button type="button" class="mt-btn so-mestre" id="b-camera" title="Abrir a câmera dos jogadores: uma janela para a outra tela, na visão de jogador, seguindo a sua câmera">🎥<span class="txt"> Câmera</span></button>
@@ -320,6 +346,7 @@
         <button type="button" data-f="area" title="Área de efeito: círculo, cone, linha ou quadrado (A)">💥<kbd>A</kbd></button>
         <hr class="so-mestre">
         <button type="button" class="so-mestre" data-f="nevoa" title="Névoa: revelar ou cobrir partes do mapa (N)">🌫<kbd>N</kbd></button>
+        <button type="button" class="so-mestre" data-f="fumaca" title="Fumaça / névoa de verdade: nuvens animadas que a luz atravessa e que escondem tokens (M)">💨<kbd>M</kbd></button>
         <button type="button" class="so-mestre" data-f="parede" title="Paredes e portas (W)">🧱<kbd>W</kbd></button>
         <button type="button" class="so-mestre" data-f="luz" title="Luzes (L)">💡<kbd>L</kbd></button>
         <button type="button" class="so-mestre" data-f="casa" title="Casas com telhado (C)">⌂<kbd>C</kbd></button>
@@ -336,6 +363,7 @@
     <div class="bolhas" id="bolhas"></div>
     <div class="bolha-ed" id="bolha-ed"><b id="bolha-rot"></b><input id="bolha-val" autocomplete="off" placeholder="12 ou +3 ou -2"></div>
     <div class="trava" id="trava">🔒 CÂMERA DOS JOGADORES TRAVADA — eles não estão vendo o que você faz <button type="button" id="trava-sair">DESTRAVAR</button></div>
+    <div class="fechado-jog" id="fechado-jog"><b>🔒 MESA FECHADA</b><span>O Mestre ainda está preparando a cena. Quando ele abrir, o mapa aparece aqui sozinho.</span></div>
     <div class="zoom"><button type="button" id="z-mais" title="Aproximar">+</button><button type="button" id="z-menos" title="Afastar">−</button></div>
 </main>
 
@@ -382,10 +410,12 @@
                 <div><label class="rot" for="tk-luzr">Luz fraca (m)</label><input class="campo" type="number" min="0" step="0.5" id="tk-luzr"></div>
                 <div><label class="rot" for="tk-luzc">Tipo de luz</label><select class="campo" id="tk-luzc"><option value="360">Em volta (tocha, lampião)</option><option value="cone">Lanterna (cone)</option></select></div>
                 <div><label class="rot" for="tk-luza">Abertura da lanterna (°)</label><input class="campo" type="number" min="10" max="180" step="5" id="tk-luza"></div>
+                <div><label class="rot" for="tk-luzcor">Cor da luz</label><input class="campo" type="color" id="tk-luzcor"></div>
+                <div><label class="rot" for="tk-luzef">Efeito</label><select class="campo" id="tk-luzef"></select></div>
                 <div><label class="rot" for="tk-vis">Alcance da visão (m, 0 = sem limite)</label><input class="campo" type="number" min="0" step="0.5" id="tk-vis"></div>
                 <div><label class="rot" for="tk-esc">Enxerga no escuro (m, em volta)</label><input class="campo" type="number" min="0" step="0.5" id="tk-esc"></div>
             </div>
-            <p class="dica" style="margin:0">A lanterna gira pela alça 🔦 do token selecionado (ou Q/E), sem girar o token. A luz só faz diferença no ambiente <b>Escuro</b>.</p>
+            <p class="dica" style="margin:0">A lanterna gira pela alça 🔦 do token selecionado, por Q/E ou <b>rodando o scroll enquanto arrasta o token</b>. <b>O</b> liga/desliga a luz. A luz só faz diferença no ambiente <b>Escuro</b>.</p>
             </div>
         </div>
         <footer><button type="button" class="btn perigo" id="tk-del">Excluir</button><span class="esp"></span><button type="button" class="btn" id="tk-cancel">Cancelar</button><button type="button" class="btn solido" id="tk-ok">Salvar</button></footer>
@@ -393,7 +423,43 @@
 </div>
 
 <div class="menu" id="menu"></div>
-<div class="bloqueio" id="bloqueio"><h2>MAPA</h2><p id="bloqueio-txt">Carregando…</p><div class="sel-lista" id="sel-lista"></div><a href="index.html" class="mt-voltar">↩ VOLTAR AO HUB</a></div>
+
+<div class="docv" id="docv"><div class="docv-caixa">
+    <header><b id="docv-t">Documento</b><button type="button" id="docv-mostrar" title="Mostrar este documento na tela de todos">📣 Mostrar a todos</button><button type="button" id="docv-x">✕ Fechar</button></header>
+    <div class="docv-corpo" id="docv-corpo"></div>
+</div></div>
+
+<div class="modal" id="m-doc">
+    <div class="modal-caixa">
+        <header>Documento</header>
+        <div class="corpo">
+            <div><label class="rot" for="doc-nome">Nome</label><input class="campo" id="doc-nome" maxlength="80" placeholder="Carta do zelador, Recorte de jornal…"></div>
+            <div><span class="rot">Arquivo (imagem ou PDF, opcional)</span><div class="linha" style="margin:0"><button type="button" class="btn" id="doc-arq">📂 Escolher</button><button type="button" class="btn" id="doc-semarq">Sem arquivo</button><span class="dica" id="doc-arq-nome" style="margin:0">—</span></div></div>
+            <div><label class="rot" for="doc-txt">Texto (aparece no documento e na ficha)</label><textarea class="campo" id="doc-txt" rows="6" placeholder="Transcrição, anotações, pistas…"></textarea></div>
+            <div><label class="rot" for="doc-dono">Com quem está</label><select class="campo" id="doc-dono"></select></div>
+            <label class="chk"><input type="checkbox" id="doc-pub"> Todos os jogadores veem na lista de documentos</label>
+            <p class="dica" style="margin:0">Entregue a uma persona: o documento entra no <b>inventário da ficha</b> dela e o jogador pode passar para outra pessoa (pelo VTT ou pela ficha).</p>
+        </div>
+        <footer><button type="button" class="btn perigo" id="doc-del">Excluir</button><span class="esp"></span><button type="button" class="btn" id="doc-cancel">Cancelar</button><button type="button" class="btn solido" id="doc-ok">Salvar</button></footer>
+    </div>
+</div>
+
+<div class="modal" id="m-luz">
+    <div class="modal-caixa">
+        <header>Luz</header>
+        <div class="corpo">
+            <div class="grade2">
+                <div><label class="rot" for="lz-forte">Luz forte (m)</label><input class="campo" type="number" min="0" step="0.5" id="lz-forte"></div>
+                <div><label class="rot" for="lz-fraca">Luz fraca (m)</label><input class="campo" type="number" min="0" step="0.5" id="lz-fraca"></div>
+            </div>
+            <div><span class="rot">Cor da luz</span><div class="linha" style="margin:0"><input type="color" class="campo" id="lz-cor"><div class="cores luz-efs" id="lz-cores"></div></div></div>
+            <div><label class="rot" for="lz-ef">Efeito</label><select class="campo" id="lz-ef"></select></div>
+            <label class="chk"><input type="checkbox" id="lz-off"> Apagada</label>
+        </div>
+        <footer><button type="button" class="btn perigo" id="lz-del">Excluir</button><span class="esp"></span><button type="button" class="btn" id="lz-cancel">Cancelar</button><button type="button" class="btn solido" id="lz-ok">Salvar</button></footer>
+    </div>
+</div>
+<div class="bloqueio" id="bloqueio"><h2>VTT</h2><p id="bloqueio-txt">Carregando…</p><div class="sel-lista" id="sel-lista"></div><a href="index.html" class="mt-voltar">↩ VOLTAR AO HUB</a></div>
 <div class="toast" id="toast"></div>
 <div class="tut" id="tut"><div class="tut-luz" id="tut-luz"></div>
     <div class="tut-card" id="tut-card"><div class="tut-cab"><b id="tut-t"></b><span id="tut-n"></span></div><p id="tut-p"></p>
@@ -463,7 +529,8 @@
     // ESTADO
     // ======================================================================
     let USER = null, CAMP = null, VTT = {}, EH_MESTRE = false, VER_JOG = false, VTT_OK = false;
-    let CAMERA = false;              // janela "câmera dos jogadores" (vtt.html?camera=1)
+    let CAMERA = false;
+    let FECHADO = false;             // jogador: o Mestre ainda não abriu o VTT              // janela "câmera dos jogadores" (vtt.html?camera=1)
     let NOME_JOG = '';
     const CENAS = new Map();         // id -> dados (mestre: todas; jogador: só a ativa)
     let CENA_ID = null;              // cena na tela
@@ -488,7 +555,8 @@
         area: { forma: 'circulo', cor: '#e0a020' },
         nevoa: { modo: 'revelar', forma: 'ret', raio: 2 },
         parede: { modo: 'parede' },
-        luz: { forte: 6, fraca: 12 }
+        luz: { forte: 6, fraca: 12, cor: '#ffae5c', efeito: '' },
+        fumaca: { forma: 'pincel', raio: 3, dens: .7, cor: '#9aa0a6', vento: 1 }
     }, (() => { try { return JSON.parse(localStorage.getItem('vtt_opc') || '{}'); } catch (e) { return {}; } })());
     const salvarOpc = () => { try { localStorage.setItem('vtt_opc', JSON.stringify(OPC)); } catch (e) {} };
 
@@ -500,6 +568,7 @@
     const rP2P = () => rVtt().collection('p2p');
     const rRelay = () => rVtt().collection('relay');
     const rAoVivo = () => rVtt().collection('aovivo');
+    const rDocs = () => rVtt().collection('docs');
     const refDe = k => k[0] === 'm' ? rToks(CENA_ID).doc(k.slice(2)) : rObjs(CENA_ID).doc(k.slice(2));
     const itemDe = k => k[0] === 'm' ? TOK.get(k.slice(2)) : OBJ.get(k.slice(2));
 
@@ -560,6 +629,30 @@
     const casasDe = c => Object.entries((c && c.casas) || {}).map(([id, v]) => ({ id, ...v }))
         .filter(k => Array.isArray(k.pts) && k.pts.length >= 6).sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt', { numeric: true }));
     const cenasOrdenadas = () => [...CENAS.entries()].map(([id, v]) => ({ id, ...v })).sort((a, b) => num(a.ordem) - num(b.ordem));
+    // ---------- efeitos de luz: calculados pelo relógio, então todo mundo vê igual sem trocar mensagens ----------
+    const COR_LUZ = '#ffae5c';
+    const CORES_LUZ = ['#ffae5c', '#ffe7b3', '#ffffff', '#9fd0ff', '#7dff9a', '#ff5a4a', '#c08cff', '#ffd23f'];
+    const EFEITOS_LUZ = [['', 'Constante'], ['piscar', 'Tremulando (vela, tocha, fogo)'], ['falhar', 'Falhando (lâmpada ou lanterna com mau contato)'], ['pulsar', 'Pulsando devagar (alarme, magia)'], ['estrobo', 'Estroboscópio (pisca rápido)']];
+    const h01 = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+    const sem = s => { let h = 7; for (const ch of String(s || '')) h = (h * 31 + ch.charCodeAt(0)) % 100000; return h; };
+    function ruido1(x) { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return h01(i) * (1 - u) + h01(i + 1) * u; }
+    function fatorLuz(ef, id, t) {
+        if (!ef) return 1;
+        const s = sem(id) * .013; t = t === undefined ? Date.now() / 1000 : t;
+        if (ef === 'piscar') return clamp(.74 + .16 * ruido1(t * 6 + s) + .1 * ruido1(t * 17 + s * 3) - .07 * Math.max(0, Math.sin(t * 1.3 + s)), .45, 1);
+        if (ef === 'pulsar') return .55 + .45 * (.5 + .5 * Math.sin(t * 2.2 + s));
+        if (ef === 'estrobo') return (Math.floor(t * 8 + s) % 2) ? 1 : .04;
+        if (ef === 'falhar') {
+            const ciclo = Math.floor(t / 2.6 + s), dentro = (t / 2.6 + s) - ciclo;
+            if (h01(ciclo) > .45 || dentro > .55) return 1;                     // a maior parte do tempo acesa
+            const q = Math.floor(t * 13 + s);
+            return h01(q * 1.7) < .5 ? .03 + h01(q) * .12 : .75 + h01(q + 9) * .25;
+        }
+        return 1;
+    }
+    // animações neste aparelho: 'alta', 'eco' (menos quadros, para celular) ou 'off' (luzes constantes, fumaça parada)
+    let ANIMQ = ['alta', 'eco', 'off'].includes(localStorage.getItem('vtt_anim')) ? localStorage.getItem('vtt_anim') : ((window.matchMedia && matchMedia('(pointer: coarse)').matches) ? 'eco' : 'alta');
+    const multLuz = (l, t) => ANIMQ === 'off' ? 1 : fatorLuz(l.ef, l.id, t);
     const objsDe = tipo => [...OBJ.values()].filter(o => o.tipo === tipo);
 
     function dentro(pts, x, y) {
@@ -1090,11 +1183,16 @@
         objsDe('desenho').sort((a, b) => num(a.ordem) - num(b.ordem)).forEach(o => desenharDesenho(o));
         objsDe('area').sort((a, b) => num(a.ordem) - num(b.ordem)).forEach(o => desenharArea(o));
 
-        // luz dinâmica e névoa (calculadas só quando algo muda)
+        // fumaça, luz dinâmica e névoa (a parte pesada só quando algo muda; luzes com efeito são remontadas a cada quadro)
+        if (FUM.versao !== objV || FUM.cena !== CENA_ID) calcFumaca(c);
         if (ESC.versao !== escV || ESC.cena !== CENA_ID) {
             const agora = performance.now();
             if (agora - ESC.ultimo > 45 || ESC.cena !== CENA_ID) { calcEscuridao(c); ESC.versao = escV; ESC.cena = CENA_ID; ESC.ultimo = agora; }
             else setTimeout(redesenhar, 50);
+        } else if (ESC.ativo && ESC.anim.length && performance.now() - ESC.ultComp > (ANIMQ === 'eco' ? 150 : 70)) {
+            // só remonta se alguma luz mudou de intensidade (lâmpada "falhando" passa a maior parte do tempo acesa)
+            const agora = Date.now() / 1000, ms = ESC.anim.map(a => multLuz(a.l, agora).toFixed(2)).join();
+            if (ms !== ESC.mults) { ESC.mults = ms; comporEscuridao(c); }
         }
 
         // 6) tokens (com escuridão ativa eles vão por cima dela, no passo 8)
@@ -1114,7 +1212,12 @@
         // 8) escuridão: luz dinâmica + névoa
         if (ESC.ativo) {
             ctx.save();
-            if (ESC.temCor) { ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = .55; ctx.drawImage(ESC.cor, 0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
+            if (ESC.temCor) {
+                ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = .55; ctx.drawImage(ESC.cor, 0, 0, W, H);
+                // luzes coloridas (fora a cor padrão) tingem o chão de verdade
+                if (ESC.temCorX) { ctx.globalCompositeOperation = 'color'; ctx.globalAlpha = .32; ctx.drawImage(ESC.corX, 0, 0, W, H); }
+                ctx.globalCompositeOperation = 'source-over';
+            }
             ctx.globalAlpha = jog ? 1 : .5; ctx.drawImage(ESC.cv, 0, 0, W, H);
             ctx.restore();
             // tokens por cima do escuro: o seu (e, para o Mestre, todos) inteiro; os outros com a luz que recebem
@@ -1125,6 +1228,9 @@
                 ctx.save(); ctx.globalAlpha = Math.min(1, n * 1.15); desenharToken(t, g, jog, ini); ctx.restore();
             });
         }
+
+        // 8b) fumaça por cima de tudo
+        desenharFumaca(c, jog);
 
         // 9) guias do Mestre
         if (!jog) desenharGuias(c, casas);
@@ -1138,7 +1244,11 @@
         renderHud(ini);
         renderBolhas();
         if (EH_MESTRE && !CAMERA) enviarCamera();
+        // animação: fumaça e luzes que piscam
+        if (ANIMQ !== 'off' && (FUM.tem || (ESC.ativo && ESC.anim.length)) && !document.hidden && !ANIM_T) ANIM_T = setTimeout(() => { ANIM_T = null; redesenhar(); }, ANIMQ === 'eco' ? 120 : 50);
     }
+    let ANIM_T = null;
+    let objV = 0;      // muda a cada alteração dos objetos da cena (fumaça)
 
     // ---------- objetos soltos (imagens) ----------
     function desenharProp(o) {
@@ -1344,8 +1454,9 @@
                 ctx.strokeStyle = 'rgba(255,220,120,.45)'; ctx.beginPath(); ctx.arc(x, y, m2px(o.fraca), 0, Math.PI * 2); ctx.stroke();
                 ctx.setLineDash([]);
             }
-            ctx.beginPath(); ctx.arc(x, y, 9 / z, 0, Math.PI * 2); ctx.fillStyle = '#ffd86b'; ctx.fill();
-            ctx.lineWidth = 2 / z; ctx.strokeStyle = SEL.has('o:' + o.id) ? '#fff' : '#7a5a00'; ctx.stroke();
+            ctx.beginPath(); ctx.arc(x, y, 9 / z, 0, Math.PI * 2); ctx.fillStyle = o.off ? '#333' : (o.cor || '#ffd86b'); ctx.fill();
+            ctx.lineWidth = 2 / z; ctx.strokeStyle = SEL.has('o:' + o.id) ? '#fff' : (o.off ? '#888' : '#7a5a00'); ctx.stroke();
+            if (o.efeito) { ctx.fillStyle = '#111'; ctx.font = `900 ${12 / z}px Inter, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('~', x, y); }
             ctx.restore();
         });
     }
@@ -1436,10 +1547,17 @@
         if (PREV) {
             if (PREV.tipo === 'desenho') desenharDesenho(PREV, true);
             else if (PREV.tipo === 'area') desenharArea(PREV, true);
-            else if (PREV.tipo === 'pincel-nevoa') {
-                ctx.save(); ctx.strokeStyle = 'rgba(154,208,255,.55)'; ctx.lineWidth = PREV.raio * 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            else if (PREV.tipo === 'fumaca-circ') {
+                ctx.save(); ctx.fillStyle = 'rgba(200,205,210,.35)'; ctx.strokeStyle = 'rgba(230,235,240,.9)'; ctx.lineWidth = 1.5 / z; ctx.setLineDash([6 / z, 4 / z]);
+                ctx.beginPath(); ctx.arc(PREV.x, PREV.y, Math.max(1, PREV.r), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+            }
+            else if (PREV.tipo === 'pincel-nevoa' || PREV.tipo === 'pincel-fumaca') {
+                ctx.save(); ctx.strokeStyle = PREV.tipo === 'pincel-fumaca' ? 'rgba(200,205,210,.45)' : 'rgba(154,208,255,.55)'; ctx.lineWidth = PREV.raio * 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
                 ctx.beginPath(); ctx.moveTo(PREV.pts[0], PREV.pts[1]); for (let i = 2; i < PREV.pts.length; i += 2) ctx.lineTo(PREV.pts[i], PREV.pts[i + 1]); if (PREV.pts.length === 2) ctx.lineTo(PREV.pts[0] + .01, PREV.pts[1]); ctx.stroke(); ctx.restore();
             }
+        }
+        if (FERR === 'fumaca' && OPC.fumaca.forma !== 'circulo' && MOUSE && !PREV) {
+            ctx.save(); ctx.strokeStyle = OPC.fumaca.forma === 'apagar' ? 'rgba(255,120,120,.9)' : 'rgba(220,225,230,.85)'; ctx.lineWidth = 1.5 / z; ctx.beginPath(); ctx.arc(MOUSE.x, MOUSE.y, OPC.fumaca.forma === 'apagar' ? 8 / z : num(OPC.fumaca.raio, 3) * grade(c).tam / 2, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
         }
         if (FERR === 'nevoa' && OPC.nevoa.forma === 'pincel' && MOUSE && !PREV) {
             ctx.save(); ctx.strokeStyle = 'rgba(154,208,255,.8)'; ctx.lineWidth = 1.5 / z; ctx.beginPath(); ctx.arc(MOUSE.x, MOUSE.y, OPC.nevoa.raio * grade(c).tam / 2, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
@@ -1478,9 +1596,10 @@
     // ======================================================================
     // LUZ DINÂMICA E NÉVOA — calculadas num canvas do tamanho do mapa (reduzido), só quando algo muda
     // ======================================================================
-    const ESC = { cv: document.createElement('canvas'), cor: document.createElement('canvas'), nev: document.createElement('canvas'), versao: -1, cena: null, ultimo: 0, ativo: false, temCor: false, nivel: new Map(), luzes: [], vista: [], k: 1 };
+    const ESC = { corX: document.createElement('canvas'), temCorX: false, cv: document.createElement('canvas'), cor: document.createElement('canvas'), nev: document.createElement('canvas'), versao: -1, cena: null, ultimo: 0, ultComp: 0, ativo: false, temCor: false, escuro: false, nivel: new Map(), luzes: [], vista: [], anim: [], k: 1, cw: 0, ch: 0 };
     const tV = document.createElement('canvas'), tA = document.createElement('canvas'), tL = document.createElement('canvas');
     const tLuz = document.createElement('canvas'), tTmp = document.createElement('canvas');
+    const tLuzS = document.createElement('canvas'), tCorS = document.createElement('canvas'), tCorXS = document.createElement('canvas');   // luzes paradas (já desfocadas)
     const FILTRO_OK = typeof ctx.filter === 'string';
     let escV = 0;
     function escSujo() { escV++; redesenhar(); }
@@ -1526,11 +1645,12 @@
         return todos;
     }
     function luzesDaCena(c) {
-        const out = objsDe('luz').map(o => { const d = desl('o:' + o.id); return { x: o.x + (d ? d.dx : 0), y: o.y + (d ? d.dy : 0), forte: m2px(o.forte, c), fraca: m2px(o.fraca, c), cone: 360, tid: null }; });
+        const out = objsDe('luz').filter(o => !o.off).map(o => { const d = desl('o:' + o.id); return { x: o.x + (d ? d.dx : 0), y: o.y + (d ? d.dy : 0), forte: m2px(o.forte, c), fraca: m2px(o.fraca, c), cone: 360, tid: null, cor: o.cor || COR_LUZ, ef: o.efeito || '', id: 'o' + o.id }; });
         TOK.forEach(t => {
-            if (t.oculto || !t.luz) return;
+            if (t.oculto || !t.luz || t.luzOff) return;
             const f = m2px(t.luz.forte, c), r = m2px(t.luz.fraca, c);
-            if (f > 0 || r > 0) { const p = posToken(t); out.push({ x: p.x, y: p.y, forte: f, fraca: Math.max(f, r), cone: num(t.luz.cone, 360), dir: num(t.luzDir, -90) * Math.PI / 180, tid: t.id }); }
+            const dl = DRAG && DRAG.luz ? DRAG.luz.get('m:' + t.id) : undefined;
+            if (f > 0 || r > 0) { const p = posToken(t); out.push({ x: p.x, y: p.y, forte: f, fraca: Math.max(f, r), cone: num(t.luz.cone, 360), dir: num(dl !== undefined ? dl : t.luzDir, -90) * Math.PI / 180, tid: t.id, cor: t.luz.cor || COR_LUZ, ef: t.luz.efeito || '', id: 't' + t.id }); }
         });
         return out.filter(l => l.fraca > 0);
     }
@@ -1555,16 +1675,24 @@
         a(0, 1); a(f * .55, .97); a(f, .82); a(f + (1 - f) * .3, .55); a(f + (1 - f) * .6, .28); a(f + (1 - f) * .85, .09); a(1, 0);
         return gr;
     }
-    // mapa de luz da cena: todas as luzes, com sombras de paredes e de tokens, em tLuz
+    const zera = (x, cw, ch) => { x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.filter = 'none'; x.clearRect(0, 0, cw, ch); };
+    const poli = (x, p) => { x.beginPath(); x.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) x.lineTo(p[i], p[i + 1]); x.closePath(); };
+    // as luzes com efeito ficam guardadas em recortes pequenos; a cada quadro só muda a intensidade delas
+    const RECORTES = [];
+    function recorte(i, w, h) {
+        if (!RECORTES[i]) RECORTES[i] = { w: document.createElement('canvas'), c: document.createElement('canvas') };
+        const r = RECORTES[i]; [r.w, r.c].forEach(cn => { if (cn.width !== w || cn.height !== h) { cn.width = w; cn.height = h; } });
+        return r;
+    }
+    // mapa de luz da cena: todas as luzes, com sombras de paredes e de tokens
     function mapaDeLuz(c, segs, k, cw, ch) {
-        const gz = tLuz.getContext('2d'), gt = tTmp.getContext('2d'), gp = tL.getContext('2d'), g = grade(c);
-        const zera = x => { x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.filter = 'none'; x.clearRect(0, 0, cw, ch); };
-        const poli = (x, p) => { x.beginPath(); x.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) x.lineTo(p[i], p[i + 1]); x.closePath(); };
-        zera(gz);
+        const gt = tTmp.getContext('2d'), gS = tLuzS.getContext('2d'), gC = tCorS.getContext('2d'), gX = tCorXS.getContext('2d'), g = grade(c);
+        zera(gS, cw, ch); zera(gC, cw, ch); zera(gX, cw, ch); ESC.temCorXS = false;
         const sombreiam = [...TOK.values()].filter(t => !t.oculto);
-        ESC.luzes = [];
+        const blur = FILTRO_OK ? Math.max(1, g.tam * k * .07) : 0;
+        ESC.luzes = []; ESC.anim = [];
         luzesDaCena(c).forEach(l => {
-            zera(gt); gt.setTransform(k, 0, 0, k, 0, 0);
+            zera(gt, cw, ch); gt.setTransform(k, 0, 0, k, 0, 0);
             const lp = visibilidade(l.x, l.y, segsPerto(segs, l.x, l.y, l.fraca));
             gt.save(); poli(gt, lp); gt.clip(); gt.fillStyle = gradienteLuz(gt, l); gt.fillRect(l.x - l.fraca, l.y - l.fraca, l.fraca * 2, l.fraca * 2); gt.restore();
             // lanterna: cone com bordas que esmaecem
@@ -1604,7 +1732,6 @@
                     } else { gt.beginPath(); gt.arc(0, 0, T * .42 * sc, 0, Math.PI * 2); gt.fillStyle = '#000'; gt.fill(); }
                     gt.restore();
                 };
-                // começa colada no token (mais afastada quanto mais longe da luz) e vai até o fim do rastro
                 const o0 = clamp(d * .14, T * .12, T * .9), o1 = Math.max(o0 + T * .3, len);
                 for (let i = 0; i <= N; i++) {
                     const f = i / N, o = o0 + (o1 - o0) * f;
@@ -1613,61 +1740,49 @@
                 }
                 gt.globalAlpha = 1;
             });
-            gt.globalCompositeOperation = 'source-over';
-            gz.globalCompositeOperation = 'lighter'; gz.drawImage(tTmp, 0, 0); gz.globalCompositeOperation = 'source-over';
+            gt.setTransform(1, 0, 0, 1, 0, 0); gt.globalCompositeOperation = 'source-over';
+            if (l.ef) {
+                // luz com efeito: recorte próprio (branco e colorido), já desfocado
+                const pad = Math.ceil(blur * 3 + 2);
+                const x0 = clamp(Math.floor((l.x - l.fraca) * k) - pad, 0, cw), y0 = clamp(Math.floor((l.y - l.fraca) * k) - pad, 0, ch);
+                const x1 = clamp(Math.ceil((l.x + l.fraca) * k) + pad, 0, cw), y1 = clamp(Math.ceil((l.y + l.fraca) * k) + pad, 0, ch);
+                if (x1 - x0 < 2 || y1 - y0 < 2) return;
+                const R = recorte(ESC.anim.length, x1 - x0, y1 - y0), gw = R.w.getContext('2d'), gc = R.c.getContext('2d');
+                zera(gw, x1 - x0, y1 - y0); if (blur) gw.filter = `blur(${blur.toFixed(1)}px)`; gw.drawImage(tTmp, -x0, -y0); gw.filter = 'none';
+                zera(gc, x1 - x0, y1 - y0); gc.drawImage(R.w, 0, 0); gc.globalCompositeOperation = 'source-in'; gc.fillStyle = l.cor; gc.fillRect(0, 0, x1 - x0, y1 - y0); gc.globalCompositeOperation = 'source-over';
+                ESC.anim.push({ l, x0, y0, w: R.w, c: R.c });
+            } else {
+                gS.globalCompositeOperation = 'lighter'; gS.drawImage(tTmp, 0, 0); gS.globalCompositeOperation = 'source-over';
+                gt.globalCompositeOperation = 'source-in'; gt.fillStyle = l.cor; gt.fillRect(0, 0, cw, ch); gt.globalCompositeOperation = 'source-over';
+                gC.globalCompositeOperation = 'lighter'; gC.drawImage(tTmp, 0, 0); gC.globalCompositeOperation = 'source-over';
+                if (l.cor.toLowerCase() !== COR_LUZ) { gX.globalCompositeOperation = 'lighter'; gX.drawImage(tTmp, 0, 0); gX.globalCompositeOperation = 'source-over'; ESC.temCorXS = true; }
+            }
         });
-        // desfoque leve: bordas e sombras macias (sempre, para o visual não mudar ao arrastar)
-        if (FILTRO_OK) {
-            const r = Math.max(1, g.tam * k * .07);
-            zera(gt); gt.filter = `blur(${r.toFixed(1)}px)`; gt.drawImage(tLuz, 0, 0); gt.filter = 'none';
-            zera(gz); gz.drawImage(tTmp, 0, 0);
-        }
-        // tom quente das luzes
-        const gc = ESC.cor.getContext('2d'); zera(gc);
-        gc.fillStyle = '#ffae5c'; gc.fillRect(0, 0, cw, ch);
-        gc.globalCompositeOperation = 'destination-in'; gc.drawImage(tLuz, 0, 0); gc.globalCompositeOperation = 'source-over';
+        // desfoque leve das luzes paradas: bordas e sombras macias (sempre, para o visual não mudar ao arrastar)
+        if (blur) [[tLuzS, gS], [tCorS, gC]].concat(ESC.temCorXS ? [[tCorXS, gX]] : []).forEach(([cn, gx]) => {
+            zera(gt, cw, ch); gt.filter = `blur(${blur.toFixed(1)}px)`; gt.drawImage(cn, 0, 0); gt.filter = 'none';
+            zera(gx, cw, ch); gx.drawImage(tTmp, 0, 0);
+        });
     }
+    // parte pesada (só quando algo muda): luzes, sombras, visão e névoa
     function calcEscuridao(c) {
         const lz = luzCena(c), nv = nevoaCena(c);
-        ESC.ativo = !!(lz.ativa || nv.ativa); ESC.temCor = false; if (!ESC.ativo) return;
+        ESC.ativo = !!(lz.ativa || nv.ativa); ESC.temCor = false; ESC.temCorX = false; ESC.temCorXS = false; ESC.anim = []; ESC.luzes = []; ESC.vista = [];
+        if (!ESC.ativo) return;
         const { W, H } = dimCena(c), k = Math.min(1, 1800 / Math.max(W, H)), cw = Math.ceil(W * k), ch = Math.ceil(H * k);
-        [ESC.cv, ESC.cor, tV, tA, tL, tLuz, tTmp].forEach(cn => { if (cn.width !== cw || cn.height !== ch) { cn.width = cw; cn.height = ch; } });
-        const g = ESC.cv.getContext('2d'), gv = tV.getContext('2d'), ga = tA.getContext('2d'), gl = tL.getContext('2d');
-        const limpar = x => { x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.filter = 'none'; x.clearRect(0, 0, cw, ch); };
-        limpar(g);
-        const poli = (x, p) => { x.beginPath(); x.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) x.lineTo(p[i], p[i + 1]); x.closePath(); };
+        [ESC.cv, ESC.cor, ESC.corX, ESC.nev, tV, tA, tL, tLuz, tTmp, tLuzS, tCorS, tCorXS].forEach(cn => { if (cn.width !== cw || cn.height !== ch) { cn.width = cw; cn.height = ch; } });
+        ESC.k = k; ESC.cw = cw; ESC.ch = ch; ESC.escuro = lz.ativa && lz.ambiente === 'escuro';
         if (lz.ativa) {
-            limpar(gv);
-            const segs = segmentosParede(c), escuro = lz.ambiente === 'escuro';
-            if (escuro) { mapaDeLuz(c, segs, k, cw, ch); ESC.temCor = true; }
-            ESC.vista = [];
+            const segs = segmentosParede(c);
+            if (ESC.escuro) { mapaDeLuz(c, segs, k, cw, ch); ESC.temCor = true; }
             tokensComVisao(c).forEach(t => {
-                const pos = posToken(t), p = visibilidade(pos.x, pos.y, segs), vis = t.visao || {};
-                ESC.vista.push({ x: pos.x, y: pos.y, p, alc: m2px(vis.alcance, c), ve: m2px(vis.escuro, c) });
-                limpar(ga); ga.setTransform(k, 0, 0, k, 0, 0); ga.fillStyle = '#fff';
-                const alc = m2px(vis.alcance, c);
-                ga.save(); poli(ga, p); ga.clip();
-                if (alc > 0) { ga.beginPath(); ga.arc(pos.x, pos.y, alc, 0, Math.PI * 2); ga.fill(); } else ga.fillRect(0, 0, W, H);
-                ga.restore();
-                if (escuro) {
-                    limpar(gl); gl.drawImage(tLuz, 0, 0); gl.setTransform(k, 0, 0, k, 0, 0);
-                    const ve = m2px(vis.escuro, c);
-                    if (ve > 0) {
-                        gl.save(); poli(gl, p); gl.clip();
-                        const gv2 = gl.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, ve);
-                        gv2.addColorStop(0, 'rgba(255,255,255,.8)'); gv2.addColorStop(.7, 'rgba(255,255,255,.6)'); gv2.addColorStop(1, 'rgba(255,255,255,0)');
-                        gl.fillStyle = gv2; gl.beginPath(); gl.arc(pos.x, pos.y, ve, 0, Math.PI * 2); gl.fill(); gl.restore();
-                    }
-                    ga.setTransform(1, 0, 0, 1, 0, 0); ga.globalCompositeOperation = 'destination-in'; ga.drawImage(tL, 0, 0); ga.globalCompositeOperation = 'source-over';
-                }
-                gv.drawImage(tA, 0, 0);
+                const pos = posToken(t), vis = t.visao || {};
+                ESC.vista.push({ x: pos.x, y: pos.y, p: visibilidade(pos.x, pos.y, segs), alc: m2px(vis.alcance, c), ve: m2px(vis.escuro, c) });
             });
-            g.fillStyle = escuro ? '#020308' : '#000'; g.fillRect(0, 0, cw, ch);
-            g.globalCompositeOperation = 'destination-out'; g.drawImage(tV, 0, 0); g.globalCompositeOperation = 'source-over';
         }
-        const gn = ESC.nev.getContext('2d'); if (ESC.nev.width !== cw || ESC.nev.height !== ch) { ESC.nev.width = cw; ESC.nev.height = ch; } limpar(gn);
+        // névoa num canvas só dela (nunca recebe imagens de fora, então dá para ler)
+        const gn = ESC.nev.getContext('2d'); zera(gn, cw, ch);
         if (nv.ativa) {
-            // névoa num canvas só dela (nunca recebe imagens de fora, então dá para ler)
             gn.fillStyle = '#000'; gn.fillRect(0, 0, cw, ch); gn.setTransform(k, 0, 0, k, 0, 0);
             objsDe('nevoa').sort((a, b) => num(a.ordem) - num(b.ordem)).forEach(o => {
                 const p = o.pts || []; if (!p.length) return;
@@ -1678,9 +1793,70 @@
                 else { gn.lineWidth = num(o.raio, 35) * 2; gn.lineCap = 'round'; gn.lineJoin = 'round'; gn.beginPath(); gn.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) gn.lineTo(p[i], p[i + 1]); if (p.length === 2) gn.lineTo(p[0] + .01, p[1]); gn.stroke(); }
             });
             gn.globalCompositeOperation = 'source-over'; gn.setTransform(1, 0, 0, 1, 0, 0);
-            g.drawImage(ESC.nev, 0, 0);
         }
-        ESC.k = k; calcNiveis(c, lz, nv);
+        // névoa e fumaça sobre cada token: lidas uma vez aqui (ler pixels a cada quadro pesa)
+        ESC.fator = new Map();
+        TOK.forEach(t => {
+            if (t.oculto) return;
+            const p = posToken(t); let f = 1;
+            if (FUM.tem) f *= 1 - .6 * densFumaca(p.x, p.y);
+            if (nv.ativa) { try { f *= 1 - gn.getImageData(Math.floor(p.x * k), Math.floor(p.y * k), 1, 1).data[3] / 255; } catch (e) {} }
+            ESC.fator.set(t.id, f);
+        });
+        ESC.mults = ''; comporEscuridao(c);
+    }
+    // parte leve (a cada quadro, se houver luz com efeito): junta as luzes e monta o escuro
+    function comporEscuridao(c) {
+        ESC.ultComp = performance.now();
+        if (!ESC.ativo) return;
+        const lz = luzCena(c), nv = nevoaCena(c), k = ESC.k, cw = ESC.cw, ch = ESC.ch, { W, H } = dimCena(c);
+        const g = ESC.cv.getContext('2d'), gv = tV.getContext('2d'), ga = tA.getContext('2d'), gl = tL.getContext('2d');
+        zera(g, cw, ch);
+        if (ESC.escuro) {
+            const gz = tLuz.getContext('2d'), gc = ESC.cor.getContext('2d'), gx = ESC.corX.getContext('2d'), agora = Date.now() / 1000;
+            zera(gz, cw, ch); zera(gc, cw, ch); zera(gx, cw, ch); gz.drawImage(tLuzS, 0, 0); gc.drawImage(tCorS, 0, 0);
+            ESC.temCorX = !!ESC.temCorXS; if (ESC.temCorXS) gx.drawImage(tCorXS, 0, 0);
+            gz.globalCompositeOperation = gc.globalCompositeOperation = gx.globalCompositeOperation = 'lighter';
+            ESC.anim.forEach(a => {
+                const m = a.l.mult = multLuz(a.l, agora); if (m < .01) return;
+                gz.globalAlpha = gc.globalAlpha = gx.globalAlpha = m;
+                gz.drawImage(a.w, a.x0, a.y0); gc.drawImage(a.c, a.x0, a.y0);
+                if (a.l.cor.toLowerCase() !== COR_LUZ) { gx.drawImage(a.c, a.x0, a.y0); ESC.temCorX = true; }
+            });
+            gz.globalAlpha = gc.globalAlpha = gx.globalAlpha = 1; gz.globalCompositeOperation = gc.globalCompositeOperation = gx.globalCompositeOperation = 'source-over';
+        }
+        if (lz.ativa) {
+            zera(gv, cw, ch);
+            ESC.vista.forEach(v => {
+                zera(ga, cw, ch); ga.setTransform(k, 0, 0, k, 0, 0); ga.fillStyle = '#fff';
+                ga.save(); poli(ga, v.p); ga.clip();
+                if (v.alc > 0) { ga.beginPath(); ga.arc(v.x, v.y, v.alc, 0, Math.PI * 2); ga.fill(); } else ga.fillRect(0, 0, W, H);
+                ga.restore();
+                if (ESC.escuro) {
+                    zera(gl, cw, ch); gl.drawImage(tLuz, 0, 0); gl.setTransform(k, 0, 0, k, 0, 0);
+                    if (v.ve > 0) {
+                        gl.save(); poli(gl, v.p); gl.clip();
+                        const gv2 = gl.createRadialGradient(v.x, v.y, 0, v.x, v.y, v.ve);
+                        gv2.addColorStop(0, 'rgba(255,255,255,.8)'); gv2.addColorStop(.7, 'rgba(255,255,255,.6)'); gv2.addColorStop(1, 'rgba(255,255,255,0)');
+                        gl.fillStyle = gv2; gl.beginPath(); gl.arc(v.x, v.y, v.ve, 0, Math.PI * 2); gl.fill(); gl.restore();
+                    }
+                    ga.setTransform(1, 0, 0, 1, 0, 0); ga.globalCompositeOperation = 'destination-in'; ga.drawImage(tL, 0, 0); ga.globalCompositeOperation = 'source-over';
+                }
+                gv.drawImage(tA, 0, 0);
+            });
+            g.fillStyle = ESC.escuro ? '#020308' : '#000'; g.fillRect(0, 0, cw, ch);
+            g.globalCompositeOperation = 'destination-out'; g.drawImage(tV, 0, 0); g.globalCompositeOperation = 'source-over';
+        }
+        if (nv.ativa) {
+            if (nv.sobTelhado) {
+                // névoa por baixo dos telhados: o telhado das casas fechadas aparece por cima dela
+                const fech = casasDe(c).filter(x => !x.aberto), gt = tTmp.getContext('2d');
+                zera(gt, cw, ch); gt.drawImage(ESC.nev, 0, 0);
+                if (fech.length) { gt.setTransform(k, 0, 0, k, 0, 0); gt.globalCompositeOperation = 'destination-out'; gt.fillStyle = '#000'; fech.forEach(x => { poli(gt, x.pts); gt.fill(); }); gt.setTransform(1, 0, 0, 1, 0, 0); gt.globalCompositeOperation = 'source-over'; }
+                g.drawImage(tTmp, 0, 0);
+            } else g.drawImage(ESC.nev, 0, 0);
+        }
+        calcNiveis(c, lz, nv);
     }
     // quanta luz chega em cada token, para quem está olhando (0 = invisível, 1 = inteiro)
     function intensidade(u, f) {
@@ -1691,7 +1867,7 @@
     }
     function calcNiveis(c, lz, nv) {
         ESC.nivel = new Map();
-        const escuro = lz.ativa && lz.ambiente === 'escuro', gn = ESC.nev.getContext('2d'), k = ESC.k;
+        const escuro = ESC.escuro;
         TOK.forEach(t => {
             if (t.oculto) return;
             const p = posToken(t);
@@ -1704,11 +1880,11 @@
                     ESC.luzes.forEach(({ l, p: lp }) => {
                         if (l.tid === t.id && l.cone < 360) return;          // a lanterna não ilumina quem a segura
                         const d = Math.hypot(p.x - l.x, p.y - l.y); if (d >= l.fraca || !dentro(lp, p.x, p.y)) return;
-                        let fa = 1;
+                        let fa = l.ef ? num(l.mult, 1) : 1;
                         if (l.cone < 360) {
                             const h = l.cone * Math.PI / 360, fe = Math.min(h * .7, .4) * 1.6;
                             let da = Math.abs(Math.atan2(p.y - l.y, p.x - l.x) - l.dir) % (Math.PI * 2); if (da > Math.PI) da = Math.PI * 2 - da;
-                            fa = clamp((h - da) / fe, 0, 1);
+                            fa *= clamp((h - da) / fe, 0, 1);
                         }
                         L += intensidade(d / l.fraca, clamp(l.forte / l.fraca, 0, 1)) * fa;
                     });
@@ -1716,11 +1892,114 @@
                     n = clamp(L, 0, 1);
                 }
             }
-            if (n > 0 && nv.ativa) {
-                try { const a = gn.getImageData(Math.floor(p.x * k), Math.floor(p.y * k), 1, 1).data[3]; n *= 1 - a / 255; } catch (e) {}
-            }
+            if (n > 0) n *= ESC.fator && ESC.fator.has(t.id) ? ESC.fator.get(t.id) : 1;
             ESC.nivel.set(t.id, n);
         });
+    }
+
+    // ======================================================================
+    // FUMAÇA — nuvens animadas que a luz atravessa (fica visível onde é iluminada) e que escondem tokens
+    // ======================================================================
+    const FUM = { cv: document.createElement('canvas'), tmp: document.createElement('canvas'), ruido: null, versao: -1, cena: null, tem: false, k: 1, cw: 0, ch: 0 };
+    const tN = document.createElement('canvas'), tG = document.createElement('canvas');
+    function texturaRuido() {
+        if (FUM.ruido) return FUM.ruido;
+        // ruído "fBm" que se repete sem emenda, gerado uma vez
+        const N = 256, cn = document.createElement('canvas'); cn.width = cn.height = N;
+        const x = cn.getContext('2d'), im = x.createImageData(N, N), d = im.data;
+        const oit = [[4, .5], [8, .27], [16, .15], [32, .08]];
+        const grades = oit.map(([f]) => { const a = new Float32Array(f * f); for (let i = 0; i < a.length; i++) a[i] = h01(i * 3.17 + f * 11.3); return a; });
+        for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) {
+            let v = 0;
+            oit.forEach(([f, amp], o) => {
+                const gx = px / N * f, gy = py / N * f, ix = Math.floor(gx), iy = Math.floor(gy), fx = gx - ix, fy = gy - iy;
+                const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy), G = grades[o], at = (a, b) => G[((b % f + f) % f) * f + ((a % f + f) % f)];
+                v += amp * ((at(ix, iy) * (1 - ux) + at(ix + 1, iy) * ux) * (1 - uy) + (at(ix, iy + 1) * (1 - ux) + at(ix + 1, iy + 1) * ux) * uy);
+            });
+            const a = clamp((v - .28) * 1.9, 0, 1), i = (py * N + px) * 4;
+            d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = Math.round(Math.pow(a, 1.15) * 255);
+        }
+        x.putImageData(im, 0, 0); FUM.ruido = cn; return cn;
+    }
+    function calcFumaca(c) {
+        const fs = objsDe('fumaca'); FUM.tem = fs.length > 0; FUM.versao = objV; FUM.cena = CENA_ID;
+        if (!FUM.tem) return;
+        const { W, H } = dimCena(c), k = Math.min(.5, 900 / Math.max(W, H)), cw = Math.ceil(W * k), ch = Math.ceil(H * k), g = grade(c);
+        [FUM.cv, FUM.tmp, tN, tG].forEach(cn => { if (cn.width !== cw || cn.height !== ch) { cn.width = cw; cn.height = ch; } });
+        FUM.k = k; FUM.cw = cw; FUM.ch = ch;
+        const gt = FUM.tmp.getContext('2d'); zera(gt, cw, ch); gt.setTransform(k, 0, 0, k, 0, 0);
+        fs.sort((a, b) => num(a.ordem) - num(b.ordem)).forEach(o => {
+            const d = desl('o:' + o.id), dx = d ? d.dx : 0, dy = d ? d.dy : 0;
+            gt.globalAlpha = clamp(num(o.dens, .7), .05, 1); gt.fillStyle = gt.strokeStyle = o.cor || '#9aa0a6';
+            if (o.forma === 'circulo') { gt.beginPath(); gt.arc(num(o.x) + dx, num(o.y) + dy, Math.max(4, num(o.r, 60)), 0, Math.PI * 2); gt.fill(); }
+            else {
+                const p = o.pts || []; if (!p.length) return;
+                gt.lineWidth = num(o.raio, 60) * 2; gt.lineCap = 'round'; gt.lineJoin = 'round';
+                gt.beginPath(); gt.moveTo(p[0] + dx, p[1] + dy); for (let i = 2; i < p.length; i += 2) gt.lineTo(p[i] + dx, p[i + 1] + dy); if (p.length === 2) gt.lineTo(p[0] + dx + .01, p[1] + dy); gt.stroke();
+            }
+        });
+        gt.globalAlpha = 1; gt.setTransform(1, 0, 0, 1, 0, 0);
+        // bordas bem macias
+        const gf = FUM.cv.getContext('2d'); zera(gf, cw, ch);
+        if (FILTRO_OK) gf.filter = `blur(${Math.max(2, g.tam * k * .55).toFixed(1)}px)`;
+        gf.drawImage(FUM.tmp, 0, 0); gf.filter = 'none';
+    }
+    function densFumaca(x, y) {
+        if (!FUM.tem) return 0;
+        try { return FUM.cv.getContext('2d').getImageData(Math.floor(x * FUM.k), Math.floor(y * FUM.k), 1, 1).data[3] / 255; } catch (e) { return 0; }
+    }
+    // camada de ruído animada (duas camadas que andam em direções diferentes)
+    function ruidoAnimado(c, t) {
+        const g = grade(c), k = FUM.k, cw = FUM.cw, ch = FUM.ch, gn = tN.getContext('2d'), R = texturaRuido();
+        const vento = Math.max(...objsDe('fumaca').map(o => num(o.vento, 1)), 0);
+        zera(gn, cw, ch);
+        const camada = (tam, vx, vy, alfa) => {
+            const ts = Math.max(24, g.tam * k * tam), ox = ((t * vx * g.tam * k) % ts + ts) % ts, oy = ((t * vy * g.tam * k) % ts + ts) % ts;
+            gn.globalAlpha = alfa;
+            for (let y = -ts + oy; y < ch; y += ts) for (let x = -ts + ox; x < cw; x += ts) gn.drawImage(R, x, y, ts, ts);
+        };
+        const v = vento * .22;
+        camada(5.5, v, v * .35, .8); camada(3.2, -v * .6, v * .8, .55);
+        gn.globalAlpha = 1;
+    }
+    // desenha a fumaça por cima de tudo (tokens inclusive), respeitando luz e névoa
+    function desenharFumaca(c, jog) {
+        if (!FUM.tem) return;
+        const cw = FUM.cw, ch = FUM.ch, k = FUM.k, { W, H } = dimCena(c), t = ANIMQ === 'off' ? 0 : Date.now() / 1000, g = grade(c);
+        ruidoAnimado(c, t);
+        const gt = FUM.tmp.getContext('2d'); zera(gt, cw, ch);
+        gt.drawImage(FUM.cv, 0, 0);
+        gt.globalCompositeOperation = 'destination-in'; gt.drawImage(tN, 0, 0);
+        // os tokens abrem caminho na fumaça
+        gt.globalCompositeOperation = 'destination-out'; gt.setTransform(k, 0, 0, k, 0, 0);
+        TOK.forEach(tk => {
+            if (tk.oculto && jog) return;
+            const p = posToken(tk), T = Math.max(.25, num(tk.tam, 1)) * g.tam * .75;
+            const gr = gt.createRadialGradient(p.x, p.y, 0, p.x, p.y, T); gr.addColorStop(0, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+            gt.fillStyle = gr; gt.fillRect(p.x - T, p.y - T, T * 2, T * 2);
+        });
+        gt.setTransform(1, 0, 0, 1, 0, 0); gt.globalCompositeOperation = 'source-over';
+        const lz = luzCena(c), nv = nevoaCena(c), escuroAtivo = ESC.ativo && ESC.escuro;
+        // brilho da luz dentro da fumaça (o facho da lanterna "aparece" no ar)
+        let glow = false;
+        if (escuroAtivo) {
+            const gg = tG.getContext('2d'); zera(gg, cw, ch);
+            gg.drawImage(ESC.cor, 0, 0, cw, ch);
+            gg.globalCompositeOperation = 'destination-in'; gg.drawImage(FUM.tmp, 0, 0); gg.globalCompositeOperation = 'source-over';
+            glow = true;
+        }
+        // o que cada um enxerga: no escuro a fumaça só aparece onde há luz (ou visão no escuro)
+        if (jog && ESC.ativo) {
+            if (lz.ativa) { gt.globalCompositeOperation = 'destination-in'; gt.drawImage(tV, 0, 0, cw, ch); }
+            if (nv.ativa) { gt.globalCompositeOperation = 'destination-out'; gt.drawImage(ESC.nev, 0, 0, cw, ch); }
+            gt.globalCompositeOperation = 'source-over';
+            if (glow) { const gg = tG.getContext('2d'); if (nv.ativa) { gg.globalCompositeOperation = 'destination-out'; gg.drawImage(ESC.nev, 0, 0, cw, ch); gg.globalCompositeOperation = 'source-over'; } }
+        }
+        ctx.save();
+        ctx.globalAlpha = (!jog && escuroAtivo) ? .75 : .92;
+        ctx.drawImage(FUM.tmp, 0, 0, W, H);
+        if (glow) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .5; ctx.drawImage(tG, 0, 0, W, H); }
+        ctx.restore();
     }
 
     // ======================================================================
@@ -1806,6 +2085,10 @@
         const o = objsDe('parede').find(o => distPolilinha(o.pts || [], p.x, p.y) <= tol);
         return o ? 'o:' + o.id : null;
     }
+    function fumacaEm(p) {
+        const o = objsDe('fumaca').sort((a, b) => num(b.ordem) - num(a.ordem)).find(o => o.forma === 'circulo' ? Math.hypot(p.x - num(o.x), p.y - num(o.y)) <= num(o.r) : distPolilinha(o.pts || [], p.x, p.y) <= num(o.raio, 60));
+        return o ? 'o:' + o.id : null;
+    }
     function luzEm(p) { const o = objsDe('luz').find(o => Math.hypot(p.x - o.x, p.y - o.y) <= 12 / cam.z); return o ? 'o:' + o.id : null; }
     function marcaEm(p, soEditaveis) {   // desenhos e áreas (o de cima primeiro)
         const lista = [...objsDe('area'), ...objsDe('desenho')].sort((a, b) => num(b.ordem) - num(a.ordem));
@@ -1833,7 +2116,7 @@
     const FERRS_JOG = ['mover', 'regua', 'ping', 'desenho', 'area'];
     function setFerr(f) {
         if (!EH_MESTRE && !FERRS_JOG.includes(f)) return;
-        if (VER_JOG && ['casa', 'nevoa', 'parede', 'luz'].includes(f)) { toast('Saia da visão do jogador para usar essa ferramenta.'); return; }
+        if (VER_JOG && ['casa', 'nevoa', 'parede', 'luz', 'fumaca'].includes(f)) { toast('Saia da visão do jogador para usar essa ferramenta.'); return; }
         if ((f === 'desenho' || f === 'area') && !jogPodeDesenhar()) { toast('O Mestre desligou o desenho dos jogadores nesta cena.'); return; }
         FERR = f; RASC = null; RET = null; PREV = null; limparRegua();
         document.querySelectorAll('#ferr [data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === f));
@@ -1843,7 +2126,8 @@
     function dicaFerramenta() {
         if (RASC && RASC.length) return FERR === 'parede' ? 'Clique para continuar · Enter ou dois cliques terminam · Backspace desfaz · Esc cancela' : 'Clique no 1º ponto ou Enter para fechar · Backspace desfaz · Esc cancela';
         return ({
-            mover: EH_MESTRE ? 'Arraste para mover · Shift+arraste seleciona vários · dois cliques editam · Q/E giram a lanterna · segure para dar ping' : 'Arraste o seu token · alça 🔦 ou Q/E giram a lanterna · segure para dar ping',
+            mover: EH_MESTRE ? 'Arraste para mover · Shift+arraste seleciona vários · dois cliques editam · Q/E ou scroll arrastando giram a lanterna · O liga/desliga a luz' : 'Arraste o seu token · alça 🔦, Q/E ou scroll arrastando giram a lanterna · O liga/desliga',
+            fumaca: 'Pincel: pinte a fumaça · Nuvem: arraste do centro · Apagar: clique ou passe por cima · a luz atravessa e ilumina a fumaça',
             regua: 'Arraste para medir · todos veem a sua régua',
             ping: EH_MESTRE ? 'Clique para marcar · Shift+clique puxa a tela de todos para lá' : 'Clique para marcar um ponto para todos',
             casa: 'Clique ponto a ponto ou arraste um retângulo · botão direito move o mapa',
@@ -1861,6 +2145,8 @@
                 h += '<span class="sep"></span>' + `<span class="dica">${SEL.size} selecionado(s)</span>`;
                 const visuais = [...SEL].filter(k => podeEditar(k) && (k[0] === 'm' || (itemDe(k) || {}).tipo === 'prop'));
                 if (visuais.length) h += subBtn('girar:-90', '⟲ 90°') + subBtn('girar:90', '⟳ 90°') + subBtn('espelhar:h', '⇋ Espelhar') + subBtn('espelhar:v', '⇵ Virar');
+                const comLuz = [...SEL].filter(k => podeEditar(k) && ((k[0] === 'm' && (itemDe(k) || {}).luz) || (itemDe(k) || {}).tipo === 'luz'));
+                if (comLuz.length) { const off = comLuz.every(k => { const it = itemDe(k); return k[0] === 'm' ? it.luzOff : it.off; }); h += subBtn('luz-alt', off ? '🔦 Ligar luz <kbd>O</kbd>' : '🔦 Desligar luz <kbd>O</kbd>', !off); }
                 if (EH_MESTRE && visuais.length) h += '<span class="sep"></span><span class="dica">Mandar para:</span>' + subBtn('para:fundo', '🗺 Fundo') + subBtn('para:tokens', '♟ Tokens') + subBtn('para:mestre', '🙈 Mestre');
                 h += '<span class="sep"></span>';
                 if ([...SEL].some(podeApagar)) h += subBtn('apagar', '🗑 Apagar', false, 'perigo');
@@ -1889,13 +2175,23 @@
                 + subBtn('nmodo:revelar', '☀ Revelar', o.modo === 'revelar') + subBtn('nmodo:cobrir', '■ Cobrir', o.modo === 'cobrir') + '<span class="sep"></span>'
                 + subBtn('nforma:ret', '▭', o.forma === 'ret') + subBtn('nforma:poli', '⬠ Polígono', o.forma === 'poli') + subBtn('nforma:pincel', '● Pincel', o.forma === 'pincel')
                 + (o.forma === 'pincel' ? `<label title="Tamanho do pincel em quadrados">⌀<input type="number" min="0.5" step="0.5" data-o="nevoa.raio" value="${num(o.raio, 2)}"></label>` : '')
+                + '<span class="sep"></span>' + subBtn('nevoa-tel', nv.sobTelhado ? '⌂ Telhados por cima da névoa' : '⌂ Névoa por cima dos telhados', !!nv.sobTelhado)
                 + '<span class="sep"></span>' + desf + subBtn('cobrir-tudo', 'Cobrir tudo') + subBtn('revelar-tudo', 'Revelar tudo', false, 'perigo');
+        } else if (FERR === 'fumaca') {
+            const o = OPC.fumaca;
+            h = subBtn('fforma:pincel', '● Pincel', o.forma === 'pincel') + subBtn('fforma:circulo', '◯ Nuvem', o.forma === 'circulo') + subBtn('fforma:apagar', '⌫ Apagar', o.forma === 'apagar')
+                + (o.forma === 'pincel' ? `<label title="Tamanho do pincel em quadrados">⌀<input type="number" min="0.5" step="0.5" data-o="fumaca.raio" value="${num(o.raio, 3)}"></label>` : '')
+                + `<span class="sep"></span><label title="Densidade da fumaça">▒<input type="range" min="0.1" max="1" step="0.05" data-o="fumaca.dens" value="${num(o.dens, .7)}"></label>`
+                + `<input type="color" data-o="fumaca.cor" value="${esc(o.cor || '#9aa0a6')}" title="Cor (cinza: fumaça · branco: névoa/vapor · verde: gás…)">`
+                + `<label title="Movimento">≋<select data-o="fumaca.vento">${[[0, 'Parada'], [1, 'Lenta'], [2, 'Rápida'], [4, 'Ventania']].map(([v, n]) => `<option value="${v}" ${num(o.vento, 1) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`
+                + '<span class="sep"></span>' + desf + subBtn('limpar-fumaca', '🗑 Limpar fumaça', false, 'perigo');
         } else if (FERR === 'parede' || FERR === 'luz') {
             const lz = luzCena(c);
             h = (FERR === 'parede'
                 ? subBtn('pmodo:parede', '🧱 Parede', OPC.parede.modo === 'parede') + subBtn('pmodo:porta', '🚪 Porta', OPC.parede.modo === 'porta') + subBtn('pmodo:apagar', '⌫ Apagar', OPC.parede.modo === 'apagar')
                     + `<label><input type="checkbox" data-o="parede.encaixar" ${OPC.parede.encaixar !== false ? 'checked' : ''}> encaixar na grade</label>`
-                : `<label>Luz forte <input type="number" min="0" step="0.5" data-o="luz.forte" value="${num(OPC.luz.forte, 6)}"> m</label><label>fraca <input type="number" min="0" step="0.5" data-o="luz.fraca" value="${num(OPC.luz.fraca, 12)}"> m</label>`)
+                : `<label>Luz forte <input type="number" min="0" step="0.5" data-o="luz.forte" value="${num(OPC.luz.forte, 6)}"> m</label><label>fraca <input type="number" min="0" step="0.5" data-o="luz.fraca" value="${num(OPC.luz.fraca, 12)}"> m</label>`
+                    + `<input type="color" data-o="luz.cor" value="${esc(OPC.luz.cor || COR_LUZ)}" title="Cor das próximas luzes"><label title="Efeito das próximas luzes">~<select data-o="luz.efeito">${EFEITOS_LUZ.map(([v, n]) => `<option value="${v}" ${(OPC.luz.efeito || '') === v ? 'selected' : ''}>${n.split(' (')[0]}</option>`).join('')}</select></label>`)
                 + '<span class="sep"></span>' + subBtn('luz-on', lz.ativa ? '💡 Luz dinâmica ligada' : '💡 Luz dinâmica desligada', lz.ativa)
                 + subBtn('amb:claro', '☀ Claro', lz.ambiente !== 'escuro') + subBtn('amb:escuro', '☾ Escuro', lz.ambiente === 'escuro')
                 + '<span class="sep"></span>' + desf;
@@ -1924,6 +2220,10 @@
         else if (a === 'nforma') { OPC.nevoa.forma = v; RASC = null; salvarOpc(); renderSub(); redesenhar(); }
         else if (a === 'pmodo') { OPC.parede.modo = v; RASC = null; salvarOpc(); renderSub(); redesenhar(); }
         else if (a === 'nevoa-on') salvarCampoCena('nevoa.ativa', !nevoaCena(c).ativa);
+        else if (a === 'nevoa-tel') salvarCampoCena('nevoa.sobTelhado', !nevoaCena(c).sobTelhado);
+        else if (a === 'fforma') { OPC.fumaca.forma = v; salvarOpc(); renderSub(); redesenhar(); }
+        else if (a === 'limpar-fumaca') limparMarcas('fumaca');
+        else if (a === 'luz-alt') alternarLuzes();
         else if (a === 'cobrir-tudo') nevoaTudo(true);
         else if (a === 'revelar-tudo') nevoaTudo(false);
         else if (a === 'luz-on') salvarCampoCena('luz.ativa', !luzCena(c).ativa);
@@ -1936,7 +2236,7 @@
     $('sub').addEventListener('change', e => {
         const el = e.target, k = el.dataset.o; if (!k) return;
         const [grupo, campo] = k.split('.');
-        OPC[grupo][campo] = el.type === 'checkbox' ? el.checked : (el.type === 'color' ? el.value : num(el.value, OPC[grupo][campo]));
+        OPC[grupo][campo] = el.type === 'checkbox' ? el.checked : (el.type === 'color' || k === 'luz.efeito' ? el.value : num(el.value, OPC[grupo][campo]));
         salvarOpc(); redesenhar();
     });
     $('ferr').addEventListener('click', e => {
@@ -2013,10 +2313,20 @@
         SEL.forEach(k => { const t = itemDe(k); if (k[0] !== 'm' || !t || !t.luz || num(t.luz.cone, 360) >= 360 || !podeEditar(k)) return; ops.push(opMudar(refDe(k), t, { luzDir: ((num(t.luzDir, -90) + delta) % 360 + 360) % 360, ts: Date.now() })); });
         if (ops.length) salvarOps(ops); else toast('Selecione um token com lanterna.', 1600);
     }
+    // O: liga/desliga a luz (lanterna do token ou luz fixa)
+    async function alternarLuzes() {
+        const ops = [];
+        SEL.forEach(k => {
+            const it = itemDe(k); if (!it || !podeEditar(k)) return;
+            if (k[0] === 'm' && it.luz) ops.push(opMudar(refDe(k), it, { luzOff: !it.luzOff, ts: Date.now() }));
+            else if (k[0] === 'o' && it.tipo === 'luz') ops.push(opMudar(refDe(k), it, { off: !it.off }));
+        });
+        if (ops.length) { await salvarOps(ops); escSujo(); renderSub(); } else toast('Selecione um token com luz (ou uma luz).', 1600);
+    }
     let CLIP = [];
     function copiar() {
         const c = cenaAtual(); if (!c) return;
-        CLIP = [...SEL].filter(k => EH_MESTRE || podeApagar(k)).map(k => ({ k: k[0], d: limpo(semId(itemDe(k) || {})) })).filter(x => x.d && x.d.tipo !== 'parede' && x.d.tipo !== 'nevoa');
+        CLIP = [...SEL].filter(k => EH_MESTRE || podeApagar(k)).map(k => ({ k: k[0], d: limpo(semId(itemDe(k) || {})) })).filter(x => x.d && x.d.tipo !== 'parede' && x.d.tipo !== 'nevoa' && x.d.tipo !== 'fumaca');
         if (CLIP.length) toast(`${CLIP.length} item(ns) copiado(s).`, 1200);
     }
     async function colar(aoLado) {
@@ -2038,7 +2348,7 @@
     async function limparMarcas(tipo) {
         const lista = objsDe(tipo).filter(o => EH_MESTRE || o.autor === meu());
         if (!lista.length) { toast('Nada para limpar.'); return; }
-        if (!confirm(`Apagar ${lista.length} ${tipo === 'area' ? 'área(s)' : 'desenho(s)'}?`)) return;
+        if (!confirm(`Apagar ${lista.length} ${tipo === 'area' ? 'área(s)' : tipo === 'fumaca' ? 'nuvem(ns) de fumaça' : 'desenho(s)'}?`)) return;
         await salvarOps(lista.map(o => opApagar(rObjs(CENA_ID).doc(o.id), o)));
     }
     async function nevoaTudo(cobrir) {
@@ -2060,7 +2370,9 @@
                 let x = it.x + d.dx, y = it.y + d.dy;
                 if (g.snap && !d.livre) ({ x, y } = encaixar(x, y, num(it.tam, 1), g));
                 x = Math.round(clamp(x, 0, W) * 10) / 10; y = Math.round(clamp(y, 0, H) * 10) / 10;
-                ops.push(opMudar(ref, it, { x, y, ts: Date.now() })); it.x = x; it.y = y;
+                const mud = { x, y, ts: Date.now() };
+                if (d.luz && d.luz.has(k)) mud.luzDir = ((Math.round(d.luz.get(k)) % 360) + 360) % 360;
+                ops.push(opMudar(ref, it, mud)); it.x = x; it.y = y;
             } else if (Array.isArray(it.pts) && !('x' in it)) {
                 const pts = it.pts.map((v, i) => Math.round((v + (i % 2 ? d.dy : d.dx)) * 10) / 10);
                 ops.push(opMudar(ref, it, { pts })); it.pts = pts;
@@ -2091,12 +2403,14 @@
         enviarAoVivo({ ping: { x: Math.round(p.x), y: Math.round(p.y), cena: CENA_ID, id: rid(), puxar: !!(puxar && EH_MESTRE) } }, true);
         redesenhar();
     }
-    let aoVivoVistos = null;
+    let aoVivoVistos = null; const docsVistos = new Map();
     function ouvirAoVivo() {
         rAoVivo().onSnapshot(snap => {
             const primeira = !aoVivoVistos; if (primeira) aoVivoVistos = new Map();
             snap.forEach(doc => {
                 const d = doc.data(); AOVIVO.set(doc.id, d);
+                const mo = d.mostrar;
+                if (mo && mo.id && docsVistos.get(doc.id) !== mo.id) { docsVistos.set(doc.id, mo.id); if (!primeira) aoMostrarDoc(doc.id, d, mo); }
                 if (d.regua && Date.now() - num(d.ts) > 20000) d.regua = null;
                 const p = d.ping;
                 if (p && p.id && aoVivoVistos.get(doc.id) !== p.id) {
@@ -2182,6 +2496,7 @@
         if (FERR === 'desenho') return inicioDesenho(base);
         if (FERR === 'area') { PREV = { tipo: 'area', forma: OPC.area.forma, cor: OPC.area.cor, x: p.x, y: p.y, ang: 0, tam: 0 }; ACAO = { tipo: 'area', ...base }; return; }
         if (FERR === 'nevoa') return inicioNevoa(base);
+        if (FERR === 'fumaca') return inicioFumaca(base);
         if (FERR === 'parede') return inicioParede(base);
         if (FERR === 'luz') { ACAO = { tipo: 'luz', ...base }; return; }
         if (FERR === 'casa') { ACAO = { tipo: 'casa', ...base }; return; }
@@ -2220,6 +2535,12 @@
         if (o.forma === 'pincel') { PREV = { tipo: 'pincel-nevoa', raio: num(o.raio, 2) * grade(cenaAtual()).tam / 2, pts: [b.p.x, b.p.y] }; ACAO = { tipo: 'nevoa-pincel', ...b }; return; }
         if (o.forma === 'ret') { RET = { a: b.p, b: b.p }; ACAO = { tipo: 'nevoa-ret', ...b }; return; }
         ACAO = { tipo: 'nevoa-poli', ...b };
+    }
+    function inicioFumaca(b) {
+        const o = OPC.fumaca, g = grade(cenaAtual());
+        if (o.forma === 'apagar') { const k = fumacaEm(b.p); if (k) salvarOps([opApagar(refDe(k), itemDe(k))]); ACAO = { tipo: 'fumaca-apagar', ...b }; return; }
+        if (o.forma === 'circulo') { PREV = { tipo: 'fumaca-circ', x: b.p.x, y: b.p.y, r: 0 }; ACAO = { tipo: 'fumaca-circ', ...b }; return; }
+        PREV = { tipo: 'pincel-fumaca', raio: num(o.raio, 3) * g.tam / 2, pts: [Math.round(b.p.x), Math.round(b.p.y)] }; ACAO = { tipo: 'fumaca-pincel', ...b };
     }
     function inicioParede(b) {
         const m = OPC.parede.modo;
@@ -2297,6 +2618,9 @@
         } else if (A.tipo === 'nevoa-pincel') {
             const pts = PREV.pts; if (Math.hypot(p.x - pts[pts.length - 2], p.y - pts[pts.length - 1]) >= PREV.raio / 3) pts.push(Math.round(p.x), Math.round(p.y)); redesenhar();
         } else if (A.tipo === 'nevoa-ret') { RET.b = p; redesenhar(); }
+        else if (A.tipo === 'fumaca-pincel') { const pts = PREV.pts; if (Math.hypot(p.x - pts[pts.length - 2], p.y - pts[pts.length - 1]) >= PREV.raio / 3) pts.push(Math.round(p.x), Math.round(p.y)); redesenhar(); }
+        else if (A.tipo === 'fumaca-circ') { PREV.r = Math.hypot(p.x - PREV.x, p.y - PREV.y); redesenhar(); }
+        else if (A.tipo === 'fumaca-apagar') { const k = fumacaEm(p); if (k && !A.apagados) A.apagados = new Set(); if (k && !A.apagados.has(k)) { A.apagados.add(k); salvarOps([opApagar(refDe(k), itemDe(k))]); } }
         else if (A.tipo === 'porta-nova') { A.bb = encaixarParede(p); RET = null; PREV = null; RASC = [A.a, A.bb]; redesenhar(); }
         else if (A.tipo === 'casa') {
             if (!RASC && mov > 6) RET = { a: A.p, b: p };
@@ -2344,7 +2668,7 @@
                 const naCamada = ci => !ci || jog || !EH_MESTRE || ci === CAM_ATIVA;
                 [...TOK.values()].filter(t => !(jog && t.oculto) && naCamada(t.oculto ? 'mestre' : 'tokens')).forEach(t => { if (t.x >= x0 && t.x <= x1 && t.y >= y0 && t.y <= y1) SEL.add('m:' + t.id); });
                 OBJ.forEach(o => {
-                    if (o.tipo === 'nevoa' || o.tipo === 'parede' || (jog && o.oculto) || !naCamada(camadaItem('o:' + o.id))) return;
+                    if (o.tipo === 'nevoa' || o.tipo === 'parede' || o.tipo === 'fumaca' || (jog && o.oculto) || !naCamada(camadaItem('o:' + o.id))) return;
                     const bx = caixaItem('o:' + o.id); if (!bx) return;
                     const cx = (bx[0] + bx[2]) / 2, cy = (bx[1] + bx[3]) / 2;
                     if (cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1) SEL.add('o:' + o.id);
@@ -2364,6 +2688,12 @@
                 break;
             }
             case 'area': { const d = PREV; PREV = null; if (d && d.tam > 0) criarObj({ tipo: 'area', forma: d.forma, cor: d.cor, x: Math.round(d.x), y: Math.round(d.y), ang: Math.round(d.ang * 1000) / 1000, tam: d.tam }); break; }
+            case 'fumaca-pincel': case 'fumaca-circ': {
+                const d = PREV; PREV = null; const o = OPC.fumaca, base = { tipo: 'fumaca', dens: clamp(num(o.dens, .7), .1, 1), cor: o.cor || '#9aa0a6', vento: num(o.vento, 1) };
+                if (d && d.tipo === 'fumaca-circ') { const r = d.r < 6 / cam.z ? grade(cenaAtual()).tam * 2 : d.r; criarObj({ ...base, forma: 'circulo', x: Math.round(d.x), y: Math.round(d.y), r: Math.round(r) }); }
+                else if (d) criarObj({ ...base, forma: 'pincel', raio: Math.round(d.raio), pts: d.pts });
+                redesenhar(); break;
+            }
             case 'nevoa-pincel': { const d = PREV; PREV = null; if (d) criarObj({ tipo: 'nevoa', modo: OPC.nevoa.modo, forma: 'pincel', raio: Math.round(d.raio), pts: d.pts }); break; }
             case 'nevoa-ret': {
                 const b = RET; RET = null;
@@ -2389,7 +2719,7 @@
             case 'luz': {
                 const k = luzEm(A.p);
                 if (k) editarLuz(k.slice(2));
-                else criarObj({ tipo: 'luz', x: Math.round(A.p.x), y: Math.round(A.p.y), forte: num(OPC.luz.forte, 6), fraca: Math.max(num(OPC.luz.forte, 6), num(OPC.luz.fraca, 12)) })
+                else criarObj({ tipo: 'luz', x: Math.round(A.p.x), y: Math.round(A.p.y), forte: num(OPC.luz.forte, 6), fraca: Math.max(num(OPC.luz.forte, 6), num(OPC.luz.fraca, 12)), cor: OPC.luz.cor || COR_LUZ, efeito: OPC.luz.efeito || '' })
                     .then(id => { if (id && !luzCena(cenaAtual()).ativa) toast('Luz criada. Ligue a <b>luz dinâmica</b> (na barra de cima) para ela valer.', 4500); });
                 break;
             }
@@ -2404,7 +2734,19 @@
     cv.addEventListener('pointerup', fimPonteiro);
     cv.addEventListener('pointercancel', fimPonteiro);
     cv.addEventListener('pointerleave', () => { if (HOVER) { HOVER = null; redesenhar(); } });
-    cv.addEventListener('wheel', e => { e.preventDefault(); const { sx, sy } = posTela(e); zoomEm(sx, sy, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015))); }, { passive: false });
+    cv.addEventListener('wheel', e => {
+        e.preventDefault();
+        // rodar o scroll enquanto arrasta um token com lanterna gira a lanterna
+        if (ACAO && ACAO.tipo === 'arrastar' && DRAG) {
+            const ks = [...DRAG.chaves].filter(k => { const t = k[0] === 'm' && itemDe(k); return t && t.luz && num(t.luz.cone, 360) < 360; });
+            if (ks.length) {
+                const passo = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1) * .15;
+                DRAG.luz = DRAG.luz || new Map();
+                ks.forEach(k => { const it = itemDe(k), v0 = DRAG.luz.has(k) ? DRAG.luz.get(k) : num(it.luzDir, -90), v = ((v0 + passo) % 360 + 360) % 360; DRAG.luz.set(k, v); it.luzDir = v; });
+                escSujo(); return;
+            }
+        }
+        const { sx, sy } = posTela(e); zoomEm(sx, sy, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015))); }, { passive: false });
     window.addEventListener('resize', redesenhar);
 
     function apagarEm(p) {
@@ -2427,16 +2769,25 @@
         if (pts && pts.length >= 2) criarObj({ tipo: 'parede', porta: false, pts: pts.flatMap(q => [Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10]) });
         redesenhar();
     }
-    async function editarLuz(id) {
+    let LUZID = null;
+    $('lz-ef').innerHTML = EFEITOS_LUZ.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+    $('lz-cores').innerHTML = CORES_LUZ.map(c => `<button type="button" data-cor="${c}" style="background:${c}" title="${c}"></button>`).join('');
+    $('lz-cores').addEventListener('click', e => { const b = e.target.closest('[data-cor]'); if (b) $('lz-cor').value = b.dataset.cor; });
+    function editarLuz(id) {
         const o = OBJ.get(id); if (!o) return;
-        const r = prompt('Luz forte e luz fraca, em metros (ex.: 6 12).\nDeixe vazio para apagar esta luz.', `${num(o.forte)} ${num(o.fraca)}`);
-        if (r === null) return;
-        const ref = rObjs(CENA_ID).doc(id);
-        if (!r.trim()) { SEL.delete('o:' + id); salvarOps([opApagar(ref, o)]); return; }
-        const [f, fr] = r.replace(',', '.').split(/[\s;/]+/).map(x => num(x, NaN));
-        if (!isFinite(f)) return;
-        salvarOps([opMudar(ref, o, { forte: Math.max(0, f), fraca: Math.max(f, isFinite(fr) ? fr : f * 2) })]);
+        LUZID = id;
+        $('lz-forte').value = num(o.forte); $('lz-fraca').value = num(o.fraca); $('lz-cor').value = o.cor || COR_LUZ; $('lz-ef').value = o.efeito || ''; $('lz-off').checked = !!o.off;
+        $('m-luz').classList.add('on');
     }
+    const fecharLuz = () => { $('m-luz').classList.remove('on'); LUZID = null; };
+    $('lz-cancel').onclick = fecharLuz;
+    $('m-luz').addEventListener('click', e => { if (e.target === $('m-luz')) fecharLuz(); });
+    $('lz-del').onclick = () => { const id = LUZID, o = OBJ.get(id); fecharLuz(); if (!o) return; SEL.delete('o:' + id); salvarOps([opApagar(rObjs(CENA_ID).doc(id), o)]); };
+    $('lz-ok').onclick = () => {
+        const id = LUZID, o = OBJ.get(id); fecharLuz(); if (!o) return;
+        const f = Math.max(0, num($('lz-forte').value)), fr = Math.max(f, num($('lz-fraca').value));
+        salvarOps([opMudar(rObjs(CENA_ID).doc(id), o, { forte: f, fraca: fr, cor: $('lz-cor').value, efeito: $('lz-ef').value, off: $('lz-off').checked })]);
+    };
 
     // ======================================================================
     // TECLADO
@@ -2447,6 +2798,8 @@
         const alvo = e.target;
         if (alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'SELECT' || alvo.tagName === 'TEXTAREA')) return;
         if ($('m-tk').classList.contains('on')) { if (e.key === 'Escape') fecharEditorTk(); return; }
+        const modal = document.querySelector('.modal.on'); if (modal) { if (e.key === 'Escape') modal.classList.remove('on'); return; }
+        if ($('docv').classList.contains('on')) { if (e.key === 'Escape') fecharDocv(); return; }
         if (TUT.on && e.key === 'Escape') { fecharTut(); return; }
         if (MENU && e.key === 'Escape') { fecharMenu(); return; }
         const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
@@ -2472,10 +2825,11 @@
             soltarArrasto();
         }
         else if ((k === 'q' || k === 'e') && SEL.size) girarLanterna(k === 'q' ? -15 : 15);
+        else if (k === 'o' && SEL.size) alternarLuzes();
         else if ((e.key === '[' || e.key === ']') && SEL.size) trocarVersao(e.key === ']' ? '+1' : '-1');
         else if (e.shiftKey && /^Digit[1-9]$/.test(e.code) && SEL.size) trocarVersao(+e.code.slice(5) - 1);
         else if (EH_MESTRE && /^[1-9]$/.test(e.key)) dispararEfeito(+e.key);
-        else if ({ v: 'mover', r: 'regua', p: 'ping', d: 'desenho', a: 'area', n: 'nevoa', w: 'parede', l: 'luz', c: 'casa' }[k]) setFerr({ v: 'mover', r: 'regua', p: 'ping', d: 'desenho', a: 'area', n: 'nevoa', w: 'parede', l: 'luz', c: 'casa' }[k]);
+        else if ({ v: 'mover', r: 'regua', p: 'ping', d: 'desenho', a: 'area', n: 'nevoa', w: 'parede', l: 'luz', c: 'casa', m: 'fumaca' }[k]) setFerr({ v: 'mover', r: 'regua', p: 'ping', d: 'desenho', a: 'area', n: 'nevoa', w: 'parede', l: 'luz', c: 'casa', m: 'fumaca' }[k]);
         else if (k === 'f') enquadrar();
         else if (e.key === '+' || e.key === '=') zoomEm(cv.clientWidth / 2, cv.clientHeight / 2, 1.25);
         else if (e.key === '-') zoomEm(cv.clientWidth / 2, cv.clientHeight / 2, 0.8);
@@ -2711,6 +3065,7 @@
         $('tk-luz-box').hidden = !temLuz; $('tk-luz-btn').classList.toggle('on', temLuz);
         const l = (t && t.luz) || {}, v = (t && t.visao) || {};
         $('tk-luzf').value = num(l.forte) || ''; $('tk-luzr').value = num(l.fraca) || '';
+        $('tk-luzcor').value = l.cor || COR_LUZ; $('tk-luzef').value = l.efeito || '';
         $('tk-luzc').value = num(l.cone, 360) < 360 ? 'cone' : '360'; $('tk-luza').value = num(l.cone, 360) < 360 ? num(l.cone) : 60; $('tk-vis').value = num(v.alcance) || ''; $('tk-esc').value = num(v.escuro) || '';
         $('tk-del').style.visibility = t ? 'visible' : 'hidden';
         previaTk(); renderVersoesTk(); $('m-tk').classList.add('on');
@@ -2720,6 +3075,7 @@
     $('tk-cores').addEventListener('click', e => { const b = e.target.closest('[data-cor]'); if (b) { $('tk-cor').value = b.dataset.cor; previaTk(); } });
     ['tk-forma', 'tk-cor', 'tk-ini'].forEach(id => $(id).addEventListener('input', previaTk));
     $('tk-nome').addEventListener('input', () => { if (!TKID) $('tk-ini').value = ($('tk-nome').value.trim()[0] || '').toUpperCase(); previaTk(); });
+    $('tk-luzef').innerHTML = EFEITOS_LUZ.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
     $('tk-luz-btn').onclick = () => { const b = $('tk-luz-box'); b.hidden = !b.hidden; $('tk-luz-btn').classList.toggle('on', !b.hidden); };
     $('tk-abrir-ficha').onclick = () => abrirFicha($('tk-ficha').value);
     $('tk-ficha').addEventListener('change', () => {
@@ -2757,7 +3113,7 @@
         const dados = {
             nome, ini: ($('tk-ini').value.trim() || nome[0] || '?').toUpperCase().slice(0, 2), cor: $('tk-cor').value, forma: $('tk-forma').value, tam: num($('tk-tam').value, 1),
             aneis: $('tk-aneis').value, barra: $('tk-aneis').value === 'todos', img: TKIMG || null, versoes: TKVERS.length > 1 ? TKVERS.map(v => ({ id: v.id, nome: (v.nome || '').trim() || 'Versão', img: v.img || null, quando: v.quando || '' })) : [], versao: TKVERS.length > 1 ? TKVER : null, ficha: $('tk-ficha').value || '', dono: $('tk-dono').value || '', oculto: $('tk-oculto').checked,
-            luz: (lf || lr) ? { forte: lf, fraca: Math.max(lf, lr), cone: $('tk-luzc').value === 'cone' ? clamp(num($('tk-luza').value, 60), 10, 180) : 360 } : null, visao: { alcance: num($('tk-vis').value), escuro: num($('tk-esc').value) }, ts: Date.now()
+            luz: (lf || lr) ? { forte: lf, fraca: Math.max(lf, lr), cone: $('tk-luzc').value === 'cone' ? clamp(num($('tk-luza').value, 60), 10, 180) : 360, cor: $('tk-luzcor').value || COR_LUZ, efeito: $('tk-luzef').value || '' } : null, visao: { alcance: num($('tk-vis').value), escuro: num($('tk-esc').value) }, ts: Date.now()
         };
         const id = TKID, t = id ? TOK.get(id) : null; fecharEditorTk();
         if (t) await salvarOps([opMudar(rToks(CENA_ID).doc(id), t, dados)], 'Não foi possível salvar o token.');
@@ -2948,8 +3304,8 @@
     // ======================================================================
     // PAINEL LATERAL
     // ======================================================================
-    const ABAS_MESTRE = [['cenas', 'Cenas'], ['camadas', 'Camadas'], ['casas', 'Casas'], ['tokens', 'Tokens'], ['objetos', 'Objetos'], ['som', 'Som'], ['conex', 'Jogadores']];
-    const ABAS_JOG = [['mapa', 'Mapa']];
+    const ABAS_MESTRE = [['cenas', 'Cenas'], ['camadas', 'Camadas'], ['casas', 'Casas'], ['tokens', 'Tokens'], ['objetos', 'Objetos'], ['som', 'Som'], ['docs', 'Docs'], ['conex', 'Jogadores']];
+    const ABAS_JOG = [['mapa', 'Mapa'], ['docs', 'Documentos']];
     function abrirLado(aba) {
         document.body.classList.add('lado-on'); $('b-lado').classList.add('on');
         ABA = aba || ABA || (EH_MESTRE ? 'cenas' : 'mapa');
@@ -2968,7 +3324,7 @@
         if (!abas.some(a => a[0] === ABA)) ABA = abas[0][0];
         $('abas').innerHTML = abas.map(([k, n]) => `<button type="button" data-aba="${k}" class="${k === ABA ? 'on' : ''}">${n}</button>`).join('');
         const rolagem = corpo.scrollTop;
-        corpo.innerHTML = ({ cenas: htmlCenas, camadas: htmlCamadas, casas: htmlCasas, tokens: htmlTokens, objetos: htmlObjetos, som: htmlSom, conex: htmlConex, mapa: htmlMapaJog })[ABA]();
+        corpo.innerHTML = ({ cenas: htmlCenas, camadas: htmlCamadas, casas: htmlCasas, tokens: htmlTokens, objetos: htmlObjetos, som: htmlSom, conex: htmlConex, mapa: htmlMapaJog, docs: htmlDocs })[ABA]();
         corpo.scrollTop = rolagem;
         if (ABA === 'camadas') preencherArquivosPC();
     }
@@ -3000,10 +3356,12 @@
             <label class="chk"><input type="checkbox" data-campo="grade.snap" ${g.snap ? 'checked' : ''}> Tokens encaixam na grade (Alt solta livre)</label>
             <div class="sec-t">Visão dos jogadores</div>
             <label class="chk"><input type="checkbox" data-campo="nevoa.ativa" ${nv.ativa ? 'checked' : ''}> Névoa (você revela com a ferramenta 🌫)</label>
+            <label class="chk"><input type="checkbox" data-campo="nevoa.sobTelhado" ${nv.sobTelhado ? 'checked' : ''}> Telhados aparecem por cima da névoa</label>
             <label class="chk"><input type="checkbox" data-campo="luz.ativa" ${lz.ativa ? 'checked' : ''}> Luz dinâmica (paredes bloqueiam a visão)</label>
             <div class="grade2"><div><label class="rot">Ambiente</label><select class="campo" data-campo="luz.ambiente"><option value="claro"${lz.ambiente !== 'escuro' ? ' selected' : ''}>Claro (dia)</option><option value="escuro"${lz.ambiente === 'escuro' ? ' selected' : ''}>Escuro (só luzes)</option></select></div></div>
             <label class="chk"><input type="checkbox" data-campo="luz.compartilhada" ${lz.compartilhada ? 'checked' : ''}> Jogadores dividem a visão (todos veem o que o grupo vê)</label>
             <label class="chk"><input type="checkbox" data-campo="desenhoJog" ${c.desenhoJog !== false ? 'checked' : ''}> Jogadores podem desenhar e pôr áreas</label>`;
+        h += '<div class="sec-t">Este aparelho</div><label class="rot" for="animq">Fumaça e luzes que piscam</label><select class="campo" id="animq" data-animq="1">' + [['alta', 'Animadas (PC)'], ['eco', 'Econômicas (celular)'], ['off', 'Paradas (aparelho fraco)']].map(([v, n]) => `<option value="${v}" ${ANIMQ === v ? 'selected' : ''}>${n}</option>`).join('') + '</select><p class="dica">Vale só para este computador; cada jogador escolhe no painel dele.</p>';
         return h;
     }
     function statusArquivo(x) {
@@ -3148,6 +3506,7 @@
         const est = { conectado: 'conectado ao Mestre', negociando: 'conectando…', aguardando: 'aguardando o Mestre', off: 'parado' }[P2P.estado] || P2P.estado;
         h += `<p class="dica">Conexão direta: ${est}${P2P.falhou ? ' (bloqueada pela rede, usando o plano B)' : ''}.</p>`;
         h += htmlSomLocal();
+        h += '<div class="sec-t">Este aparelho</div><label class="rot" for="animq">Fumaça e luzes que piscam</label><select class="campo" id="animq" data-animq="1">' + [['alta', 'Animadas (PC)'], ['eco', 'Econômicas (celular)'], ['off', 'Paradas (aparelho fraco)']].map(([v, n]) => `<option value="${v}" ${ANIMQ === v ? 'selected' : ''}>${n}</option>`).join('') + '</select>';
         h += `<div class="sec-t">Arquivos</div>
             <label class="chk"><input type="checkbox" data-acao="guardar" ${GUARDAR ? 'checked' : ''}> Guardar os mapas desta campanha</label>
             <p class="dica">Ligado: guarda só os arquivos desta campanha e apaga ao abrir outra. Desligado: não guarda nada; o Mestre reenvia a cada sessão.</p>
@@ -3243,7 +3602,7 @@
                 escSujo(); if (ABA === 'tokens') renderPainel();
             }, e => console.warn('tokens', e));
             unsubObj = qo.onSnapshot(snap => {
-                OBJ.clear(); snap.forEach(d => OBJ.set(d.id, { id: d.id, ...d.data() }));
+                OBJ.clear(); snap.forEach(d => OBJ.set(d.id, { id: d.id, ...d.data() })); objV++;
                 SEL.forEach(k => { if (!itemDe(k)) SEL.delete(k); });
                 escSujo(); if (ABA === 'objetos') renderPainel();
             }, e => console.warn('objetos', e));
@@ -3253,7 +3612,7 @@
     function aoMudarCena() {
         const c = cenaAtual();
         if (c) Object.values(c.camadas || {}).forEach(x => { if (x) garantirImagem(x); });
-        $('t-sub').textContent = (EH_MESTRE ? 'MAPA · MESTRE' : 'MAPA') + (c ? ' · ' + String(c.nome || '').toUpperCase() : '');
+        $('t-sub').textContent = (EH_MESTRE ? 'VTT · MESTRE' : 'VTT') + (c ? ' · ' + String(c.nome || '').toUpperCase() : '');
         $('b-levar').classList.toggle('alerta', !!(EH_MESTRE && CENA_ID && VTT.cenaAtiva !== CENA_ID));
         if ((FERR === 'desenho' || FERR === 'area') && !jogPodeDesenhar()) setFerr('mover');
         renderPainel(); renderSub(); escSujo();
@@ -3403,7 +3762,7 @@
     const F = f => `#ferr [data-f=${f}]`;
     function passosTut() {
         if (EH_MESTRE) return [
-            { t: 'Bem-vindo ao Mapa', x: 'Aqui você monta as cenas e os jogadores veem tudo no celular ou PC deles, na hora. Os arquivos (mapas, artes, músicas) ficam <b>só no seu computador</b>. Use <b>Próximo</b>; dá para clicar nas coisas com o tutorial aberto.' },
+            { t: 'Bem-vindo ao VTT', x: 'Aqui você monta as cenas e os jogadores veem tudo no celular ou PC deles, na hora. Os arquivos (mapas, artes, músicas) ficam <b>só no seu computador</b>. Use <b>Próximo</b>; dá para clicar nas coisas com o tutorial aberto.' },
             { a: '#b-lado', t: 'O painel', x: 'Abre e fecha o painel da direita: cenas, camadas, casas, tokens, objetos, som e jogadores.' },
             { a: '[data-aba=cenas]', antes: () => abrirLado('cenas'), t: '1. Crie uma cena', x: 'Uma cena é um mapa (uma rua, um porão). Clique em <b>＋ Nova cena</b>. Aqui também ficam a grade, quantos metros vale um quadrado, a névoa e a luz dinâmica.' },
             { a: '[data-aba=camadas]', antes: () => abrirLado('camadas'), t: '2. Escolha a imagem', x: 'Em <b>Chão</b>, clique em <b>📂 Arquivo</b> e escolha o mapa. <b>Interior</b> e <b>Telhados</b> são opcionais, para casas com telhado.' },
@@ -3414,23 +3773,28 @@
             { a: F('desenho'), t: '6. Desenho e áreas', x: '<b>✏️</b> pincel, linha, retângulo, círculo, texto e borracha. <b>💥</b> áreas de efeito (círculo, cone, linha, quadrado) com o tamanho em metros.' },
             { a: F('nevoa'), t: '7. Névoa', x: 'Ligue a névoa e use <b>Revelar</b> para mostrar só o que os jogadores já descobriram (retângulo, polígono ou pincel). Você vê a névoa meio transparente.' },
             { a: F('parede'), t: '8. Paredes e luz', x: 'Desenhe <b>paredes</b> e <b>portas</b> (clique na porta para abrir e fechar). Ligue a <b>luz dinâmica</b>: cada jogador só vê o que o token dele enxerga. No modo <b>Escuro</b>, só as luzes 💡 e quem enxerga no escuro. No token, a luz pode ser <b>lanterna</b>: gire pela alça 🔦 ou com <b>Q/E</b>, sem girar o token.' },
-            { a: F('casa'), t: '9. Casas com telhado', x: 'Desenhe a casa; dois cliques nela abrem e fecham o telhado.' },
+            { a: F('casa'), t: '9. Casas com telhado', x: 'Desenhe a casa; dois cliques nela abrem e fecham o telhado. Na ferramenta 🌫 você escolhe, por cena, se a <b>névoa fica por cima ou por baixo dos telhados</b>.' },
+            { a: F('fumaca'), t: 'Fumaça', x: '<b>💨</b> pinta fumaça, névoa de verdade ou gás (escolha a cor, a densidade e o vento). Ela se mexe sozinha, <b>esconde quem está dentro</b> e, no escuro, só aparece onde a luz bate: o facho da lanterna fica visível no ar.' },
+            { a: F('luz'), t: 'Luzes com cor e efeito', x: 'Clique numa luz 💡 para mudar a <b>cor</b> e o <b>efeito</b>: tremulando (vela, tocha), <b>falhando</b>, pulsando ou estroboscópio. A lanterna do token também tem cor e efeito. <b>O</b> liga e desliga.' },
             { a: '[data-aba=objetos]', antes: () => abrirLado('objetos'), t: '10. Objetos soltos', x: 'Imagens por cima do mapa (móveis, pistas). Na <b>camada do Mestre</b>, só você vê.' },
             { a: '[data-aba=som]', antes: () => abrirLado('som'), t: '11. Som', x: '<b>Trilhas</b> tocam em loop com fade e podem começar sozinhas ao levar a mesa para uma cena ou quando começa um combate. <b>Efeitos</b> são disparos curtos: clique ou aperte as teclas <b>1 a 9</b>.' },
             { a: '#palco', t: 'Clique com o botão direito', x: '<b>Segurar e arrastar</b> com o botão direito move o mapa. <b>Um clique</b> abre o menu: <b>📍 Ping</b> para todos, <b>🎯 Ping com foco</b> (leva a tela de todos até lá), abrir a ficha do token. No celular, segure o dedo.' },
             { a: '#b-camera', t: 'Câmera dos jogadores', x: '<b>🎥</b> abre uma janela para a outra tela (TV ou segundo monitor): visão de jogador, sem nada escondido, seguindo a sua câmera. <b>🔒</b> trava essa câmera para você mexer em outro lugar sem eles verem; um aviso vermelho lembra de destravar.' },
+            { a: '[data-aba=docs]', antes: () => abrirLado('docs'), t: 'Documentos', x: 'Cartas, recortes, fotos e PDFs. <b>📣</b> abre o documento na tela de todos. Entregue a uma persona: ele vai para o <b>inventário da ficha</b> e o jogador pode passar para outra pessoa (pelo VTT ou pela ficha).' },
+            { a: '#b-aberto', t: 'Aberto ou fechado', x: 'Enquanto estiver <b>🔒 Fechado</b>, os jogadores veem só “mesa fechada”: você prepara tudo em segredo. Clique para <b>🟢 Abrir</b> na hora da sessão.' },
             { a: '#b-levar', t: '12. Leve os jogadores', x: 'Os jogadores só veem a cena que você mandar. Se este botão estiver <b>vermelho</b>, eles estão em outra cena. <b>👁 Visão do jogador</b> mostra o mapa como eles veem.' },
             { a: '[data-aba=conex]', antes: () => abrirLado('conex'), t: '13. Jogadores', x: 'Mostra quem está conectado. <b>Deixe o mapa aberto durante a sessão:</b> é do seu computador que os arquivos saem.' },
             { a: '#b-tut', t: 'Pronto!', x: 'Para ver o tutorial de novo, clique no <b>❓</b>. Atalhos das ferramentas: as letras no canto de cada botão.' }
         ];
         return [
-            { t: 'Bem-vindo ao Mapa', x: 'Aqui você vê o mapa que o Mestre está mostrando. Ele chega direto do computador do Mestre; na primeira vez pode levar alguns segundos.' },
+            { t: 'Bem-vindo ao VTT', x: 'Aqui você vê o mapa que o Mestre está mostrando. Ele chega direto do computador do Mestre; na primeira vez pode levar alguns segundos.' },
             { a: '#palco', t: 'Mexendo no mapa', x: '<b>Arraste o fundo</b> para andar. <b>Roda do mouse</b> ou <b>pinça com dois dedos</b> para aproximar e afastar. <b>◎</b> mostra o mapa inteiro.' },
-            { a: '#b-meu', t: 'Seu token', x: 'Leva a tela até o seu personagem. Você pode <b>arrastar, girar e espelhar o seu token</b>; os dos outros, não. Se ele tiver lanterna, gire a luz pela alça 🔦 ou com <b>Q/E</b>. Se tiver versões (machucado, insano…), troque com <b>[</b> e <b>]</b>.' },
+            { a: '#b-meu', t: 'Seu token', x: 'Leva a tela até o seu personagem. Você pode <b>arrastar, girar e espelhar o seu token</b>; os dos outros, não. Se ele tiver lanterna, gire a luz pela alça 🔦, com <b>Q/E</b> ou <b>rodando o scroll enquanto arrasta</b>; <b>O</b> liga e desliga. Se tiver versões (machucado, insano…), troque com <b>[</b> e <b>]</b>.' },
             { a: F('regua'), t: 'Régua e ping', x: '<b>📏</b> mede a distância em metros (todos veem). <b>📍</b> marca um ponto para todos. Botão direito (ou segurar o dedo) no mapa abre o menu de ping.' },
             { a: '#palco', t: 'Sua vida, lucidez e fôlego', x: 'Clique no seu token: aparecem <b>bolinhas</b> com os valores. Clique numa e digite o novo valor, ou <b>+3</b> / <b>-2</b>. Os outros jogadores veem só os anéis, sem os números.' },
             { a: F('desenho'), t: 'Desenho e áreas', x: '<b>✏️</b> para desenhar e escrever no mapa; <b>💥</b> para áreas de efeito. Você só apaga o que é seu.' },
             { a: '#b-lado', antes: () => abrirLado('mapa'), t: 'O painel', x: 'Mostra se os mapas chegaram, o volume do som e se este aparelho guarda os arquivos da campanha.' },
+            { a: '[data-aba=docs]', antes: () => abrirLado('docs'), t: 'Documentos', x: 'Os documentos que estão com a sua persona (também no inventário da ficha). <b>📣</b> mostra para a mesa e <b>⇄ Passar</b> entrega para outra pessoa.' },
             { a: '#b-tut', t: 'Pronto!', x: 'Para ver este tutorial de novo, toque no <b>❓</b>.' }
         ];
     }
@@ -3441,7 +3805,7 @@
     }
     function fecharTut() {
         TUT.on = false; $('tut').classList.remove('on'); clearInterval(TUT.t);
-        localStorage.setItem(EH_MESTRE ? 'vtt_tut_mestre4' : 'vtt_tut_jog4', '1');
+        localStorage.setItem(EH_MESTRE ? 'vtt_tut_mestre5' : 'vtt_tut_jog5', '1');
     }
     function mostrarPasso() {
         const p = TUT.passos[TUT.i];
@@ -3480,6 +3844,218 @@
     window.addEventListener('resize', posTut);
 
     // ======================================================================
+    // VTT ABERTO / FECHADO PARA OS JOGADORES
+    // ======================================================================
+    function atualizarAberto() {
+        const b = $('b-aberto'); if (!b) return;
+        const ab = !!VTT.aberto;
+        b.classList.toggle('aberto', ab); b.classList.toggle('fechado', !ab);
+        b.innerHTML = ab ? '🟢<span class="txt"> Aberto</span>' : '🔒<span class="txt"> Fechado</span>';
+        b.title = ab ? 'Os jogadores podem entrar e ver a cena. Clique para fechar.' : 'Fechado: os jogadores veem só "mesa fechada" enquanto você prepara. Clique para abrir.';
+    }
+    $('b-aberto').onclick = async () => {
+        const ab = !VTT.aberto;
+        try { await rVtt().set({ aberto: ab }, { merge: true }); toast(ab ? '🟢 VTT aberto: os jogadores já veem a cena em que você os colocou.' : '🔒 VTT fechado: os jogadores veem só “mesa fechada”.', 3800); }
+        catch (e) { console.warn(e); toast('Não foi possível mudar.'); }
+    };
+
+    // ======================================================================
+    // DOCUMENTOS — cartas, recortes, fotos, PDFs. Mostrar a todos, entregar a uma persona (vai para o inventário da ficha) e passar adiante
+    // ======================================================================
+    const DOCS = new Map();
+    let DOCID = null, DOCARQ = null, DOC_ABERTO = null;
+    const docsOrd = () => [...DOCS.entries()].map(([id, v]) => ({ id, ...v })).sort((a, b) => num(a.ordem) - num(b.ordem));
+    const personasCamp = () => [...FICHAS.entries()].filter(([, f]) => !f.isNpcAmeaca && f.dono).map(([id, f]) => ({ id, nome: f.nome || 'Persona', dono: f.dono })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+    const nomeFicha = fid => (FICHAS.get(fid) || {}).nome || 'persona';
+    const tipoArq = a => !a ? '' : /pdf/i.test(a.mime || '') || /\.pdf$/i.test(a.nome || '') ? 'pdf' : 'img';
+    function ouvirDocs() {
+        rDocs().onSnapshot(snap => {
+            DOCS.clear(); snap.forEach(d => DOCS.set(d.id, d.data()));
+            if (ABA === 'docs') renderPainel();
+            if (DOC_ABERTO && !DOCS.has(DOC_ABERTO)) fecharDocv();
+        }, e => console.warn('docs', e));
+    }
+    function podeVerDoc(d) { return EH_MESTRE || d.publico || d.dono === meu(); }
+
+    // ---------- painel ----------
+    function linhaDoc(x, botoes) {
+        const quem = x.fichaId ? '📎 com ' + esc(nomeFicha(x.fichaId)) : (EH_MESTRE ? 'só com o Mestre' : 'da mesa');
+        const tipo = tipoArq(x.arq) === 'pdf' ? '📕' : x.arq ? '🖼' : '📄';
+        return `<div class="doc-it"><span class="nm">${tipo} ${esc(x.nome || 'Documento')}<small>${quem}${x.publico ? ' · todos veem' : ''}</small></span>${botoes}</div>`;
+    }
+    function htmlDocs() {
+        const lista = docsOrd();
+        if (EH_MESTRE) {
+            let h = '<div class="sec-t">Documentos</div><button type="button" class="btn solido cheio" data-dac="novo">＋ Novo documento</button>';
+            h += '<p class="dica">Cartas, recortes, fotos e PDFs. <b>📣</b> abre na tela de todos (e na câmera). Entregue a uma persona e ele vai para o <b>inventário da ficha</b>; o jogador pode passar para outra pessoa.</p>';
+            if (!lista.length) h += '<p class="dica">Nenhum documento ainda.</p>';
+            lista.forEach(x => { h += linhaDoc(x, `<button type="button" class="btn mini" data-dac="ver" data-id="${x.id}" title="Ver">👁</button><button type="button" class="btn mini" data-dac="mostrar" data-id="${x.id}" title="Mostrar na tela de todos">📣</button><button type="button" class="btn mini" data-dac="editar" data-id="${x.id}" title="Editar / entregar">✎</button>`); });
+            return h;
+        }
+        const meus = lista.filter(x => x.dono === meu()), pub = lista.filter(x => x.dono !== meu() && x.publico);
+        const alvos = personasCamp().filter(p => p.dono !== meu());
+        let h = '<div class="sec-t">Com você</div>';
+        if (!meus.length) h += '<p class="dica">Nenhum documento com a sua persona.</p>';
+        meus.forEach(x => {
+            const sel = alvos.length ? `<select class="campo" data-dpassar="${x.id}" title="Passar para…" style="width:auto;max-width:96px;padding:3px"><option value="">⇄ Passar</option>${alvos.map(p => `<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</select>` : '';
+            h += linhaDoc(x, `<button type="button" class="btn mini" data-dac="ver" data-id="${x.id}" title="Ver">👁</button><button type="button" class="btn mini" data-dac="mostrar" data-id="${x.id}" title="Mostrar na tela de todos">📣</button>${sel}`);
+        });
+        if (pub.length) { h += '<div class="sec-t">Da mesa</div>'; pub.forEach(x => { h += linhaDoc(x, `<button type="button" class="btn mini" data-dac="ver" data-id="${x.id}">👁</button>`); }); }
+        h += '<p class="dica">Os documentos que estão com você também aparecem no <b>inventário da sua ficha</b>.</p>';
+        return h;
+    }
+    $('lado-corpo').addEventListener('click', e => {
+        const b = e.target.closest('[data-dac]'); if (!b) return;
+        const a = b.dataset.dac, id = b.dataset.id;
+        if (a === 'novo') abrirEditorDoc(null);
+        else if (a === 'editar') abrirEditorDoc(id);
+        else if (a === 'ver') abrirDocv(id);
+        else if (a === 'mostrar') mostrarDoc(id);
+    });
+    $('lado-corpo').addEventListener('change', e => {
+        if (e.target.dataset && e.target.dataset.animq) { ANIMQ = e.target.value; localStorage.setItem('vtt_anim', ANIMQ); escSujo(); return; }
+        const el = e.target.closest('[data-dpassar]'); if (!el || !el.value) return;
+        const id = el.dataset.dpassar, alvo = el.value; el.value = '';
+        if (confirm(`Passar "${(DOCS.get(id) || {}).nome || 'documento'}" para ${nomeFicha(alvo)}?`)) passarDoc(id, alvo);
+    });
+
+    // ---------- mostrar e ver ----------
+    let MOSTRANDO = null;   // documento que EU estou mostrando para todos
+    function mostrarDoc(id) {
+        const d = DOCS.get(id); if (!d) return;
+        if (!EH_MESTRE && d.dono !== meu()) return;
+        MOSTRANDO = id;
+        enviarAoVivo({ mostrar: { doc: id, id: rid(), ts: Date.now() } }, true);
+        abrirDocv(id, null);
+        toast('📣 Mostrando para todos.', 2200);
+    }
+    function pararDeMostrar() { MOSTRANDO = null; enviarAoVivo({ mostrar: { doc: null, id: rid(), ts: Date.now() } }, true); }
+    async function abrirDocv(id, quem, apresentado) {
+        const d = DOCS.get(id); if (!d) return;
+        if (!apresentado && !podeVerDoc(d)) return;
+        DOC_ABERTO = id; $('docv').dataset.apres = apresentado ? '1' : '';
+        $('docv-t').textContent = d.nome || 'Documento';
+        const meu_ = MOSTRANDO === id;
+        $('docv-mostrar').style.display = !CAMERA && (EH_MESTRE || d.dono === meu()) ? '' : 'none';
+        $('docv-mostrar').textContent = meu_ ? '✕ Fechar para todos' : '📣 Mostrar a todos';
+        const corpo = $('docv-corpo');
+        corpo.innerHTML = (quem ? `<div class="docv-quem">${esc(quem)} está mostrando</div>` : '') + (d.arq ? '<div class="docv-quem" id="docv-carr">Carregando o arquivo…</div>' : '') + (d.texto ? `<div class="txt">${esc(d.texto)}</div>` : (d.arq ? '' : '<div class="docv-quem">(documento vazio)</div>'));
+        $('docv').classList.add('on');
+        if (d.arq) {
+            try {
+                const blob = await obterBlob(d.arq);
+                if (DOC_ABERTO !== id) return;
+                const url = URL.createObjectURL(blob), car = $('docv-carr');
+                const el = tipoArq(d.arq) === 'pdf' ? Object.assign(document.createElement('iframe'), { src: url, title: d.nome || 'PDF' }) : Object.assign(document.createElement('img'), { src: url, alt: d.nome || '' });
+                if (car) car.replaceWith(el); else corpo.prepend(el);
+            } catch (e) { const car = $('docv-carr'); if (car) car.textContent = e && e.falta ? '⚠ O arquivo não está neste computador.' : '⚠ Não foi possível abrir o arquivo (o Mestre precisa estar com o VTT aberto).'; }
+        }
+    }
+    function fecharDocv() { $('docv').classList.remove('on'); $('docv-corpo').innerHTML = ''; DOC_ABERTO = null; }
+    $('docv-x').onclick = fecharDocv;
+    $('docv').addEventListener('click', e => { if (e.target === $('docv')) fecharDocv(); });
+    $('docv-mostrar').onclick = () => { const id = DOC_ABERTO; if (!id) return; if (MOSTRANDO === id) { pararDeMostrar(); fecharDocv(); } else mostrarDoc(id); };
+    // chamado pelo "ao vivo" quando alguém mostra (ou fecha) um documento
+    function aoMostrarDoc(uid, d, m) {
+        if (!m) return;
+        if (!EH_MESTRE && FECHADO) return;
+        if (uid === meu() && !CAMERA) return;
+        if (!m.doc) { if (DOC_ABERTO && $('docv').dataset.apres === '1') fecharDocv(); return; }
+        if (Date.now() - num(m.ts) > 120000) return;
+        abrirDocv(m.doc, d.mestre ? 'O Mestre' : (d.nome || 'Um jogador'), true);
+    }
+
+    // ---------- editor (Mestre) ----------
+    function abrirEditorDoc(id) {
+        const d = id ? DOCS.get(id) : null;
+        DOCID = id; DOCARQ = d ? limpo(d.arq) : null;
+        $('doc-nome').value = d ? d.nome || '' : ''; $('doc-txt').value = d ? d.texto || '' : ''; $('doc-pub').checked = !!(d && d.publico);
+        $('doc-dono').innerHTML = '<option value="">Ninguém (fica com o Mestre)</option>' + personasCamp().map(p => `<option value="${p.id}">${esc(p.nome)}</option>`).join('');
+        $('doc-dono').value = d && d.fichaId && FICHAS.has(d.fichaId) ? d.fichaId : '';
+        $('doc-arq-nome').textContent = DOCARQ ? (DOCARQ.nome || 'arquivo') + ' · ' + mb(DOCARQ.tam || 0) : '—';
+        $('doc-del').style.visibility = id ? 'visible' : 'hidden';
+        $('m-doc').classList.add('on'); setTimeout(() => $('doc-nome').focus(), 50);
+    }
+    const fecharEditorDoc = () => { $('m-doc').classList.remove('on'); DOCID = null; DOCARQ = null; };
+    $('doc-cancel').onclick = fecharEditorDoc;
+    $('m-doc').addEventListener('click', e => { if (e.target === $('m-doc')) fecharEditorDoc(); });
+    $('doc-arq').onclick = async () => {
+        const [file] = await escolherArquivo('image/*,application/pdf,.pdf'); if (!file) return;
+        try { const { meta } = await guardarArquivo(file, file.type || 'application/octet-stream'); DOCARQ = meta; $('doc-arq-nome').textContent = (meta.nome || 'arquivo') + ' · ' + mb(meta.tam || 0); if (!$('doc-nome').value.trim()) $('doc-nome').value = nomeArquivo(file); }
+        catch (e) { console.warn(e); toast('Não foi possível usar esse arquivo.'); }
+    };
+    $('doc-semarq').onclick = () => { DOCARQ = null; $('doc-arq-nome').textContent = '—'; };
+    $('doc-ok').onclick = async () => {
+        const id = DOCID || rDocs().doc().id, antes = DOCS.get(id) || null, fid = $('doc-dono').value || null;
+        const dados = { nome: $('doc-nome').value.trim() || 'Documento', texto: $('doc-txt').value, arq: DOCARQ || null, fichaId: fid, dono: fid ? ((FICHAS.get(fid) || {}).dono || null) : null, publico: $('doc-pub').checked, ordem: antes ? num(antes.ordem, Date.now()) : Date.now(), ts: Date.now() };
+        fecharEditorDoc();
+        try {
+            await rDocs().doc(id).set(dados);
+            if (antes && antes.fichaId && antes.fichaId !== fid) await removerItemDoc(antes.fichaId, id);
+            if (fid) await gravarItemDoc(fid, id, dados);
+            toast(fid ? `Salvo e entregue a ${esc(nomeFicha(fid))} (está no inventário da ficha).` : 'Documento salvo.', 2600);
+        } catch (e) { console.warn(e); toast('Não foi possível salvar o documento.'); }
+    };
+    $('doc-del').onclick = async () => {
+        const id = DOCID, d = DOCS.get(id); if (!d) return;
+        if (!confirm(`Excluir o documento "${d.nome || ''}"? Ele também sai da ficha de quem estiver com ele.`)) return;
+        fecharEditorDoc();
+        try { if (d.fichaId) await removerItemDoc(d.fichaId, id); await rDocs().doc(id).delete(); } catch (e) { console.warn(e); toast('Não foi possível excluir.'); }
+    };
+
+    // ---------- inventário da ficha ----------
+    const colInv = fid => { const f = FICHAS.get(fid) || {}; return (f.hexatombe || GLOBAIS.hexatombe) ? 'hexa_inventario' : 'inventario'; };
+    async function itensDoc(fid, id) {
+        const out = [];
+        for (const col of ['inventario', 'hexa_inventario']) {
+            const q = await db.collection('fichas').doc(fid).collection(col).where('vttDoc', '==', id).get().catch(() => null);
+            if (q) q.forEach(d => out.push(d.ref));
+        }
+        return out;
+    }
+    function textoItem(d) {
+        const t = String(d.texto || '').trim(), arq = tipoArq(d.arq);
+        return (t ? t + '\n\n' : '') + '— Documento da mesa' + (arq ? ` (tem ${arq === 'pdf' ? 'um PDF' : 'uma imagem'}: veja no VTT, aba Docs)` : '') + '.';
+    }
+    async function gravarItemDoc(fid, id, d) {
+        const item = { nome: '📄 ' + (d.nome || 'Documento'), categoria: 'Geral', descricao: textoItem(d), quantidade: 1, pressao: 0, concluido: true, vttDoc: id, vttCampanha: CODIGO };
+        const refs = await itensDoc(fid, id);
+        if (refs.length) await refs[0].set(item, { merge: true });
+        else await db.collection('fichas').doc(fid).collection(colInv(fid)).doc('vttdoc_' + id).set(item);
+    }
+    async function removerItemDoc(fid, id) { const refs = await itensDoc(fid, id); await Promise.all(refs.map(r => r.delete())); }
+    async function passarDoc(id, alvo) {
+        const d = DOCS.get(id), f = FICHAS.get(alvo); if (!d || !f) return;
+        try {
+            await gravarItemDoc(alvo, id, d);
+            if (d.fichaId) await removerItemDoc(d.fichaId, id);
+            await rDocs().doc(id).update({ fichaId: alvo, dono: f.dono || null });
+            toast(`📄 Passado para ${esc(f.nome || 'a persona')}.`, 2400);
+        } catch (e) { console.warn(e); toast('Não foi possível passar o documento.'); }
+    }
+    // o Mestre acompanha os inventários: se o item foi passado ou descartado pela ficha, o documento acompanha
+    const INV = new Map(), INV_OUV = new Set(); let reconcT = null;
+    function ouvirInventarios() {
+        if (!EH_MESTRE || CAMERA) return;
+        FICHAS.forEach((f, fid) => {
+            if (INV_OUV.has(fid) || f.isNpcAmeaca) return; INV_OUV.add(fid);
+            ['inventario', 'hexa_inventario'].forEach(col => db.collection('fichas').doc(fid).collection(col).where('vttCampanha', '==', CODIGO).onSnapshot(snap => {
+                const m = INV.get(fid) || {}; m[col] = new Set(snap.docs.map(d => d.data().vttDoc).filter(Boolean)); INV.set(fid, m);
+                clearTimeout(reconcT); reconcT = setTimeout(reconciliarDocs, 2500);
+            }, e => console.warn('inventario', e)));
+        });
+    }
+    function reconciliarDocs() {
+        const onde = new Map();
+        for (const fid of INV_OUV) { const m = INV.get(fid); if (!m || !m.inventario || !m.hexa_inventario) return; [...m.inventario, ...m.hexa_inventario].forEach(id => onde.set(id, fid)); }
+        DOCS.forEach((d, id) => {
+            const f = onde.get(id) || null;
+            if (d.fichaId && !INV_OUV.has(d.fichaId)) return;
+            if ((d.fichaId || null) !== f) rDocs().doc(id).update({ fichaId: f, dono: f ? ((FICHAS.get(f) || {}).dono || null) : null }).catch(e => console.warn(e));
+        });
+    }
+
+    // ======================================================================
     // ACESSO E INÍCIO
     // ======================================================================
     auth.onAuthStateChanged(async user => {
@@ -3511,7 +4087,8 @@
                 const jog = [...new Set([...FICHAS.values()].filter(f => !f.isNpcAmeaca && f.dono).map(f => f.dono))].sort();
                 if (JSON.stringify(jog) !== JSON.stringify((VTT.jogadores || []).slice().sort())) rVtt().set({ jogadores: jog }, { merge: true }).catch(e => console.warn(e));
             }
-            redesenhar(); if (['conex', 'tokens'].includes(ABA)) renderPainel();
+            ouvirInventarios();
+            redesenhar(); if (['conex', 'tokens', 'docs'].includes(ABA)) renderPainel();
         }, e => console.warn('fichas', e));
         db.collection('ameacas').where('campanhasIds', 'array-contains', CODIGO).onSnapshot(snap => {
             AMEACAS.clear(); snap.forEach(d => AMEACAS.set(d.id, d.data())); redesenhar();
@@ -3532,19 +4109,19 @@
         document.body.classList.toggle('mestre', EH_MESTRE);
         if (CAMERA) iniciarModoCamera();
         if (EH_MESTRE) await iniciarMestre(); else await iniciarJogador();
-        ouvirFichas(); ouvirAoVivo();
+        ouvirFichas(); ouvirAoVivo(); ouvirDocs();
         document.body.classList.remove('carregando');
         if (CAMERA) { redesenhar(); [600, 2000].forEach(ms => setTimeout(() => { if (CANAL) CANAL.postMessage({ tipo: 'ola' }); }, ms)); return; }
         if (localStorage.getItem('vtt_lado') !== '0' && innerWidth > 760) abrirLado(); else { ABA = EH_MESTRE ? 'cenas' : 'mapa'; }
         setFerr('mover'); atualizarBotoesCamada(); atualizarTrava();
         redesenhar();
-        if (!localStorage.getItem(EH_MESTRE ? 'vtt_tut_mestre4' : 'vtt_tut_jog4')) setTimeout(abrirTut, 700);
+        if (!localStorage.getItem(EH_MESTRE ? 'vtt_tut_mestre5' : 'vtt_tut_jog5')) setTimeout(abrirTut, 700);
     }
 
     async function iniciarMestre() {
         NOME_JOG = 'Mestre';
         $('t-camp').textContent = CAMP.nome || CODIGO;
-        document.title = 'Mapa — ' + (CAMP.nome || CODIGO);
+        document.title = 'VTT — ' + (CAMP.nome || CODIGO);
         $('b-mesa').href = 'mesa.html?campanha=' + encodeURIComponent(CODIGO);
         const v0 = await rVtt().get().catch(() => null);
         if (v0 && v0.exists) VTT = v0.data();
@@ -3554,7 +4131,7 @@
 
         let primeiraCena = true;
         rVtt().onSnapshot(s => {
-            VTT = s.exists ? s.data() : {}; VTT_OK = true;
+            VTT = s.exists ? s.data() : {}; VTT_OK = true; atualizarAberto();
             if (!primeiraCena) aoMudarCena();
             sincronizarSom();
         }, e => console.warn(e));
@@ -3577,11 +4154,14 @@
         const f = minhas[0];
         NOME_JOG = f.nomeJogador || f.nome || 'Jogador';
         const nomeCamp = f.campanhaOculta ? 'Campanha' : (f.campanhaNome || CODIGO);
-        $('t-camp').textContent = nomeCamp; document.title = 'Mapa — ' + nomeCamp;
+        $('t-camp').textContent = nomeCamp; document.title = 'VTT — ' + nomeCamp;
         await apagarCache(true);
         if (!GUARDAR) await apagarCache();
         const ouvir = () => rVtt().onSnapshot(s => {
             VTT = s.exists ? s.data() : {}; VTT_OK = s.exists;
+            // fechado: o jogador não recebe cena, som nem documentos até o Mestre abrir
+            FECHADO = !VTT.aberto; $('fechado-jog').classList.toggle('on', FECHADO);
+            if (FECHADO) { VTT = Object.assign({}, VTT, { cenaAtiva: null, som: {} }); if (DOC_ABERTO) fecharDocv(); }
             if ((VTT.cenaAtiva || null) !== CENA_ID) verCena(VTT.cenaAtiva || null); else aoMudarCena();
             sincronizarSom();
         }, e => { console.warn(e); VTT_OK = false; redesenhar(); setTimeout(ouvir, 15000); });
