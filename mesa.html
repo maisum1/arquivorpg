@@ -880,6 +880,7 @@
         'Lesionado': 'Membro com falha estrutural; penalidade conforme o local. Cura em Tempo de Inatividade.',
         'Machucado': 'Dano massivo: teste de Fortitude; falha = Inconsciente e Sangrando; sucesso = consciente, mas Sangrando.',
         'Morrendo': 'PV 0: Inconsciente; Salvaguarda de Fortitude no fim da rodada, DT 12 +2 por rodada.',
+        'Torpor': 'Vampiro com PV 0: caído e imóvel, não morre (só o sol mata). Despertar: até receber sangue · Predador: 1d6 horas · Antigo: 1d6 minutos.',
         'Sangrando': 'Fim de cada turno 1d6: 1–3 perde 1 PV · 4–5 continua · 6 estanca.',
         'Vulnerável': '−2 na Defesa Base. Não acumula com Desprevenido.'
     };
@@ -914,7 +915,8 @@
         if (Object.keys(membros).some(k => membros[k] === 'lesionado' || membros[k] === 'decepado') && !conds.includes('Lesionado')) conds.push('Lesionado');
         const exaustao = m.exaustaoAtiva ? num(m.exaustaoNivel) : 0;
         const pv = atual('vidaAtual', 0), pvMax = num(m.vidaMax);
-        if (pvMax > 0 && pv <= 0 && !conds.includes('Morrendo')) conds.push('Morrendo');
+        const condZero = raw.vampiro ? 'Torpor' : 'Morrendo';
+        if (pvMax > 0 && pv <= 0 && !conds.includes(condZero)) conds.push(condZero);
         return {
             id, col: 'fichas', raw, aliado: !raw.isNpcAmeaca, kind: raw.isNpcAmeaca ? 'ameaca' : 'persona',
             nome: (m.nome || 'Persona').trim(), sub: raw.isNpcAmeaca ? 'Persona (ameaça)' : ('Jogador(a): ' + (raw.nomeJogador || '—')),
@@ -1565,7 +1567,7 @@
         else if (v.mostraLuc || v.mostraPf) barras += `<div class="barras-duas">${v.mostraLuc ? barra('luc', v.luc, v.lucMax, 'LUC', true) : '<span></span>'}${v.mostraPf ? barra('pf', v.pf, v.pfMax, v.tipo === 'criatura' ? 'ESF' : 'FÔL', true) : ''}</div>`;
         const nums = `<div class="ent-num"><span>DEF<b>${v.defesa}</b></span><span>ESQ<b>${v.esquiva}</b></span><span>BLQ<b>${v.bloqueio}</b></span>${v.rd ? `<span title="Resistência a Dano">RD<b>${esc(v.rd)}</b></span>` : ''}${v.desloc ? `<span>DESL<b>${esc(String(v.desloc).split('|')[0].trim())}</b></span>` : ''}${v.col === 'fichas' && !v.raw.isNpcAmeaca ? (mi => `<button type="button" class="ent-exp${mi.pronto ? ' pronto' : ''}" data-exp-abrir="${esc(v.id)}" title="Medidor de EXP (só o Mestre vê)${mi.pronto ? ` — marco de ${mi.marco}% pronto para revelar` : ''}">${mi.vamp ? '🦇 ' : ''}EXP<b>${esc(v.nex || '—')}</b><small>${(Math.round(mi.ex * 100) / 100).toLocaleString('pt-BR')}</small>${mi.pronto ? `<em>⬆${mi.marco}%</em>` : ''}</button>`)(window.medInfo(v.raw)) : (v.col === 'fichas' && v.nex ? `<span>EXP<b>${esc(v.nex)}</b></span>` : '')}</div>`;
         const extras = v.col === 'ameacas' ? [v.resist && `Resist.: ${v.resist}`, v.vuln && `Vulner.: ${v.vuln}`, v.imun && `Imune: ${v.imun}`, v.presenca && `Presença: ${v.presenca}`].filter(Boolean) : [];
-        let alerta = caido ? (v.conds.includes('Morrendo') ? `💀 Morrendo — Salvaguarda DT ${dtSalvaguarda(v, Math.max(1, num(COMB.rodadaAtual) || 1))}` : '⛔ Abatido') : '';
+        let alerta = caido ? (v.conds.includes('Morrendo') ? `💀 Morrendo — Salvaguarda DT ${dtSalvaguarda(v, Math.max(1, num(COMB.rodadaAtual) || 1))}` : (v.conds.includes('Torpor') ? '🦇 Torpor — caído e imóvel; só o sol mata' : '⛔ Abatido')) : '';
         if (!alerta && v.col === 'fichas' && v.lucMax > 0) {   // fases da loucura (livro v1.3)
             if (v.luc <= 0) alerta = '🌀 Lucidez 0 — Insanidade Permanente';
             else if (v.luc <= v.lucMax / 2) alerta = '<span class="alerta-mente">🌀 Lucidez na metade — Insanidade Indefinida (Trauma Temporário)</span>';
