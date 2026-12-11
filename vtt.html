@@ -72,6 +72,11 @@
         body.mestre .ferr button.so-mestre { display: flex !important; }
         .ferr hr { border: none; border-top: 1px solid rgba(255,255,255,.14); margin: 2px 4px; }
         .ferr button kbd { position: absolute; right: 2px; bottom: 1px; font: 700 8px 'Inter', sans-serif; opacity: .55; }
+        .ferr .cam-tit { font: 900 7px 'Inter', sans-serif; letter-spacing: .12em; color: #9d968a; text-align: center; margin-top: 2px; display: none; }
+        body.mestre .ferr .cam-tit { display: block; }
+        .ferr button.ativa { box-shadow: inset 0 0 0 2px #c9a24a; background: rgba(201,162,74,.18); }
+        .ferr button.escondida { opacity: .35; }
+        .ferr button.escondida::after { content: ''; position: absolute; left: 6px; right: 6px; top: 50%; border-top: 2px solid #cc2929; transform: rotate(-30deg); }
 
         .sub { position: absolute; left: 60px; top: 10px; display: none; flex-wrap: wrap; align-items: center; gap: 6px; max-width: calc(100% - 120px); background: rgba(12,12,12,.86); border: 1px solid rgba(255,255,255,.14); padding: 5px 7px; border-radius: 3px; z-index: 5; color: #e8e2d4; font: 700 11px 'Inter', sans-serif; }
         .sub.on { display: flex; }
@@ -165,11 +170,24 @@
         .luz { width: 9px; height: 9px; border-radius: 50%; background: #777; flex: none; }
         .luz.ok { background: #3fae3a; } .luz.meio { background: #d8a630; } .luz.mal { background: #cc2929; }
         .conex em { font: 700 10px 'Inter', sans-serif; font-style: normal; color: var(--cor-geral); white-space: nowrap; }
-        .faixa { border: 1px dotted var(--card-border); padding: 6px 8px; margin-bottom: 5px; }
+        .faixa { border: 1px dotted var(--card-border); padding: 6px 8px; margin-bottom: 6px; }
         .faixa.tocando { border: 1px solid var(--op-red); }
-        .faixa .linha { margin-top: 4px; }
-        .faixa b { font-size: 12px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .faixa input[type=range] { flex: 1; accent-color: var(--op-red); }
+        .faixa .linha { margin-top: 5px; flex-wrap: wrap; }
+        .faixa .cab { display: flex; align-items: center; gap: 6px; }
+        .faixa .cab b { flex: 1; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .faixa input[type=range] { flex: 1; min-width: 80px; accent-color: var(--op-red); }
+        .faixa input[type=number] { width: 46px; height: 24px; padding: 0 4px; border: 1px solid var(--card-border); background: var(--card-bg); font: 700 11px 'Courier Prime', monospace; }
+        .faixa select { flex: 1; min-width: 0; height: 26px; font-size: 11px; }
+        .faixa .mini { font: 700 10px 'Inter', sans-serif; color: var(--cor-geral); white-space: nowrap; }
+        .slots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        .slot { border: 1px solid var(--card-border); display: flex; flex-direction: column; }
+        .slot .disparar { background: var(--card-bg); border: none; border-bottom: 1px dotted var(--card-border); padding: 9px 6px; cursor: pointer; text-align: left; font: 700 12px 'Courier Prime', monospace; display: flex; gap: 6px; align-items: center; min-width: 0; }
+        .slot .disparar:hover { background: var(--op-ink); color: var(--bg-paper); }
+        .slot .disparar i { font: 900 10px 'Inter', sans-serif; font-style: normal; border: 1px solid currentColor; border-radius: 2px; padding: 0 4px; flex: none; }
+        .slot .disparar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .slot .pe { display: flex; align-items: center; gap: 4px; padding: 3px 4px; }
+        .slot .pe input { flex: 1; min-width: 0; accent-color: var(--op-red); }
+        .slot .pe .ico { width: 24px; height: 22px; }
 
         /* ===================== MODAIS, TOAST, BLOQUEIO ===================== */
         .modal { position: fixed; inset: 0; z-index: 120; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; padding: 14px; }
@@ -262,6 +280,10 @@
         <button type="button" class="so-mestre" data-f="parede" title="Paredes e portas (W)">🧱<kbd>W</kbd></button>
         <button type="button" class="so-mestre" data-f="luz" title="Luzes (L)">💡<kbd>L</kbd></button>
         <button type="button" class="so-mestre" data-f="casa" title="Casas com telhado (C)">⌂<kbd>C</kbd></button>
+        <hr class="so-mestre"><div class="cam-tit">CAMADA</div>
+        <button type="button" class="so-mestre" data-camada="fundo" title="Camada do FUNDO: imagens do cenário (clique para trabalhar nela; botão direito mostra/esconde)">🗺</button>
+        <button type="button" class="so-mestre" data-camada="tokens" title="Camada de TOKENS: personagens e objetos que todos veem (clique para trabalhar nela; botão direito mostra/esconde)">♟</button>
+        <button type="button" class="so-mestre" data-camada="mestre" title="Camada do MESTRE: só você vê (clique para trabalhar nela; botão direito mostra/esconde)">🙈</button>
     </nav>
     <div class="sub" id="sub"></div>
     <div class="vazio" id="vazio"><h3 id="vazio-t">—</h3><p id="vazio-p"></p><button type="button" class="btn solido" id="vazio-btn" style="display:none">＋ Criar a primeira cena</button></div>
@@ -306,9 +328,12 @@
             <div class="grade2">
                 <div><label class="rot" for="tk-luzf">Luz forte (m)</label><input class="campo" type="number" min="0" step="0.5" id="tk-luzf"></div>
                 <div><label class="rot" for="tk-luzr">Luz fraca (m)</label><input class="campo" type="number" min="0" step="0.5" id="tk-luzr"></div>
+                <div><label class="rot" for="tk-luzc">Tipo de luz</label><select class="campo" id="tk-luzc"><option value="360">Em volta (tocha, lampião)</option><option value="cone">Lanterna (cone)</option></select></div>
+                <div><label class="rot" for="tk-luza">Abertura da lanterna (°)</label><input class="campo" type="number" min="10" max="180" step="5" id="tk-luza"></div>
                 <div><label class="rot" for="tk-vis">Alcance da visão (m, 0 = sem limite)</label><input class="campo" type="number" min="0" step="0.5" id="tk-vis"></div>
-                <div><label class="rot" for="tk-esc">Enxerga no escuro (m)</label><input class="campo" type="number" min="0" step="0.5" id="tk-esc"></div>
+                <div><label class="rot" for="tk-esc">Enxerga no escuro (m, em volta)</label><input class="campo" type="number" min="0" step="0.5" id="tk-esc"></div>
             </div>
+            <p class="dica" style="margin:0">A lanterna gira pela alça 🔦 do token selecionado (ou Q/E), sem girar o token. A luz só faz diferença no ambiente <b>Escuro</b>.</p>
         </div>
         <footer><button type="button" class="btn perigo" id="tk-del">Excluir</button><span class="esp"></span><button type="button" class="btn" id="tk-cancel">Cancelar</button><button type="button" class="btn solido" id="tk-ok">Salvar</button></footer>
     </div>
@@ -399,6 +424,9 @@
     let GUARDAR = localStorage.getItem('vtt_guardar') !== '0';
     let ABA = null;
     const SEL = new Set();           // seleção: 'm:id' (token) ou 'o:id' (objeto)
+    // camadas de trabalho do Mestre (como no Roll20): só a ativa pode ser selecionada
+    let CAM_ATIVA = ['fundo', 'tokens', 'mestre'].includes(localStorage.getItem('vtt_camada')) ? localStorage.getItem('vtt_camada') : 'tokens';
+    const VER_CAM = Object.assign({ fundo: true, tokens: true, mestre: true }, (() => { try { return JSON.parse(localStorage.getItem('vtt_vercam') || '{}'); } catch (e) { return {}; } })());
     let HOVER = null;
     const OPC = Object.assign({
         desenho: { forma: 'pincel', cor: '#e0402a', esp: 4, preencher: false },
@@ -427,16 +455,23 @@
     async function aplicar(ops, registrar) {
         ops = ops.filter(Boolean); if (!ops.length) return;
         const lote = db.batch();
-        ops.forEach(o => o.depois ? lote.set(o.ref, o.depois) : lote.delete(o.ref));
+        ops.forEach(o => {
+            if (o.campo) lote.update(o.ref, { [o.campo]: o.depois === null ? firebase.firestore.FieldValue.delete() : o.depois });
+            else if (o.depois) lote.set(o.ref, o.depois); else lote.delete(o.ref);
+        });
         await lote.commit();
         if (registrar !== false) { HIST.push(ops); if (HIST.length > 100) HIST.shift(); REFAZ.length = 0; }
     }
     const opCriar = (ref, dados) => ({ ref, antes: null, depois: limpo(dados) });
     const opApagar = (ref, atual) => ({ ref, antes: limpo(semId(atual)), depois: null });
     function opMudar(ref, atual, mud) { const antes = limpo(semId(atual)); return { ref, antes, depois: Object.assign({}, antes, limpo(mud)) }; }
+    // muda um campo de um documento (casas, camadas e configurações da cena); null = apagar o campo
+    const opCampo = (ref, campo, antes, depois) => ({ ref, campo, antes: antes === undefined ? null : limpo(antes), depois: depois === undefined ? null : limpo(depois) });
+    const valorCampo = (obj, caminho) => caminho.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+    const inverter = ops => ops.map(o => ({ ...o, antes: o.depois, depois: o.antes }));
     async function desfazer() {
         const ops = HIST.pop(); if (!ops) { toast('Nada para desfazer.'); return; }
-        try { await aplicar(ops.map(o => ({ ref: o.ref, antes: o.depois, depois: o.antes })), false); REFAZ.push(ops); toast('Desfeito.', 1200); }
+        try { await aplicar(inverter(ops), false); REFAZ.push(ops); toast('Desfeito.', 1200); }
         catch (e) { console.warn(e); HIST.push(ops); toast('Não foi possível desfazer.'); }
     }
     async function refazer() {
@@ -898,6 +933,14 @@
     let rafDes = false;
     function redesenhar() { if (rafDes) return; rafDes = true; requestAnimationFrame(() => { rafDes = false; desenhar(); }); }
     const desl = k => (DRAG && DRAG.chaves.has(k)) ? DRAG : null;
+    const camadaProp = o => o.camada === 'mestre' ? 'mestre' : o.camada === 'tokens' ? 'tokens' : 'fundo';
+    function camadaItem(k) {
+        const it = itemDe(k); if (!it) return null;
+        if (k[0] === 'm') return it.oculto ? 'mestre' : 'tokens';
+        return it.tipo === 'prop' ? camadaProp(it) : null;
+    }
+    const verCamada = c => modoJog() || VER_CAM[c] !== false;
+    const NOME_CAM = { fundo: 'Fundo', tokens: 'Tokens', mestre: 'Mestre' };
 
     function corTexto(hex) {
         const h = String(hex || '').replace('#', ''); if (h.length < 6) return '#fff';
@@ -947,7 +990,7 @@
         ctx.save();
         if (!transl && fech.length) { ctx.beginPath(); ctx.rect(0, 0, W, H); fech.forEach(x => caminho(x.pts)); ctx.clip('evenodd'); }
         if (iIn) ctx.drawImage(iIn, 0, 0, W, H);
-        objsDe('prop').filter(o => o.camada !== 'mestre').sort((a, b) => num(a.z) - num(b.z)).forEach(o => desenharProp(o));
+        if (verCamada('fundo')) objsDe('prop').filter(o => camadaProp(o) === 'fundo').sort((a, b) => num(a.z) - num(b.z)).forEach(o => desenharProp(o));
         ctx.restore();
 
         // 3) telhados fechados
@@ -978,12 +1021,17 @@
 
         // 6) tokens
         const ini = iniInfo();
-        [...TOK.values()].filter(t => !(jog && t.oculto))
-            .sort((a, b) => (num(b.tam, 1) - num(a.tam, 1)) || (SEL.has('m:' + a.id) - SEL.has('m:' + b.id)))
-            .forEach(t => desenharToken(t, g, jog, ini));
+        const ordemTk = (a, b) => (num(b.tam, 1) - num(a.tam, 1)) || (SEL.has('m:' + a.id) - SEL.has('m:' + b.id));
+        if (verCamada('tokens')) {
+            objsDe('prop').filter(o => camadaProp(o) === 'tokens').sort((a, b) => num(a.z) - num(b.z)).forEach(o => desenharProp(o));
+            [...TOK.values()].filter(t => !t.oculto).sort(ordemTk).forEach(t => desenharToken(t, g, jog, ini));
+        }
 
-        // 7) camada do Mestre (objetos ocultos)
-        if (!jog) { ctx.save(); ctx.globalAlpha = .55; objsDe('prop').filter(o => o.camada === 'mestre').forEach(o => desenharProp(o)); ctx.restore(); }
+        // 7) camada do Mestre (objetos e tokens ocultos, meio transparentes)
+        if (!jog && verCamada('mestre')) {
+            ctx.save(); ctx.globalAlpha = .55; objsDe('prop').filter(o => camadaProp(o) === 'mestre').forEach(o => desenharProp(o)); ctx.restore();
+            [...TOK.values()].filter(t => t.oculto).sort(ordemTk).forEach(t => desenharToken(t, g, jog, ini));
+        }
 
         // 8) escuridão: luz dinâmica + névoa
         if (ESC.versao !== escV || ESC.cena !== CENA_ID) {
@@ -1010,6 +1058,7 @@
         const im = img(o.img), d = desl('o:' + o.id);
         const x = o.x + (d ? d.dx : 0), y = o.y + (d ? d.dy : 0), w = num(o.w, 70), h = num(o.h, 70);
         ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot * Math.PI / 180);
+        if (o.espH || o.espV) ctx.scale(o.espH ? -1 : 1, o.espV ? -1 : 1);
         if (im) ctx.drawImage(im, -w / 2, -h / 2, w, h);
         else { ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 1 / cam.z; ctx.strokeRect(-w / 2, -h / 2, w, h); }
         ctx.restore();
@@ -1106,13 +1155,14 @@
         if (im && (t.forma || 'livre') === 'livre') {
             const s = Math.min(T / im.naturalWidth, T / im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s;
             ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+            if (t.espH || t.espV) ctx.scale(t.espH ? -1 : 1, t.espV ? -1 : 1);
             ctx.drawImage(im, -w / 2, -h / 2, w, h);
         } else {
             const R = r * .92;
             ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2);
             ctx.shadowColor = 'rgba(0,0,0,.65)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
             ctx.fillStyle = t.cor || CORES[0]; ctx.fill(); ctx.shadowColor = 'transparent';
-            if (im) { ctx.save(); ctx.clip(); desenharCapa(im, R * 2, t.img.tipo === 'retrato' && fi ? fi.raw : null); ctx.restore(); }
+            if (im) { ctx.save(); ctx.clip(); if (t.espH || t.espV) ctx.scale(t.espH ? -1 : 1, t.espV ? -1 : 1); desenharCapa(im, R * 2, t.img.tipo === 'retrato' && fi ? fi.raw : null); ctx.restore(); }
             else {
                 ctx.fillStyle = corTexto(t.cor || CORES[0]);
                 const ini2 = String(t.ini || (t.nome || '?')[0]).toUpperCase();
@@ -1205,10 +1255,18 @@
         if (SEL.size !== 1 || DRAG) return null;
         const k = [...SEL][0], it = itemDe(k); if (!it || !podeEditar(k)) return null;
         if (!(k[0] === 'm' || it.tipo === 'prop')) return null;
-        if (k[0] === 'm' && !EH_MESTRE) return null;
         const b = caixaItem(k); if (!b) return null;
         const z = cam.z;
-        return { k, it, b, giro: [(b[0] + b[2]) / 2, b[1] - 22 / z], tam: [b[2], b[3]] };
+        return { k, it, b, giro: [(b[0] + b[2]) / 2, b[1] - 22 / z], tam: [b[2], b[3]], semTam: !EH_MESTRE };
+    }
+    // alça da lanterna: gira só a luz, sem girar o token
+    function alcaLanterna() {
+        if (SEL.size !== 1 || DRAG) return null;
+        const k = [...SEL][0]; if (k[0] !== 'm') return null;
+        const t = itemDe(k); if (!t || !t.luz || num(t.luz.cone, 360) >= 360 || !podeEditar(k)) return null;
+        const g = grade(cenaAtual()), p = posToken(t), r = Math.max(.25, num(t.tam, 1)) * g.tam / 2;
+        const a = num(t.luzDir, -90) * Math.PI / 180, d = r + 34 / cam.z;
+        return { k, t, x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, cx: p.x, cy: p.y, a, alcance: m2px(Math.max(num(t.luz.forte), num(t.luz.fraca))), cone: num(t.luz.cone) * Math.PI / 180 };
     }
     function desenharSelecao() {
         const z = cam.z;
@@ -1226,12 +1284,22 @@
             if (k[0] !== 'm') return; const b = caixaItem(k); if (!b) return;
             ctx.save(); ctx.setLineDash([6 / z, 4 / z]); ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 1.5 / z; ctx.strokeRect(b[0], b[1], b[2] - b[0], b[3] - b[1]); ctx.restore();
         });
+        const L = alcaLanterna();
+        if (L) {
+            ctx.save();
+            ctx.beginPath(); ctx.moveTo(L.cx, L.cy); ctx.arc(L.cx, L.cy, L.alcance, L.a - L.cone / 2, L.a + L.cone / 2); ctx.closePath();
+            ctx.fillStyle = 'rgba(255,220,120,.10)'; ctx.fill(); ctx.setLineDash([5 / z, 5 / z]); ctx.strokeStyle = 'rgba(255,220,120,.7)'; ctx.lineWidth = 1.5 / z; ctx.stroke(); ctx.setLineDash([]);
+            ctx.beginPath(); ctx.moveTo(L.cx, L.cy); ctx.lineTo(L.x, L.y); ctx.strokeStyle = '#ffd86b'; ctx.lineWidth = 2 / z; ctx.stroke();
+            ctx.beginPath(); ctx.arc(L.x, L.y, 9 / z, 0, Math.PI * 2); ctx.fillStyle = '#ffd86b'; ctx.fill(); ctx.strokeStyle = '#5a4000'; ctx.stroke();
+            ctx.font = `${11 / z}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#111'; ctx.fillText('🔦', L.x, L.y);
+            ctx.restore();
+        }
         const a = alcas(); if (!a) return;
         ctx.save();
         ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 1.5 / z;
         ctx.beginPath(); ctx.moveTo((a.b[0] + a.b[2]) / 2, a.b[1]); ctx.lineTo(a.giro[0], a.giro[1]); ctx.stroke();
         ctx.beginPath(); ctx.arc(a.giro[0], a.giro[1], 6 / z, 0, Math.PI * 2); ctx.fillStyle = '#f2c14e'; ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.fillRect(a.tam[0] - 6 / z, a.tam[1] - 6 / z, 12 / z, 12 / z); ctx.strokeRect(a.tam[0] - 6 / z, a.tam[1] - 6 / z, 12 / z, 12 / z);
+        if (!a.semTam) { ctx.fillStyle = '#fff'; ctx.fillRect(a.tam[0] - 6 / z, a.tam[1] - 6 / z, 12 / z, 12 / z); ctx.strokeRect(a.tam[0] - 6 / z, a.tam[1] - 6 / z, 12 / z, 12 / z); }
         ctx.restore();
     }
 
@@ -1344,7 +1412,11 @@
     }
     function luzesDaCena(c) {
         const out = objsDe('luz').map(o => { const d = desl('o:' + o.id); return { x: o.x + (d ? d.dx : 0), y: o.y + (d ? d.dy : 0), forte: m2px(o.forte, c), fraca: m2px(o.fraca, c) }; });
-        TOK.forEach(t => { if (t.oculto || !t.luz) return; const f = m2px(t.luz.forte, c), r = m2px(t.luz.fraca, c); if (f > 0 || r > 0) { const p = posToken(t); out.push({ x: p.x, y: p.y, forte: f, fraca: Math.max(f, r) }); } });
+        TOK.forEach(t => {
+            if (t.oculto || !t.luz) return;
+            const f = m2px(t.luz.forte, c), r = m2px(t.luz.fraca, c);
+            if (f > 0 || r > 0) { const p = posToken(t); out.push({ x: p.x, y: p.y, forte: f, fraca: Math.max(f, r), cone: num(t.luz.cone, 360), dir: num(t.luzDir, -90) * Math.PI / 180 }); }
+        });
         return out.filter(l => l.fraca > 0);
     }
     function calcEscuridao(c) {
@@ -1371,6 +1443,7 @@
                     limpar(gl); gl.setTransform(k, 0, 0, k, 0, 0);
                     luzes.forEach(({ l, p: lp }) => {
                         gl.save(); poli(gl, lp); gl.clip();
+                        if (l.cone && l.cone < 360) { const h = l.cone * Math.PI / 360; gl.beginPath(); gl.moveTo(l.x, l.y); gl.arc(l.x, l.y, l.fraca + 2, l.dir - h, l.dir + h); gl.closePath(); gl.clip(); }
                         const gr = gl.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.fraca), f = clamp(l.forte / l.fraca, 0, 1);
                         gr.addColorStop(0, 'rgba(255,255,255,1)');
                         if (f > 0) gr.addColorStop(f, 'rgba(255,255,255,1)');
@@ -1440,6 +1513,7 @@
             h.push(`<span class="aviso">Os jogadores estão em: ${esc(at ? at.nome : 'nenhuma cena')}</span>`);
         }
         if (EH_MESTRE && VER_JOG) h.push('<span class="aviso">Visão do jogador</span>');
+        else if (EH_MESTRE && FERR === 'mover') h.push(`<span>Camada ativa: ${NOME_CAM[CAM_ATIVA]}${['fundo', 'tokens', 'mestre'].filter(x => VER_CAM[x] === false).map(x => ' · ' + NOME_CAM[x] + ' escondida').join('')}</span>`);
         if (c && luzCena(c).ativa && !EH_MESTRE && !tokensComVisao(c).length) h.push('<span class="aviso">Você ainda não tem um token com visão nesta cena</span>');
         const dica = dicaFerramenta();
         if (dica) h.push(`<span>${dica}</span>`);
@@ -1459,15 +1533,15 @@
     const podeApagar = k => EH_MESTRE || (k[0] === 'o' && podeEditar(k));
     const jogPodeDesenhar = () => EH_MESTRE || cenaAtual() && cenaAtual().desenhoJog !== false;
 
-    function tokenEm(p) {
+    function tokenEm(p, camada) {
         const c = cenaAtual(); if (!c) return null; const g = grade(c), jog = modoJog();
-        const lista = [...TOK.values()].filter(t => !(jog && t.oculto))
+        const lista = [...TOK.values()].filter(t => !(jog && t.oculto) && (!camada || (t.oculto ? 'mestre' : 'tokens') === camada) && (jog || verCamada(t.oculto ? 'mestre' : 'tokens')))
             .sort((a, b) => (num(a.tam, 1) - num(b.tam, 1)) || (SEL.has('m:' + b.id) - SEL.has('m:' + a.id)));
         const t = lista.find(t => { const q = posToken(t), r = Math.max(.25, num(t.tam, 1)) * g.tam / 2; return Math.abs(p.x - q.x) <= r && Math.abs(p.y - q.y) <= r; });
         return t ? 'm:' + t.id : null;
     }
     function propEm(p, camada) {
-        const lista = objsDe('prop').filter(o => (o.camada === 'mestre') === (camada === 'mestre')).sort((a, b) => num(b.z) - num(a.z));
+        const lista = objsDe('prop').filter(o => camadaProp(o) === camada).sort((a, b) => num(b.z) - num(a.z));
         const o = lista.find(o => {
             const a = -num(o.rot) * Math.PI / 180, dx = p.x - o.x, dy = p.y - o.y;
             const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
@@ -1491,16 +1565,18 @@
         const o = lista.find(o => (!soEditaveis || podeEditar('o:' + o.id)) && (o.tipo === 'area' ? acertaArea(o, p.x, p.y) : acertaDesenho(o, p.x, p.y)));
         return o ? 'o:' + o.id : null;
     }
+    // o Mestre só pega o que está na camada ativa (como no Roll20); jogadores, só o que é deles
     function itemEm(p) {
         const jog = modoJog();
-        const t = tokenEm(p); if (t) return t;
-        if (EH_MESTRE && !jog) { const l = luzEm(p); if (l) return l; }
-        const m = marcaEm(p, true); if (m) return m;
-        if (EH_MESTRE) {
-            if (!jog) { const pm = propEm(p, 'mestre'); if (pm) return pm; }
-            const pp = propEm(p, 'mapa'); if (pp) return pp;
+        if (EH_MESTRE && !jog) {
+            const c = CAM_ATIVA;
+            if (c !== 'fundo') { const t = tokenEm(p, c); if (t) return t; }
+            const l = luzEm(p); if (l) return l;
+            const m = marcaEm(p, true); if (m) return m;
+            return VER_CAM[c] !== false ? propEm(p, c) : null;
         }
-        return null;
+        const t = tokenEm(p); if (t) return t;
+        return marcaEm(p, true);
     }
     function casaEm(p) { return casasDe(cenaAtual()).filter(x => dentro(x.pts, p.x, p.y)).pop() || null; }
 
@@ -1520,7 +1596,7 @@
     function dicaFerramenta() {
         if (RASC && RASC.length) return FERR === 'parede' ? 'Clique para continuar · Enter ou dois cliques terminam · Backspace desfaz · Esc cancela' : 'Clique no 1º ponto ou Enter para fechar · Backspace desfaz · Esc cancela';
         return ({
-            mover: EH_MESTRE ? 'Arraste para mover · Shift+arraste no vazio seleciona vários · dois cliques editam · segure para dar ping' : 'Arraste o seu token · segure o dedo/clique para dar ping',
+            mover: EH_MESTRE ? 'Arraste para mover · Shift+arraste seleciona vários · dois cliques editam · Q/E giram a lanterna · segure para dar ping' : 'Arraste o seu token · alça 🔦 ou Q/E giram a lanterna · segure para dar ping',
             regua: 'Arraste para medir · todos veem a sua régua',
             ping: EH_MESTRE ? 'Clique para marcar · Shift+clique puxa a tela de todos para lá' : 'Clique para marcar um ponto para todos',
             casa: 'Clique ponto a ponto ou arraste um retângulo · botão direito move o mapa',
@@ -1536,9 +1612,12 @@
             h = desf;
             if (SEL.size) {
                 h += '<span class="sep"></span>' + `<span class="dica">${SEL.size} selecionado(s)</span>`;
+                const visuais = [...SEL].filter(k => podeEditar(k) && (k[0] === 'm' || (itemDe(k) || {}).tipo === 'prop'));
+                if (visuais.length) h += subBtn('girar:-90', '⟲ 90°') + subBtn('girar:90', '⟳ 90°') + subBtn('espelhar:h', '⇋ Espelhar') + subBtn('espelhar:v', '⇵ Virar');
+                if (EH_MESTRE && visuais.length) h += '<span class="sep"></span><span class="dica">Mandar para:</span>' + subBtn('para:fundo', '🗺 Fundo') + subBtn('para:tokens', '♟ Tokens') + subBtn('para:mestre', '🙈 Mestre');
+                h += '<span class="sep"></span>';
                 if ([...SEL].some(podeApagar)) h += subBtn('apagar', '🗑 Apagar', false, 'perigo');
                 if (EH_MESTRE) h += subBtn('duplicar', '⧉ Duplicar');
-                if (EH_MESTRE && [...SEL].some(k => k[0] === 'm' || (itemDe(k) || {}).tipo === 'prop')) h += subBtn('camada', '🙈 Camada do Mestre ⇄');
                 if (EH_MESTRE && SEL.size === 1 && [...SEL][0][0] === 'm') h += subBtn('editar-tk', '✎ Editar');
             }
         } else if (FERR === 'desenho') {
@@ -1580,7 +1659,9 @@
         else if (a === 'refazer') refazer();
         else if (a === 'apagar') apagarSelecao();
         else if (a === 'duplicar') { copiar(); colar(true); }
-        else if (a === 'camada') alternarCamada();
+        else if (a === 'girar') transformar(it => ({ rot: ((num(it.rot) + num(v)) % 360 + 360) % 360 }));
+        else if (a === 'espelhar') transformar(it => v === 'h' ? { espH: !it.espH } : { espV: !it.espV });
+        else if (a === 'para') mandarPara(v);
         else if (a === 'editar-tk') abrirEditorTk([...SEL][0].slice(2));
         else if (a === 'dforma') { OPC.desenho.forma = v; salvarOpc(); renderSub(); }
         else if (a === 'aforma') { OPC.area.forma = v; salvarOpc(); renderSub(); }
@@ -1603,7 +1684,13 @@
         OPC[grupo][campo] = el.type === 'checkbox' ? el.checked : (el.type === 'color' ? el.value : num(el.value, OPC[grupo][campo]));
         salvarOpc(); redesenhar();
     });
-    $('ferr').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) setFerr(b.dataset.f); });
+    $('ferr').addEventListener('click', e => {
+        const b = e.target.closest('[data-f],[data-camada],[data-olho]'); if (!b) return;
+        if (b.dataset.f) setFerr(b.dataset.f);
+        else if (b.dataset.camada) { setCamada(b.dataset.camada); if (FERR !== 'mover') setFerr('mover'); }
+        else if (b.dataset.olho) alternarVerCamada(b.dataset.olho);
+    });
+    $('ferr').addEventListener('contextmenu', e => { const b = e.target.closest('[data-camada]'); if (b) { e.preventDefault(); alternarVerCamada(b.dataset.camada); } });
 
     // ======================================================================
     // AÇÕES
@@ -1620,14 +1707,44 @@
         SEL.clear(); renderSub();
         await salvarOps(ops, 'Não foi possível apagar.');
     }
-    async function alternarCamada() {
+    // girar 90° e espelhar (tokens e objetos selecionados)
+    async function transformar(fn) {
         const ops = [];
         SEL.forEach(k => {
-            const it = itemDe(k); if (!it) return;
-            if (k[0] === 'm') ops.push(opMudar(refDe(k), it, { oculto: !it.oculto, ts: Date.now() }));
-            else if (it.tipo === 'prop') { const m = it.camada === 'mestre'; ops.push(opMudar(refDe(k), it, { camada: m ? 'mapa' : 'mestre', oculto: !m })); }
+            const it = itemDe(k); if (!it || !podeEditar(k) || !(k[0] === 'm' || it.tipo === 'prop')) return;
+            const mud = fn(it); if (mud) ops.push(opMudar(refDe(k), it, k[0] === 'm' ? { ...mud, ts: Date.now() } : mud));
         });
-        if (await salvarOps(ops)) toast('Camada trocada (oculto ⇄ visível).', 1800);
+        await salvarOps(ops, 'Não foi possível girar.');
+    }
+    async function mandarPara(camada) {
+        const ops = []; let pulou = false;
+        SEL.forEach(k => {
+            const it = itemDe(k); if (!it) return;
+            if (k[0] === 'm') { if (camada === 'fundo') { pulou = true; return; } ops.push(opMudar(refDe(k), it, { oculto: camada === 'mestre', ts: Date.now() })); }
+            else if (it.tipo === 'prop') ops.push(opMudar(refDe(k), it, { camada, oculto: camada === 'mestre' }));
+        });
+        if (await salvarOps(ops)) {
+            toast(`Mandado para a camada ${NOME_CAM[camada]}.${pulou ? ' (Tokens não vão para o fundo.)' : ''}`, 2200);
+            SEL.clear(); renderSub();
+        }
+    }
+    function setCamada(c) {
+        CAM_ATIVA = c; localStorage.setItem('vtt_camada', c);
+        if (VER_CAM[c] === false) { VER_CAM[c] = true; localStorage.setItem('vtt_vercam', JSON.stringify(VER_CAM)); }
+        SEL.clear(); atualizarBotoesCamada(); renderSub(); redesenhar();
+    }
+    function alternarVerCamada(c) {
+        VER_CAM[c] = VER_CAM[c] === false; localStorage.setItem('vtt_vercam', JSON.stringify(VER_CAM));
+        [...SEL].forEach(k => { if (camadaItem(k) === c) SEL.delete(k); });
+        atualizarBotoesCamada(); renderSub(); redesenhar();
+    }
+    function atualizarBotoesCamada() {
+        document.querySelectorAll('#ferr [data-camada]').forEach(b => { b.classList.toggle('ativa', b.dataset.camada === CAM_ATIVA); b.classList.toggle('escondida', VER_CAM[b.dataset.camada] === false); });
+    }
+    async function girarLanterna(delta) {
+        const ops = [];
+        SEL.forEach(k => { const t = itemDe(k); if (k[0] !== 'm' || !t || !t.luz || num(t.luz.cone, 360) >= 360 || !podeEditar(k)) return; ops.push(opMudar(refDe(k), t, { luzDir: ((num(t.luzDir, -90) + delta) % 360 + 360) % 360, ts: Date.now() })); });
+        if (ops.length) salvarOps(ops); else toast('Selecione um token com lanterna.', 1600);
     }
     let CLIP = [];
     function copiar() {
@@ -1769,11 +1886,13 @@
         if (FERR === 'casa') { ACAO = { tipo: 'casa', ...base }; return; }
     });
     function inicioMover(b) {
+        const L = alcaLanterna();
+        if (L && Math.hypot(b.p.x - L.x, b.p.y - L.y) <= 12 / cam.z) { ACAO = { tipo: 'lanterna', k: L.k, orig: limpo(L.t), ...b }; return; }
         const a = alcas();
         if (a) {
             const z = cam.z;
             if (Math.hypot(b.p.x - a.giro[0], b.p.y - a.giro[1]) <= 10 / z) { ACAO = { tipo: 'giro', k: a.k, orig: limpo(a.it), ...b }; return; }
-            if (Math.abs(b.p.x - a.tam[0]) <= 9 / z && Math.abs(b.p.y - a.tam[1]) <= 9 / z) { ACAO = { tipo: 'tam', k: a.k, orig: limpo(a.it), ...b }; return; }
+            if (!a.semTam && Math.abs(b.p.x - a.tam[0]) <= 9 / z && Math.abs(b.p.y - a.tam[1]) <= 9 / z) { ACAO = { tipo: 'tam', k: a.k, orig: limpo(a.it), ...b }; return; }
         }
         if (EH_MESTRE && !VER_JOG) { const pid = portaEm(b.p); if (pid) { ACAO = { tipo: 'porta', id: pid, ...b }; return; } }
         const k = itemEm(b.p);
@@ -1816,8 +1935,8 @@
             if (FERR === 'mover' && cenaAtual()) {
                 const k = itemEm(p) || tokenEm(p), h = k && k[0] === 'm' ? k : null;
                 if (h !== HOVER) { HOVER = h; redesenhar(); }
-                const a = alcas();
-                const sobreAlca = a && (Math.hypot(p.x - a.giro[0], p.y - a.giro[1]) <= 10 / cam.z || (Math.abs(p.x - a.tam[0]) <= 9 / cam.z && Math.abs(p.y - a.tam[1]) <= 9 / cam.z));
+                const a = alcas(), L = alcaLanterna();
+                const sobreAlca = (L && Math.hypot(p.x - L.x, p.y - L.y) <= 12 / cam.z) || (a && (Math.hypot(p.x - a.giro[0], p.y - a.giro[1]) <= 10 / cam.z || (!a.semTam && Math.abs(p.x - a.tam[0]) <= 9 / cam.z && Math.abs(p.y - a.tam[1]) <= 9 / cam.z)));
                 cv.classList.toggle('aponta', !!sobreAlca || (EH_MESTRE && !VER_JOG && !!portaEm(p)));
                 cv.classList.toggle('mover', !sobreAlca && !!k && podeEditar(k));
             }
@@ -1840,11 +1959,16 @@
                 DRAG.dx = p.x - A.p.x; DRAG.dy = p.y - A.p.y; DRAG.livre = e.altKey;
                 if ([...DRAG.chaves].some(k => k[0] === 'm' || (itemDe(k) || {}).tipo === 'luz')) escSujo(); else redesenhar();
             }
+        } else if (A.tipo === 'lanterna') {
+            const it = itemDe(A.k); if (!it) return;
+            const q = posToken(it); let ang = Math.atan2(p.y - q.y, p.x - q.x) * 180 / Math.PI;
+            if (e.shiftKey) ang = Math.round(ang / 15) * 15;
+            it.luzDir = ((Math.round(ang) % 360) + 360) % 360; escSujo();
         } else if (A.tipo === 'giro') {
             const it = itemDe(A.k); if (!it) return;
             let ang = Math.atan2(p.y - it.y, p.x - it.x) * 180 / Math.PI + 90;
             if (e.shiftKey) ang = Math.round(ang / 15) * 15;
-            it.rot = Math.round(((ang % 360) + 360) % 360); redesenhar();
+            it.rot = ((Math.round(ang) % 360) + 360) % 360; redesenhar();
         } else if (A.tipo === 'tam') {
             const it = itemDe(A.k); if (!it) return;
             const a = -num(it.rot) * Math.PI / 180, dx = p.x - it.x, dy = p.y - it.y;
@@ -1905,18 +2029,20 @@
                 }
                 break;
             case 'porta': if (Math.hypot(sx - A.sx, sy - A.sy) < 6) alternarPorta(A.id); break;
-            case 'giro': case 'tam': {
+            case 'giro': case 'tam': case 'lanterna': {
                 const it = itemDe(A.k); if (!it) break;
-                const mud = A.tipo === 'giro' ? { rot: num(it.rot) } : (A.k[0] === 'm' ? { tam: num(it.tam, 1) } : { w: Math.round(num(it.w)), h: Math.round(num(it.h)) });
+                const mud = A.tipo === 'lanterna' ? { luzDir: num(it.luzDir, -90), ts: Date.now() } : A.tipo === 'giro' ? { rot: num(it.rot) } : (A.k[0] === 'm' ? { tam: num(it.tam, 1) } : { w: Math.round(num(it.w)), h: Math.round(num(it.h)) });
+                if (A.tipo === 'giro' && A.k[0] === 'm') mud.ts = Date.now();
                 const op = opMudar(refDe(A.k), A.orig, mud); salvarOps([op]); escSujo(); break;
             }
             case 'caixa': {
                 const b = RET; RET = null; if (!b) break;
                 const x0 = Math.min(b.a.x, b.b.x), x1 = Math.max(b.a.x, b.b.x), y0 = Math.min(b.a.y, b.b.y), y1 = Math.max(b.a.y, b.b.y);
                 const jog = modoJog();
-                [...TOK.values()].filter(t => !(jog && t.oculto)).forEach(t => { if (t.x >= x0 && t.x <= x1 && t.y >= y0 && t.y <= y1) SEL.add('m:' + t.id); });
+                const naCamada = ci => !ci || jog || !EH_MESTRE || ci === CAM_ATIVA;
+                [...TOK.values()].filter(t => !(jog && t.oculto) && naCamada(t.oculto ? 'mestre' : 'tokens')).forEach(t => { if (t.x >= x0 && t.x <= x1 && t.y >= y0 && t.y <= y1) SEL.add('m:' + t.id); });
                 OBJ.forEach(o => {
-                    if (o.tipo === 'nevoa' || o.tipo === 'parede' || (jog && o.oculto)) return;
+                    if (o.tipo === 'nevoa' || o.tipo === 'parede' || (jog && o.oculto) || !naCamada(camadaItem('o:' + o.id))) return;
                     const bx = caixaItem('o:' + o.id); if (!bx) return;
                     const cx = (bx[0] + bx[2]) / 2, cy = (bx[1] + bx[3]) / 2;
                     if (cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1) SEL.add('o:' + o.id);
@@ -2041,6 +2167,8 @@
             DRAG = { chaves: new Set([...SEL].filter(podeEditar)), dx: e.key === 'ArrowLeft' ? -passo : e.key === 'ArrowRight' ? passo : 0, dy: e.key === 'ArrowUp' ? -passo : e.key === 'ArrowDown' ? passo : 0, livre: e.shiftKey };
             soltarArrasto();
         }
+        else if ((k === 'q' || k === 'e') && SEL.size) girarLanterna(k === 'q' ? -15 : 15);
+        else if (EH_MESTRE && /^[1-9]$/.test(e.key)) dispararEfeito(+e.key);
         else if ({ v: 'mover', r: 'regua', p: 'ping', d: 'desenho', a: 'area', n: 'nevoa', w: 'parede', l: 'luz', c: 'casa' }[k]) setFerr({ v: 'mover', r: 'regua', p: 'ping', d: 'desenho', a: 'area', n: 'nevoa', w: 'parede', l: 'luz', c: 'casa' }[k]);
         else if (k === 'f') enquadrar();
         else if (e.key === '+' || e.key === '=') zoomEm(cv.clientWidth / 2, cv.clientHeight / 2, 1.25);
@@ -2055,7 +2183,8 @@
         const arqs = [...(e.dataTransfer.files || [])];
         const { sx, sy } = posTela(e), p = telaParaMapa(sx, sy);
         const imgs = arqs.filter(f => f.type.startsWith('image/')), sons = arqs.filter(f => f.type.startsWith('audio/'));
-        if (imgs.length) await criarTokensDeArquivos(imgs, p);
+        // a camada ativa decide: Fundo = objeto no fundo; Tokens = token; Mestre = token oculto
+        if (imgs.length) { if (CAM_ATIVA === 'fundo') await addProps('fundo', imgs, p); else await criarTokensDeArquivos(imgs, p, CAM_ATIVA === 'mestre'); }
         if (sons.length) await adicionarFaixas(sons);
     });
     // ======================================================================
@@ -2067,18 +2196,14 @@
         const n = casasDe(c).length + 1;
         const nome = prompt('Nome da casa:', 'Casa ' + n);
         if (nome === null) return;
-        try {
-            await rCena(CENA_ID).update({ ['casas.' + rid()]: { nome: nome.trim() || ('Casa ' + n), pts: pts.flatMap(q => [Math.round(q.x), Math.round(q.y)]), aberto: false } });
-            toast('Casa criada. Dois cliques nela abrem e fecham o telhado.');
-        } catch (e) { console.warn(e); toast('Não foi possível salvar a casa.'); }
+        const casa = { nome: nome.trim() || ('Casa ' + n), pts: pts.flatMap(q => [Math.round(q.x), Math.round(q.y)]), aberto: false };
+        if (await salvarOps([opCampo(rCena(CENA_ID), 'casas.' + rid(), null, casa)], 'Não foi possível salvar a casa.')) toast('Casa criada. Dois cliques nela abrem e fecham o telhado. Ctrl+Z desfaz.');
     }
-    async function alternarCasa(id, aberto) {
-        try { await rCena(CENA_ID).update({ ['casas.' + id + '.aberto']: aberto }); } catch (e) { toast('Não foi possível mudar o telhado.'); }
-    }
+    function alternarCasa(id, aberto) { salvarCampoCena('casas.' + id + '.aberto', aberto); }
     async function todasCasas(aberto) {
-        const c = cenaAtual(); if (!c) return; const upd = {};
-        casasDe(c).forEach(x => { upd['casas.' + x.id + '.aberto'] = aberto; });
-        if (Object.keys(upd).length) try { await rCena(CENA_ID).update(upd); } catch (e) { toast('Não foi possível mudar os telhados.'); }
+        const c = cenaAtual(); if (!c) return;
+        const ops = casasDe(c).filter(x => !!x.aberto !== aberto).map(x => opCampo(rCena(CENA_ID), 'casas.' + x.id + '.aberto', !!x.aberto, aberto));
+        salvarOps(ops, 'Não foi possível mudar os telhados.');
     }
 
     // ======================================================================
@@ -2114,7 +2239,7 @@
     }
     async function levarJogadores() {
         if (!CENA_ID) return;
-        try { await rVtt().update({ cenaAtiva: CENA_ID }); toast('Os jogadores agora veem: ' + esc((cenaAtual() || {}).nome || '')); }
+        try { await rVtt().update({ cenaAtiva: CENA_ID }); toast('Os jogadores agora veem: ' + esc((cenaAtual() || {}).nome || '')); gatilhoCena(CENA_ID); }
         catch (e) { toast('Não foi possível mudar a cena dos jogadores.'); }
     }
     async function subirCamada(chave) {
@@ -2123,7 +2248,7 @@
         toast('Preparando ' + esc(file.name) + '…', 20000);
         try {
             const meta = await guardarImagem(file);
-            await rCena(cid).update({ ['camadas.' + chave]: meta });
+            await salvarOps([opCampo(rCena(cid), 'camadas.' + chave, valorCampo(CENAS.get(cid), 'camadas.' + chave), meta)]);
             const base = chave === 'chao' ? null : ((CENAS.get(cid) || {}).camadas || {}).chao;
             if (base && Math.abs(base.w / base.h - meta.w / meta.h) > .02) toast('Atenção: essa imagem não tem a mesma proporção do chão; ela vai ser esticada.', 6000);
             else toast('Camada salva. O arquivo fica só neste PC; os jogadores recebem direto de você.', 4500);
@@ -2136,15 +2261,16 @@
     }
     async function camadaUrl(chave) {
         const meta = await pedirUrlImagem('Endereço da imagem (ex.: um mapa fixo no Cloudflare Pages):'); if (!meta) return;
-        try { await rCena(CENA_ID).update({ ['camadas.' + chave]: meta }); toast('Camada salva pelo endereço.'); } catch (e) { toast('Não foi possível salvar.'); }
+        if (await salvarOps([opCampo(rCena(CENA_ID), 'camadas.' + chave, valorCampo(cenaAtual(), 'camadas.' + chave), meta)])) toast('Camada salva pelo endereço.');
     }
     async function removerCamada(chave) {
         if (!confirm('Tirar esta camada da cena? (O arquivo continua no seu PC.)')) return;
-        try { await rCena(CENA_ID).update({ ['camadas.' + chave]: null }); } catch (e) { toast('Não foi possível remover.'); }
+        salvarOps([opCampo(rCena(CENA_ID), 'camadas.' + chave, valorCampo(cenaAtual(), 'camadas.' + chave), null)], 'Não foi possível remover.');
     }
-    async function salvarCampoCena(campo, valor) {
-        if (!CENA_ID) return;
-        try { await rCena(CENA_ID).update({ [campo]: valor }); } catch (e) { toast('Não foi possível salvar.'); }
+    // toda mudança na cena passa por aqui e entra no Ctrl+Z (valor null apaga o campo)
+    function salvarCampoCena(campo, valor) {
+        if (!CENA_ID) return Promise.resolve(false);
+        return salvarOps([opCampo(rCena(CENA_ID), campo, valorCampo(cenaAtual(), campo), valor)]);
     }
     async function arquivosNestePC() {
         const todos = await idbAll('mestre').catch(() => []);
@@ -2182,17 +2308,17 @@
         return encaixar(cx + (i % 6) * g.tam, cy + Math.floor(i / 6) * g.tam, 1, g);
     }
     const nomeArquivo = f => f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Token';
-    async function criarTokensDeArquivos(files, p) {
+    async function criarTokensDeArquivos(files, p, oculto) {
         const g = grade(cenaAtual()), ops = [];
         toast(`Preparando ${files.length} token(s)…`, 15000);
         for (let i = 0; i < files.length; i++) {
             try {
                 const meta = await guardarImagem(files[i]);
                 const q = p ? encaixar(p.x + i * g.tam, p.y, 1, g) : posNova(i), nome = nomeArquivo(files[i]);
-                ops.push(opCriar(rToks(CENA_ID).doc(), { nome, ini: nome[0].toUpperCase(), img: meta, forma: 'livre', tam: 1, cor: CORES[(TOK.size + i) % CORES.length], dono: '', ficha: '', barra: false, oculto: false, x: q.x, y: q.y, ts: Date.now() }));
+                ops.push(opCriar(rToks(CENA_ID).doc(), { nome, ini: nome[0].toUpperCase(), img: meta, forma: 'livre', tam: 1, cor: CORES[(TOK.size + i) % CORES.length], dono: '', ficha: '', barra: false, oculto: !!oculto, x: q.x, y: q.y, ts: Date.now() }));
             } catch (e) { console.warn(e); }
         }
-        if (await salvarOps(ops, 'Não foi possível criar os tokens.')) toast(`${ops.length} token(s) criados. Dois cliques num token editam.`);
+        if (await salvarOps(ops, 'Não foi possível criar os tokens.')) toast(`${ops.length} token(s) criados${oculto ? ' na camada do Mestre' : ''}. Dois cliques num token editam.`);
     }
     async function addPersonas() {
         const ja = new Set([...TOK.values()].map(t => t.ficha).filter(Boolean));
@@ -2249,7 +2375,8 @@
         $('tk-dono').innerHTML = opcoesDono(t ? t.dono || '' : '');
         $('tk-barra').checked = !!(t && t.barra); $('tk-oculto').checked = !!(t && t.oculto);
         const l = (t && t.luz) || {}, v = (t && t.visao) || {};
-        $('tk-luzf').value = num(l.forte) || ''; $('tk-luzr').value = num(l.fraca) || ''; $('tk-vis').value = num(v.alcance) || ''; $('tk-esc').value = num(v.escuro) || '';
+        $('tk-luzf').value = num(l.forte) || ''; $('tk-luzr').value = num(l.fraca) || '';
+        $('tk-luzc').value = num(l.cone, 360) < 360 ? 'cone' : '360'; $('tk-luza').value = num(l.cone, 360) < 360 ? num(l.cone) : 60; $('tk-vis').value = num(v.alcance) || ''; $('tk-esc').value = num(v.escuro) || '';
         $('tk-del').style.visibility = t ? 'visible' : 'hidden';
         previaTk(); $('m-tk').classList.add('on');
     }
@@ -2290,7 +2417,7 @@
         const dados = {
             nome, ini: ($('tk-ini').value.trim() || nome[0] || '?').toUpperCase().slice(0, 2), cor: $('tk-cor').value, forma: $('tk-forma').value, tam: num($('tk-tam').value, 1),
             img: TKIMG || null, ficha: $('tk-ficha').value || '', dono: $('tk-dono').value || '', barra: $('tk-barra').checked, oculto: $('tk-oculto').checked,
-            luz: (lf || lr) ? { forte: lf, fraca: Math.max(lf, lr) } : null, visao: { alcance: num($('tk-vis').value), escuro: num($('tk-esc').value) }, ts: Date.now()
+            luz: (lf || lr) ? { forte: lf, fraca: Math.max(lf, lr), cone: $('tk-luzc').value === 'cone' ? clamp(num($('tk-luza').value, 60), 10, 180) : 360 } : null, visao: { alcance: num($('tk-vis').value), escuro: num($('tk-esc').value) }, ts: Date.now()
         };
         const id = TKID, t = id ? TOK.get(id) : null; fecharEditorTk();
         if (t) await salvarOps([opMudar(rToks(CENA_ID).doc(id), t, dados)], 'Não foi possível salvar o token.');
@@ -2300,31 +2427,46 @@
     // ======================================================================
     // OBJETOS SOLTOS (imagens no mapa ou na camada do Mestre)
     // ======================================================================
-    async function addProps(camada) {
-        const files = await escolherArquivo('image/*', true); if (!files.length) return;
+    async function addProps(camada, files, alvo) {
+        if (!files) files = await escolherArquivo('image/*', true);
+        if (!files.length) return;
         const ops = [];
         for (let i = 0; i < files.length; i++) {
             try {
-                const meta = await guardarImagem(files[i]), p = posNova(i * 2);
+                const meta = await guardarImagem(files[i]), p = alvo ? { x: alvo.x + i * 40, y: alvo.y + i * 40 } : posNova(i * 2);
                 ops.push(opCriar(rObjs(CENA_ID).doc(), { tipo: 'prop', nome: nomeArquivo(files[i]), img: meta, x: p.x, y: p.y, w: meta.w, h: meta.h, rot: 0, z: Date.now() + i, camada, oculto: camada === 'mestre', autor: meu(), ordem: Date.now() }));
             } catch (e) { console.warn(e); }
         }
-        if (await salvarOps(ops)) toast(`${ops.length} objeto(s) no centro da tela. Use as alças para girar e redimensionar.`, 4500);
+        if (await salvarOps(ops)) toast(`${ops.length} imagem(ns) na camada ${NOME_CAM[camada]}. Use as alças para girar e redimensionar.`, 4500);
     }
 
     // ======================================================================
-    // SOM (faixas do PC do Mestre; todos ouvem juntos)
+    // SOM — trilhas (em loop, com fade e gatilhos) e efeitos (disparos curtos, teclas 1–9)
+    // Tudo sincronizado pelo horário: o Mestre grava "começou em X" e cada aparelho calcula onde está.
     // ======================================================================
-    const SONS = new Map();
+    const SONS = new Map();          // id -> { audio, chave, carregando, visto, pendente }
     let VOL_LOCAL = clamp(num(localStorage.getItem('vtt_vol'), .8), 0, 1);
     let MUDO = localStorage.getItem('vtt_mudo') === '1';
-    const faixas = () => Object.entries(VTT.som || {}).map(([id, v]) => ({ id, ...v })).sort((a, b) => num(a.ordem) - num(b.ordem));
+    const faixas = () => Object.entries(VTT.som || {}).map(([id, v]) => ({ id, tipo: 'trilha', ...v })).sort((a, b) => num(a.ordem) - num(b.ordem));
+    const trilhas = () => faixas().filter(f => f.tipo !== 'efeito');
+    const efeitos = () => faixas().filter(f => f.tipo === 'efeito');
+    function fatorFade(f, agora) {
+        let k = 1;
+        if (f.tocando && num(f.fadeIn) > 0 && f.comecou) k *= clamp((agora - f.comecou) / (num(f.fadeIn) * 1000), 0, 1);
+        if (f.pararEm) k *= num(f.fadeOut) > 0 ? clamp((f.pararEm - agora) / (num(f.fadeOut) * 1000), 0, 1) : 0;
+        return k;
+    }
+    const tocarAudio = s => s.audio.play().then(() => $('som-on').classList.remove('on')).catch(() => $('som-on').classList.add('on'));
     async function sincronizarSom() {
-        const fs = faixas(), ids = new Set(fs.map(f => f.id));
+        const agora = Date.now(), fs = faixas(), ids = new Set(fs.map(f => f.id));
         SONS.forEach((s, id) => { if (!ids.has(id)) { s.audio.pause(); SONS.delete(id); } });
         for (const f of fs) {
             let s = SONS.get(f.id);
-            if (!s) { s = { audio: new Audio(), chave: null, carregando: false }; s.audio.preload = 'auto'; s.audio.addEventListener('loadedmetadata', () => sincronizarSom()); SONS.set(f.id, s); }
+            if (!s) {
+                s = { audio: new Audio(), chave: null, carregando: false, visto: num(f.disparo), pendente: false };
+                s.audio.preload = 'auto'; s.audio.addEventListener('loadedmetadata', () => sincronizarSom()); SONS.set(f.id, s);
+            }
+            if (f.tipo === 'efeito' && num(f.disparo) !== s.visto) { s.visto = num(f.disparo); if (agora - s.visto < 6000) s.pendente = true; }
             const ch = chaveCam(f.meta);
             if (ch && s.chave !== ch && !s.carregando) {
                 s.carregando = true;
@@ -2332,50 +2474,135 @@
                 catch (e) { console.warn('som', e); }
                 finally { s.carregando = false; }
             }
-            s.audio.loop = !!f.loop; s.audio.volume = clamp(num(f.vol, .7) * VOL_LOCAL, 0, 1); s.audio.muted = MUDO;
+            s.audio.muted = MUDO;
             if (!s.chave) continue;
-            const dur = s.audio.duration;
-            if (f.tocando) {
-                let alvo = (Date.now() - num(f.inicio)) / 1000;
+            if (f.tipo === 'efeito') {
+                s.audio.loop = false; s.audio.volume = clamp(num(f.vol, .8) * VOL_LOCAL, 0, 1);
+                if (s.pendente) { s.pendente = false; try { s.audio.currentTime = 0; } catch (e) {} tocarAudio(s); }
+                if (num(f.parado) > s.visto && !s.audio.paused) s.audio.pause();
+                continue;
+            }
+            s.audio.loop = !!f.loop;
+            s.audio.volume = clamp(num(f.vol, .7) * VOL_LOCAL * fatorFade(f, agora), 0, 1);
+            const dur = s.audio.duration, ativo = f.tocando && !(f.pararEm && agora >= f.pararEm);
+            if (ativo) {
+                let alvo = (agora - num(f.inicio)) / 1000;
                 if (isFinite(dur) && dur > 0) alvo = f.loop ? alvo % dur : Math.min(alvo, dur);
                 const acabou = isFinite(dur) && !f.loop && alvo >= dur - .05;
                 if (Math.abs(s.audio.currentTime - alvo) > 1.5 && isFinite(dur)) { try { s.audio.currentTime = alvo; } catch (e) {} }
-                if (s.audio.paused && !acabou) s.audio.play().then(() => $('som-on').classList.remove('on')).catch(() => $('som-on').classList.add('on'));
+                if (s.audio.paused && !acabou) tocarAudio(s);
             } else {
                 if (!s.audio.paused) s.audio.pause();
-                if (isFinite(dur) && Math.abs(s.audio.currentTime - num(f.pos)) > .5) { try { s.audio.currentTime = num(f.pos); } catch (e) {} }
+                if (!f.tocando && isFinite(dur) && Math.abs(s.audio.currentTime - num(f.pos)) > .5) { try { s.audio.currentTime = Math.min(num(f.pos), dur); } catch (e) {} }
             }
         }
         if (ABA === 'som') renderPainel();
     }
+    // volumes dos fades (leve, roda sempre)
+    const FINALIZANDO = new Set();
+    setInterval(() => {
+        const agora = Date.now();
+        trilhas().forEach(f => {
+            const s = SONS.get(f.id); if (!s || !s.chave) return;
+            s.audio.volume = clamp(num(f.vol, .7) * VOL_LOCAL * fatorFade(f, agora), 0, 1);
+            if (f.pararEm && agora >= f.pararEm && !s.audio.paused) s.audio.pause();
+            // o Mestre fecha a parada depois do fade
+            if (EH_MESTRE && f.tocando && f.pararEm && agora >= f.pararEm && !FINALIZANDO.has(f.id)) {
+                FINALIZANDO.add(f.id);
+                const k = 'som.' + f.id + '.';
+                rVtt().update({ [k + 'tocando']: false, [k + 'pos']: num(f.posFinal), [k + 'pararEm']: null, [k + 'comecou']: null }).catch(() => {}).finally(() => setTimeout(() => FINALIZANDO.delete(f.id), 2000));
+            }
+        });
+    }, 120);
     setInterval(() => { if (faixas().some(f => f.tocando)) sincronizarSom(); }, 5000);
-    $('som-on').onclick = () => { $('som-on').classList.remove('on'); SONS.forEach(s => { s.audio.play().catch(() => {}); }); sincronizarSom(); };
-    async function adicionarFaixas(files) {
+    $('som-on').onclick = () => { $('som-on').classList.remove('on'); SONS.forEach(s => { if (s.chave) s.audio.play().catch(() => {}); }); sincronizarSom(); };
+
+    function duracaoDe(blob) {
+        return new Promise(res => { const a = new Audio(); a.preload = 'metadata'; a.onloadedmetadata = () => res(a.duration); a.onerror = () => res(0); a.src = URL.createObjectURL(blob); setTimeout(() => res(0), 4000); });
+    }
+    async function adicionarFaixas(files, tipo) {
         if (!files) files = await escolherArquivo('audio/*', true);
         if (!files.length) return;
-        toast('Preparando ' + files.length + ' faixa(s)…', 15000);
-        const upd = {};
+        toast('Preparando ' + files.length + ' arquivo(s) de som…', 15000);
+        const upd = {}; let nT = 0, nE = 0;
         for (const f of files) {
-            try { const { meta } = await guardarArquivo(f, 'audio/mpeg'); upd['som.' + rid()] = { nome: nomeArquivo(f), meta, tocando: false, loop: true, vol: .7, pos: 0, inicio: 0, ordem: Date.now() }; }
-            catch (e) { console.warn(e); }
+            try {
+                const { blob, meta } = await guardarArquivo(f, 'audio/mpeg');
+                const dur = tipo ? 0 : await duracaoDe(blob), t = tipo || (dur > 0 && dur < 20 ? 'efeito' : 'trilha');
+                t === 'efeito' ? nE++ : nT++;
+                upd['som.' + rid()] = t === 'efeito'
+                    ? { nome: nomeArquivo(f), meta, tipo: 'efeito', vol: .8, disparo: 0, ordem: Date.now() }
+                    : { nome: nomeArquivo(f), meta, tipo: 'trilha', tocando: false, loop: true, vol: .7, pos: 0, inicio: 0, fadeIn: 2, fadeOut: 2, gatilho: '', ordem: Date.now() };
+            } catch (e) { console.warn(e); }
         }
-        try { await rVtt().update(upd); toast('Faixa(s) adicionada(s) na aba Som.'); abrirLado('som'); } catch (e) { toast('Não foi possível adicionar.'); }
+        try { await rVtt().update(upd); toast(`${nT ? nT + ' trilha(s)' : ''}${nT && nE ? ' e ' : ''}${nE ? nE + ' efeito(s)' : ''} na aba Som.`); abrirLado('som'); } catch (e) { toast('Não foi possível adicionar.'); }
     }
     function posAtual(f) {
         const s = SONS.get(f.id);
         if (s && s.chave && isFinite(s.audio.duration)) return s.audio.currentTime;
         return f.tocando ? (Date.now() - num(f.inicio)) / 1000 : num(f.pos);
     }
+    function updTocar(f, agora) {
+        const k = 'som.' + f.id + '.';
+        return { [k + 'tocando']: true, [k + 'inicio']: agora - num(f.pos) * 1000, [k + 'comecou']: agora, [k + 'pararEm']: null };
+    }
+    function updParar(f, agora, pausar) {
+        const k = 'som.' + f.id + '.', fo = num(f.fadeOut), s = SONS.get(f.id), dur = s && isFinite(s.audio.duration) ? s.audio.duration : 0;
+        let pos = pausar ? posAtual(f) + (f.tocando ? fo : 0) : 0;
+        if (pausar && dur) pos = f.loop ? pos % dur : Math.min(pos, dur);
+        pos = Math.round(pos * 10) / 10;
+        if (f.tocando && fo > 0 && !f.pararEm) return { [k + 'pararEm']: agora + fo * 1000, [k + 'posFinal']: pos };
+        return { [k + 'tocando']: false, [k + 'pos']: pos, [k + 'pararEm']: null, [k + 'comecou']: null };
+    }
     async function mexerFaixa(id, acao, valor) {
         const f = faixas().find(x => x.id === id); if (!f) return;
-        const k = 'som.' + id + '.'; let upd;
-        if (acao === 'tocar') upd = { [k + 'tocando']: true, [k + 'inicio']: Date.now() - num(f.pos) * 1000 };
-        else if (acao === 'pausar') upd = { [k + 'tocando']: false, [k + 'pos']: Math.round(posAtual(f) * 10) / 10 };
-        else if (acao === 'parar') upd = { [k + 'tocando']: false, [k + 'pos']: 0 };
+        const k = 'som.' + id + '.', agora = Date.now(); let upd;
+        if (acao === 'tocar') upd = updTocar(f, agora);
+        else if (acao === 'pausar') upd = updParar(f, agora, true);
+        else if (acao === 'parar') upd = updParar(f, agora, false);
+        else if (acao === 'disparar') upd = { [k + 'disparo']: agora };
         else if (acao === 'loop') upd = { [k + 'loop']: !f.loop };
-        else if (acao === 'vol') upd = { [k + 'vol']: clamp(num(valor), 0, 1) };
-        else if (acao === 'remover') { if (!confirm(`Tirar a faixa "${f.nome}"?`)) return; upd = { ['som.' + id]: firebase.firestore.FieldValue.delete() }; }
+        else if (['vol', 'fadeIn', 'fadeOut'].includes(acao)) upd = { [k + acao]: acao === 'vol' ? clamp(num(valor), 0, 1) : Math.max(0, num(valor)) };
+        else if (acao === 'gatilho') upd = { [k + 'gatilho']: valor || '' };
+        else if (acao === 'tipo') upd = { [k + 'tipo']: valor, [k + 'tocando']: false, [k + 'loop']: valor === 'trilha', [k + 'fadeIn']: num(f.fadeIn, 2), [k + 'fadeOut']: num(f.fadeOut, 2) };
+        else if (acao === 'remover') { if (!confirm(`Tirar "${f.nome}"?`)) return; upd = { ['som.' + id]: firebase.firestore.FieldValue.delete() }; }
         try { await rVtt().update(upd); } catch (e) { toast('Não foi possível mexer no som.'); }
+    }
+    function dispararEfeito(n) { const f = efeitos()[n - 1]; if (f) mexerFaixa(f.id, 'disparar'); }
+    async function pararEfeitos() {
+        const agora = Date.now(), upd = {};
+        efeitos().forEach(f => { upd['som.' + f.id + '.parado'] = agora; });
+        trilhas().forEach(f => { if (f.tocando && !f.pararEm) Object.assign(upd, updParar(f, agora, true)); });
+        if (Object.keys(upd).length) rVtt().update(upd).catch(() => {});
+    }
+    // gatilhos: ao levar os jogadores para uma cena e ao começar/terminar um combate
+    async function gatilhoCena(cid) {
+        const agora = Date.now(), upd = {};
+        trilhas().forEach(f => {
+            const g = f.gatilho || '';
+            if (g === 'cena:' + cid) { if (!f.tocando || f.pararEm) Object.assign(upd, updTocar(f, agora)); }
+            else if (g.startsWith('cena:') && f.tocando && !f.pararEm) Object.assign(upd, updParar(f, agora, false));
+        });
+        if (Object.keys(upd).length) { try { await rVtt().update(upd); toast('🎵 Trilha da cena ajustada.', 1800); } catch (e) {} }
+    }
+    let combateAntes = null, pausadasCombate = [];
+    function vigiarCombate() {
+        const c = COMB || {}, ativo = c.ativo === true || (c.ativo === undefined && Array.isArray(c.ordem) && c.ordem.length > 0);
+        if (combateAntes === null) { combateAntes = ativo; return; }
+        if (ativo === combateAntes) return;
+        combateAntes = ativo;
+        const ts = trilhas(), comb = ts.filter(f => f.gatilho === 'combate'); if (!comb.length) return;
+        const agora = Date.now(), upd = {};
+        if (ativo) {
+            pausadasCombate = ts.filter(f => f.tocando && !f.pararEm && f.gatilho !== 'combate').map(f => f.id);
+            ts.filter(f => pausadasCombate.includes(f.id)).forEach(f => Object.assign(upd, updParar(f, agora, true)));
+            comb.forEach(f => Object.assign(upd, updTocar({ ...f, pos: 0 }, agora)));
+        } else {
+            comb.filter(f => f.tocando).forEach(f => Object.assign(upd, updParar(f, agora, false)));
+            ts.filter(f => pausadasCombate.includes(f.id)).forEach(f => Object.assign(upd, updTocar(f, agora)));
+            pausadasCombate = [];
+        }
+        rVtt().update(upd).then(() => toast(ativo ? '⚔ Trilha de combate.' : '🎵 Trilha anterior de volta.', 1800)).catch(() => {});
     }
 
     // ======================================================================
@@ -2499,9 +2726,10 @@
         const c = cenaAtual(); if (!c) return semCena;
         const props = objsDe('prop').sort((a, b) => num(b.z) - num(a.z));
         let h = `<div class="sec-t">Objetos soltos</div>
-            <p class="dica">Imagens que você põe por cima do mapa (móveis, carros, corpos, pistas). Selecione para mover; as alças giram e redimensionam (Shift solta a proporção). Os da <b>camada do Mestre</b> só você vê.</p>
-            <div class="linha" style="margin-top:0"><button type="button" class="btn" data-acao="prop-mapa">＋ No mapa</button><button type="button" class="btn" data-acao="prop-mestre">＋ Camada do Mestre</button></div>`;
-        h += props.length ? '<ul class="lista" style="margin-top:8px">' + props.map(o => `<li class="${SEL.has('o:' + o.id) ? 'atual' : ''}">${miniatura({ img: o.img, forma: 'livre' })}<button type="button" class="li-main" data-acao="foco-obj" data-id="${o.id}">${esc(o.nome || 'Objeto')}<small>${o.camada === 'mestre' ? 'MESTRE' : ''}</small></button><button type="button" class="ico ${o.camada === 'mestre' ? 'on' : ''}" data-acao="camada-obj" data-id="${o.id}" title="Trocar de camada">🙈</button><button type="button" class="ico" data-acao="frente-obj" data-id="${o.id}" title="Trazer para a frente">⬆</button><button type="button" class="ico" data-acao="del-obj" data-id="${o.id}" title="Apagar">🗑</button></li>`).join('') + '</ul>'
+            <p class="dica">Imagens por cima do mapa (móveis, carros, corpos, pistas). Como no Roll20, cada uma fica numa camada: <b>Fundo</b> (cenário, some sob telhado fechado), <b>Tokens</b> (junto com os personagens) ou <b>Mestre</b> (só você vê). Você só seleciona o que está na camada ativa (botões 🗺 ♟ 🙈 na barra da esquerda).</p>
+            <div class="linha" style="margin-top:0"><button type="button" class="btn mini" data-acao="prop:fundo">＋ Fundo</button><button type="button" class="btn mini" data-acao="prop:tokens">＋ Tokens</button><button type="button" class="btn mini" data-acao="prop:mestre">＋ Mestre</button></div>`;
+        const opCam = o => ['fundo', 'tokens', 'mestre'].map(c => `<option value="${c}"${camadaProp(o) === c ? ' selected' : ''}>${NOME_CAM[c]}</option>`).join('');
+        h += props.length ? '<ul class="lista" style="margin-top:8px">' + props.map(o => `<li class="${SEL.has('o:' + o.id) ? 'atual' : ''}">${miniatura({ img: o.img, forma: 'livre' })}<button type="button" class="li-main" data-acao="foco-obj" data-id="${o.id}">${esc(o.nome || 'Objeto')}</button><select class="campo" data-camada-obj="${o.id}" style="width:84px;height:26px;padding:0 2px;font-size:10px" title="Camada">${opCam(o)}</select><button type="button" class="ico" data-acao="frente-obj" data-id="${o.id}" title="Trazer para a frente">⬆</button><button type="button" class="ico" data-acao="del-obj" data-id="${o.id}" title="Apagar">🗑</button></li>`).join('') + '</ul>'
             : '<p class="dica" style="margin-top:8px">Nenhum objeto nesta cena.</p>';
         const n = t => objsDe(t).length;
         h += `<div class="sec-t">Nesta cena</div>
@@ -2512,16 +2740,27 @@
     }
     const tempo = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
     function htmlSom() {
-        const fs = faixas();
-        let h = `<div class="sec-t">Som da mesa</div>
-            <p class="dica">Músicas e ambientes do seu PC tocam ao mesmo tempo para todos. Dá para tocar várias juntas (ex.: chuva + trilha). Arraste arquivos de áudio para o mapa ou use o botão.</p>
-            <div class="linha" style="margin-top:0"><button type="button" class="btn" data-acao="som-add">＋ Faixas do PC</button><button type="button" class="btn" data-acao="som-url">🔗 Endereço</button></div>`;
-        h += fs.length ? fs.map(f => {
-            const s = SONS.get(f.id), dur = s && isFinite(s.audio.duration) ? s.audio.duration : 0;
-            return `<div class="faixa ${f.tocando ? 'tocando' : ''}"><b>${f.tocando ? '♪ ' : ''}${esc(f.nome)}</b>
-                <div class="linha"><button type="button" class="ico ${f.tocando ? 'on' : ''}" data-acao="som:${f.tocando ? 'pausar' : 'tocar'}" data-id="${f.id}" title="${f.tocando ? 'Pausar' : 'Tocar'}">${f.tocando ? '⏸' : '▶'}</button><button type="button" class="ico" data-acao="som:parar" data-id="${f.id}" title="Parar">⏹</button><button type="button" class="ico ${f.loop ? 'on' : ''}" data-acao="som:loop" data-id="${f.id}" title="Repetir">🔁</button>
-                <input type="range" min="0" max="1" step="0.05" value="${num(f.vol, .7)}" data-som-vol="${f.id}" title="Volume para todos"><span class="dica" style="margin:0;min-width:64px;text-align:right">${dur ? tempo(posAtual(f)) + '/' + tempo(dur) : (s && s.carregando ? '…' : '')}</span><button type="button" class="ico" data-acao="som:remover" data-id="${f.id}" title="Tirar">🗑</button></div></div>`;
-        }).join('') : '<p class="dica">Nenhuma faixa ainda.</p>';
+        const ts = trilhas(), es = efeitos();
+        const opGat = sel => `<option value="">Só quando eu mandar</option>` + cenasOrdenadas().map(c => `<option value="cena:${c.id}"${sel === 'cena:' + c.id ? ' selected' : ''}>Ao levar a mesa para «${esc(c.nome)}»</option>`).join('') + `<option value="combate"${sel === 'combate' ? ' selected' : ''}>Quando começar um combate</option>`;
+        let h = `<div class="sec-t">Trilhas sonoras</div>
+            <p class="dica">Tocam em loop para todos, com fade de entrada e saída. Podem tocar sozinhas quando você leva a mesa para uma cena ou quando começa um combate (no fim, volta a que estava tocando).</p>
+            <div class="linha" style="margin-top:0"><button type="button" class="btn" data-acao="som-add:trilha">＋ Trilha</button><button type="button" class="btn" data-acao="som-url:trilha">🔗 Endereço</button></div>`;
+        h += ts.length ? ts.map(f => {
+            const s = SONS.get(f.id), dur = s && isFinite(s.audio.duration) ? s.audio.duration : 0, saindo = !!f.pararEm;
+            return `<div class="faixa ${f.tocando && !saindo ? 'tocando' : ''}">
+                <div class="cab"><b>${f.tocando ? (saindo ? '↘ ' : '♪ ') : ''}${esc(f.nome)}</b><button type="button" class="ico" data-acao="som-tipo:efeito" data-id="${f.id}" title="Virar efeito sonoro">⇄</button><button type="button" class="ico" data-acao="som:remover" data-id="${f.id}" title="Tirar">🗑</button></div>
+                <div class="linha"><button type="button" class="ico ${f.tocando && !saindo ? 'on' : ''}" data-acao="som:${f.tocando && !saindo ? 'pausar' : 'tocar'}" data-id="${f.id}" title="${f.tocando && !saindo ? 'Pausar (com fade)' : 'Tocar (com fade)'}">${f.tocando && !saindo ? '⏸' : '▶'}</button><button type="button" class="ico" data-acao="som:parar" data-id="${f.id}" title="Parar e voltar ao início">⏹</button><button type="button" class="ico ${f.loop ? 'on' : ''}" data-acao="som:loop" data-id="${f.id}" title="Repetir">🔁</button><span class="mini">${dur ? tempo(posAtual(f)) + ' / ' + tempo(dur) : (s && s.carregando ? 'carregando…' : '')}</span></div>
+                <div class="linha"><span class="mini">🔊</span><input type="range" min="0" max="1" step="0.05" value="${num(f.vol, .7)}" data-som="vol" data-id="${f.id}" title="Volume para todos"></div>
+                <div class="linha"><span class="mini">Fade entra</span><input type="number" min="0" step="0.5" value="${num(f.fadeIn)}" data-som="fadeIn" data-id="${f.id}"><span class="mini">s · sai</span><input type="number" min="0" step="0.5" value="${num(f.fadeOut)}" data-som="fadeOut" data-id="${f.id}"><span class="mini">s</span></div>
+                <div class="linha"><span class="mini">Tocar sozinha:</span><select class="campo" data-som="gatilho" data-id="${f.id}">${opGat(f.gatilho || '')}</select></div>
+            </div>`;
+        }).join('') : '<p class="dica">Nenhuma trilha ainda.</p>';
+        h += `<div class="sec-t">Efeitos sonoros</div>
+            <p class="dica">Sons curtos para disparar enquanto a trilha toca (porta, grito, tiro). Clique no efeito ou aperte a <b>tecla do número</b> com o mapa aberto.</p>
+            <div class="linha" style="margin-top:0"><button type="button" class="btn" data-acao="som-add:efeito">＋ Efeito</button><button type="button" class="btn" data-acao="som-url:efeito">🔗 Endereço</button><button type="button" class="btn perigo" data-acao="som-calar" title="Para os efeitos e pausa as trilhas">⏹ Calar tudo</button></div>`;
+        h += es.length ? '<div class="slots" style="margin-top:6px">' + es.map((f, i) => `<div class="slot"><button type="button" class="disparar" data-acao="som:disparar" data-id="${f.id}" title="Disparar para todos">${i < 9 ? `<i>${i + 1}</i>` : ''}<span>${esc(f.nome)}</span></button>
+                <div class="pe"><input type="range" min="0" max="1" step="0.05" value="${num(f.vol, .8)}" data-som="vol" data-id="${f.id}" title="Volume"><button type="button" class="ico" data-acao="som-tipo:trilha" data-id="${f.id}" title="Virar trilha">⇄</button><button type="button" class="ico" data-acao="som:remover" data-id="${f.id}" title="Tirar">🗑</button></div></div>`).join('') + '</div>'
+            : '<p class="dica" style="margin-top:6px">Nenhum efeito ainda.</p>';
         h += htmlSomLocal();
         return h;
     }
@@ -2594,7 +2833,7 @@
         else if (a === 'alt-casa') { const x = casa(); if (x) alternarCasa(id, !x.aberto); }
         else if (a === 'foco-casa') { const x = casa(); if (x) { const [cx, cy] = centro(x.pts); centrarEm(cx, cy); } }
         else if (a === 'ren-casa') { const x = casa(), n = x && prompt('Nome da casa:', x.nome || ''); if (n) salvarCampoCena('casas.' + id + '.nome', n.trim()); }
-        else if (a === 'del-casa') { const x = casa(); if (x && confirm(`Excluir a casa "${x.nome}"?`)) salvarCampoCena('casas.' + id, firebase.firestore.FieldValue.delete()); }
+        else if (a === 'del-casa') { const x = casa(); if (x && confirm(`Excluir a casa "${x.nome}"?`)) salvarCampoCena('casas.' + id, null); }
         else if (a === 'abrir-todas') todasCasas(true);
         else if (a === 'fechar-todas') todasCasas(false);
         else if (a === 'tk-pngs') { const fs = await escolherArquivo('image/*', true); if (fs.length) criarTokensDeArquivos(fs, null); }
@@ -2604,15 +2843,19 @@
         else if (a === 'edit-tk') abrirEditorTk(id);
         else if (a === 'foco-tk') { const t = TOK.get(id); if (t) { SEL.clear(); SEL.add('m:' + id); centrarEm(t.x, t.y); renderSub(); renderPainel(); } }
         else if (a === 'ocultar') { const t = TOK.get(id); if (t) salvarOps([opMudar(rToks(CENA_ID).doc(id), t, { oculto: !t.oculto, ts: Date.now() })]); }
-        else if (a === 'prop-mapa') addProps('mapa');
-        else if (a === 'prop-mestre') addProps('mestre');
-        else if (a === 'foco-obj') { const o = OBJ.get(id); if (o) { SEL.clear(); SEL.add('o:' + id); setFerr('mover'); centrarEm(o.x, o.y); renderPainel(); } }
-        else if (a === 'camada-obj') { const o = OBJ.get(id); if (o) { const m = o.camada === 'mestre'; salvarOps([opMudar(rObjs(CENA_ID).doc(id), o, { camada: m ? 'mapa' : 'mestre', oculto: !m })]); } }
+        else if (a === 'prop') addProps(v);
+        else if (a === 'foco-obj') { const o = OBJ.get(id); if (o) { setFerr('mover'); setCamada(camadaProp(o)); SEL.add('o:' + id); centrarEm(o.x, o.y); renderSub(); renderPainel(); } }
         else if (a === 'frente-obj') { const o = OBJ.get(id); if (o) salvarOps([opMudar(rObjs(CENA_ID).doc(id), o, { z: Date.now() })]); }
         else if (a === 'del-obj') { const o = OBJ.get(id); if (o) { SEL.delete('o:' + id); salvarOps([opApagar(rObjs(CENA_ID).doc(id), o)]); } }
         else if (a === 'limpar') { const l = objsDe(v); if (l.length && confirm(`Apagar ${l.length} item(ns)?`)) salvarOps(l.map(o => opApagar(rObjs(CENA_ID).doc(o.id), o))); }
-        else if (a === 'som-add') adicionarFaixas();
-        else if (a === 'som-url') { const url = (prompt('Endereço do arquivo de áudio (mp3/ogg):') || '').trim(); if (url) rVtt().update({ ['som.' + rid()]: { nome: url.split('/').pop().split('?')[0] || 'faixa', meta: { tipo: 'url', url }, tocando: false, loop: true, vol: .7, pos: 0, inicio: 0, ordem: Date.now() } }).catch(() => toast('Não foi possível adicionar.')); }
+        else if (a === 'som-add') adicionarFaixas(null, v);
+        else if (a === 'som-url') {
+            const url = (prompt('Endereço do arquivo de áudio (mp3/ogg):') || '').trim(); if (!url) return;
+            const nome = url.split('/').pop().split('?')[0] || 'som', meta = { tipo: 'url', url };
+            rVtt().update({ ['som.' + rid()]: v === 'efeito' ? { nome, meta, tipo: 'efeito', vol: .8, disparo: 0, ordem: Date.now() } : { nome, meta, tipo: 'trilha', tocando: false, loop: true, vol: .7, pos: 0, inicio: 0, fadeIn: 2, fadeOut: 2, gatilho: '', ordem: Date.now() } }).catch(() => toast('Não foi possível adicionar.'));
+        }
+        else if (a === 'som-tipo') mexerFaixa(id, 'tipo', v);
+        else if (a === 'som-calar') pararEfeitos();
         else if (a === 'som') mexerFaixa(id, v);
         else if (a === 'apagar-cache') { await apagarCache(); toast('Arquivos guardados apagados deste aparelho.'); renderPainel(); }
     });
@@ -2622,7 +2865,8 @@
         if (el.dataset.acao === 'guardar') { GUARDAR = el.checked; localStorage.setItem('vtt_guardar', GUARDAR ? '1' : '0'); if (!GUARDAR) apagarCache(); return; }
         if (el.dataset.acao === 'mudo') { MUDO = el.checked; localStorage.setItem('vtt_mudo', MUDO ? '1' : '0'); sincronizarSom(); return; }
         if (el.dataset.acao === 'vol-local') { VOL_LOCAL = num(el.value, .8); localStorage.setItem('vtt_vol', VOL_LOCAL); sincronizarSom(); return; }
-        if (el.dataset.somVol) { mexerFaixa(el.dataset.somVol, 'vol', el.value); return; }
+        if (el.dataset.som) { mexerFaixa(el.dataset.id, el.dataset.som, el.value); return; }
+        if (el.dataset.camadaObj) { const o = OBJ.get(el.dataset.camadaObj); if (o) salvarOps([opMudar(rObjs(CENA_ID).doc(o.id), o, { camada: el.value, oculto: el.value === 'mestre' })]); return; }
         const campo = el.dataset.campo; if (!campo) return;
         let v = el.type === 'checkbox' ? el.checked : el.value;
         if (el.type === 'number') { v = num(v, NaN); if (!isFinite(v)) return; if (campo === 'grade.tam') v = Math.max(8, v); if (campo === 'grade.alfa') v = clamp(v, 0, 1); if (campo === 'metros') v = Math.max(.1, v); }
@@ -2687,14 +2931,15 @@
             { a: '[data-aba=cenas]', antes: () => abrirLado('cenas'), t: '1. Crie uma cena', x: 'Uma cena é um mapa (uma rua, um porão). Clique em <b>＋ Nova cena</b>. Aqui também ficam a grade, quantos metros vale um quadrado, a névoa e a luz dinâmica.' },
             { a: '[data-aba=camadas]', antes: () => abrirLado('camadas'), t: '2. Escolha a imagem', x: 'Em <b>Chão</b>, clique em <b>📂 Arquivo</b> e escolha o mapa. <b>Interior</b> e <b>Telhados</b> são opcionais, para casas com telhado.' },
             { a: '[data-aba=tokens]', antes: () => abrirLado('tokens'), t: '3. Tokens', x: 'Use as suas artes em PNG: <b>📂 Tokens de PNGs</b> ou <b>arraste os arquivos do PC direto para o mapa</b>. <b>＋ Personas</b> cria um token por personagem, já ligado à ficha (barra de PV e condições). Dois cliques num token editam: arte, tamanho, dono, luz e visão.' },
-            { a: F('mover'), t: '4. Selecionar e mover', x: 'Arraste tokens e objetos. <b>Shift</b> + arrastar no vazio seleciona vários. As alças giram e redimensionam. <b>Ctrl+Z</b> desfaz, <b>Ctrl+C/Ctrl+V</b> copiam, <b>Delete</b> apaga. Segure o clique no vazio para dar ping.' },
+            { a: F('mover'), t: '4. Selecionar e mover', x: 'Arraste tokens e objetos. <b>Shift</b> + arrastar no vazio seleciona vários. As alças giram e redimensionam; a barra de cima tem <b>girar 90°</b>, <b>espelhar</b> e <b>virar</b>. <b>Ctrl+Z</b> desfaz (casas e configurações também), <b>Ctrl+C/Ctrl+V</b> copiam, <b>Delete</b> apaga.' },
+            { a: '#ferr [data-camada=tokens]', t: '5. Camadas (como no Roll20)', x: '<b>🗺 Fundo</b> (cenário), <b>♟ Tokens</b> (personagens) e <b>🙈 Mestre</b> (só você vê). Você só seleciona o que está na camada ativa. <b>Botão direito</b> mostra ou esconde a camada para você. Imagens arrastadas do PC vão para a camada ativa.' },
             { a: F('regua'), t: '5. Régua e ping', x: '<b>📏</b> mede em metros e todos veem a sua régua. <b>📍</b> marca um ponto para todos; <b>Shift+clique</b> puxa a tela de todos para lá.' },
             { a: F('desenho'), t: '6. Desenho e áreas', x: '<b>✏️</b> pincel, linha, retângulo, círculo, texto e borracha. <b>💥</b> áreas de efeito (círculo, cone, linha, quadrado) com o tamanho em metros.' },
             { a: F('nevoa'), t: '7. Névoa', x: 'Ligue a névoa e use <b>Revelar</b> para mostrar só o que os jogadores já descobriram (retângulo, polígono ou pincel). Você vê a névoa meio transparente.' },
-            { a: F('parede'), t: '8. Paredes e luz', x: 'Desenhe <b>paredes</b> e <b>portas</b> (clique na porta para abrir e fechar). Ligue a <b>luz dinâmica</b>: cada jogador só vê o que o token dele enxerga. No modo <b>Escuro</b>, só as luzes 💡 e quem enxerga no escuro.' },
+            { a: F('parede'), t: '8. Paredes e luz', x: 'Desenhe <b>paredes</b> e <b>portas</b> (clique na porta para abrir e fechar). Ligue a <b>luz dinâmica</b>: cada jogador só vê o que o token dele enxerga. No modo <b>Escuro</b>, só as luzes 💡 e quem enxerga no escuro. No token, a luz pode ser <b>lanterna</b>: gire pela alça 🔦 ou com <b>Q/E</b>, sem girar o token.' },
             { a: F('casa'), t: '9. Casas com telhado', x: 'Desenhe a casa; dois cliques nela abrem e fecham o telhado.' },
             { a: '[data-aba=objetos]', antes: () => abrirLado('objetos'), t: '10. Objetos soltos', x: 'Imagens por cima do mapa (móveis, pistas). Na <b>camada do Mestre</b>, só você vê.' },
-            { a: '[data-aba=som]', antes: () => abrirLado('som'), t: '11. Som', x: 'Músicas e ambientes do seu PC tocam juntos para todos. Pode tocar várias ao mesmo tempo.' },
+            { a: '[data-aba=som]', antes: () => abrirLado('som'), t: '11. Som', x: '<b>Trilhas</b> tocam em loop com fade e podem começar sozinhas ao levar a mesa para uma cena ou quando começa um combate. <b>Efeitos</b> são disparos curtos: clique ou aperte as teclas <b>1 a 9</b>.' },
             { a: '#b-levar', t: '12. Leve os jogadores', x: 'Os jogadores só veem a cena que você mandar. Se este botão estiver <b>vermelho</b>, eles estão em outra cena. <b>👁 Visão do jogador</b> mostra o mapa como eles veem.' },
             { a: '[data-aba=conex]', antes: () => abrirLado('conex'), t: '13. Jogadores', x: 'Mostra quem está conectado. <b>Deixe o mapa aberto durante a sessão:</b> é do seu computador que os arquivos saem.' },
             { a: '#b-tut', t: 'Pronto!', x: 'Para ver o tutorial de novo, clique no <b>❓</b>. Atalhos das ferramentas: as letras no canto de cada botão.' }
@@ -2702,7 +2947,7 @@
         return [
             { t: 'Bem-vindo ao Mapa', x: 'Aqui você vê o mapa que o Mestre está mostrando. Ele chega direto do computador do Mestre; na primeira vez pode levar alguns segundos.' },
             { a: '#palco', t: 'Mexendo no mapa', x: '<b>Arraste o fundo</b> para andar. <b>Roda do mouse</b> ou <b>pinça com dois dedos</b> para aproximar e afastar. <b>◎</b> mostra o mapa inteiro.' },
-            { a: '#b-meu', t: 'Seu token', x: 'Leva a tela até o seu personagem. Você pode <b>arrastar o seu token</b>; os dos outros, não.' },
+            { a: '#b-meu', t: 'Seu token', x: 'Leva a tela até o seu personagem. Você pode <b>arrastar, girar e espelhar o seu token</b>; os dos outros, não. Se ele tiver lanterna, gire a luz pela alça 🔦 ou com <b>Q/E</b>.' },
             { a: F('regua'), t: 'Régua e ping', x: '<b>📏</b> mede a distância em metros (todos veem). <b>📍</b> marca um ponto para todos. Segurar o dedo ou o clique no mapa também dá um ping.' },
             { a: F('desenho'), t: 'Desenho e áreas', x: '<b>✏️</b> para desenhar e escrever no mapa; <b>💥</b> para áreas de efeito. Você só apaga o que é seu.' },
             { a: '#b-lado', antes: () => abrirLado('mapa'), t: 'O painel', x: 'Mostra se os mapas chegaram, o volume do som e se este aparelho guarda os arquivos da campanha.' },
@@ -2716,7 +2961,7 @@
     }
     function fecharTut() {
         TUT.on = false; $('tut').classList.remove('on'); clearInterval(TUT.t);
-        localStorage.setItem(EH_MESTRE ? 'vtt_tut_mestre2' : 'vtt_tut_jog2', '1');
+        localStorage.setItem(EH_MESTRE ? 'vtt_tut_mestre3' : 'vtt_tut_jog3', '1');
     }
     function mostrarPasso() {
         const p = TUT.passos[TUT.i];
@@ -2791,7 +3036,7 @@
         db.collection('ameacas').where('campanhasIds', 'array-contains', CODIGO).onSnapshot(snap => {
             AMEACAS.clear(); snap.forEach(d => AMEACAS.set(d.id, d.data())); redesenhar();
         }, e => console.warn('ameacas', e));
-        db.collection('combates').doc(CODIGO).onSnapshot(s => { COMB = s.exists ? s.data() : {}; redesenhar(); }, e => console.warn('combate', e));
+        db.collection('combates').doc(CODIGO).onSnapshot(s => { COMB = s.exists ? s.data() : {}; redesenhar(); if (EH_MESTRE) vigiarCombate(); }, e => console.warn('combate', e));
         db.collection('configuracoes').doc('globais').onSnapshot(s => { GLOBAIS = s.exists ? s.data() : {}; redesenhar(); }, () => {});
     }
 
@@ -2808,9 +3053,9 @@
         ouvirFichas(); ouvirAoVivo();
         document.body.classList.remove('carregando');
         if (localStorage.getItem('vtt_lado') !== '0' && innerWidth > 760) abrirLado(); else { ABA = EH_MESTRE ? 'cenas' : 'mapa'; }
-        setFerr('mover');
+        setFerr('mover'); atualizarBotoesCamada();
         redesenhar();
-        if (!localStorage.getItem(EH_MESTRE ? 'vtt_tut_mestre2' : 'vtt_tut_jog2')) setTimeout(abrirTut, 700);
+        if (!localStorage.getItem(EH_MESTRE ? 'vtt_tut_mestre3' : 'vtt_tut_jog3')) setTimeout(abrirTut, 700);
     }
 
     async function iniciarMestre() {
