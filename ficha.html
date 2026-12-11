@@ -3651,7 +3651,7 @@ let filtroSubAtualAtaques = 'Todos';
     function aplicarSegredosUI() {
         try { if (chamadoDados && chamadoDados.dono !== undefined) checarChamado(chamadoDados); } catch (e) {}
         const rf = isRevelado || globalRevelado; const hf = isHexatombe || globalHexatombe; const ef = isExtremos || globalExtremos; const ref = isRestricao || globalRestricao;
-        if (hf) document.body.classList.add('tema-hexatombe'); else document.body.classList.remove('tema-hexatombe');
+        if (hf || isVampiro) document.body.classList.add('tema-hexatombe'); else document.body.classList.remove('tema-hexatombe');   // o vampiro usa o visual do Hexatombe
         const nexStr = document.getElementById('nex-personagem').value; const bgEnc = document.getElementById('bgEncontros-container');
 
         if (rf) {
@@ -12032,7 +12032,9 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
 </script>
 
 <style>
-:root{--vamp-red:#8b1a1a} body.tema-escuro{--vamp-red:#c0565b}
+/* faixa de PV/LUC zerados no tema Hexatombe (e no vampiro): fundo escuro, senão o texto claro some */
+body.tema-hexatombe .zero-state{background:rgba(18,3,3,.95)}
+:root{--vamp-red:#8b1a1a} body.tema-escuro,body.tema-hexatombe{--vamp-red:#c0565b}
 /* ===== Caminho Secreto: Vampirismo (comando secreto "vampiro") ===== */
 .vamp-bloco{margin:10px 0 4px;border:1px solid var(--vamp-red);background:var(--card-bg);padding:8px 10px 10px;position:relative}
 .vamp-cab{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font:900 11px 'Inter',sans-serif;letter-spacing:2px;color:var(--vamp-red)}
@@ -12053,11 +12055,6 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
 .vamp-regras ul{margin:6px 0 0 16px;padding:0}
 .vamp-regras li{margin:2px 0}
 
-/* tema leve do vampiro (o Hexatombe, se ativo, prevalece) */
-body.tema-vampiro:not(.tema-hexatombe):not(.tema-escuro){--op-ink:#221213;--card-border:rgba(110,10,16,.22);--cris-purple:#6b0f14;--cor-fixo:#6b0f14;--sigilo-ring:#5a1418;--cor-geral:#6e5555}
-body.tema-vampiro.tema-escuro:not(.tema-hexatombe){--bg-paper:#170f0f;--op-ink:#ddd0d0;--card-border:rgba(170,50,50,.16);--cris-purple:#9a2a30;--cor-fixo:#9a2a30;--sigilo-ring:#8a3a3a;--cor-geral:#9a8585;background-image:radial-gradient(circle at center,#1c1010 0%,#060202 100%)!important}
-body.tema-vampiro:not(.tema-hexatombe) .grid-container{box-shadow:inset 0 0 140px rgba(100,0,8,.16)!important}
-body.tema-vampiro:not(.tema-hexatombe) #zero-vida span{color:var(--cris-purple)!important}
 </style>
 <script>
 (function () {
@@ -12075,7 +12072,7 @@ body.tema-vampiro:not(.tema-hexatombe) #zero-vida span{color:var(--cris-purple)!
     window.renderVampiro = function (d) {
         ultimo = d || {};
         const el = document.getElementById('vamp-bloco'); if (!el) return;
-        document.body.classList.toggle('tema-vampiro', !!isVampiro);
+        document.body.classList.toggle('tema-hexatombe', !!isVampiro || isHexatombe || globalHexatombe);   // visual igual ao do Hexatombe
         ajustarZeroVida();
         if (!isVampiro) { el.style.display = 'none'; el.innerHTML = ''; return; }
         const nex = parseInt(d.nex) || 0, f = faseDe(nex);
@@ -12190,8 +12187,13 @@ body.tema-vampiro:not(.tema-hexatombe) #zero-vida span{color:var(--cris-purple)!
 <script>
 (function () {
     // Medidor de EXP do Mestre: só aparece para o Mestre (dono da campanha ou admin), na própria ficha do jogador.
-    const ehMestreAqui = () => { try { const cu = auth.currentUser; if (!cu || (ultimo.dono && ultimo.dono === cu.uid)) return false;
-        return (typeof ehMestreFicha === 'function' && ehMestreFicha()) || !!(window.__iniPapel && window.__iniPapel.mestre); } catch (e) { return false; } };
+    // Mestre = dono da campanha ou admin, fora das visões simuladas ("admin"/"jogador") e do link só de visualização. Vale também nas próprias fichas.
+    const ehMestreAqui = () => { try {
+        const ps = localStorage.getItem('arquivo_perspectiva_sim') || 'padrao';
+        if (ps === 'admin' || ps === 'jogador') return false;
+        if (new URLSearchParams(location.search).get('view') === 'true') return false;
+        return (ps === 'padrao' && typeof ehMestreFicha === 'function' && ehMestreFicha()) || !!(window.__iniPapel && window.__iniPapel.mestre);
+    } catch (e) { return false; } };
     let ultimo = {};
     const exata = d => { const e = parseFloat(d.expExata); return isNaN(e) ? (parseInt(d.nex) || 5) : e; };
     const marcoDe = x => x >= 99 ? 99 : Math.floor(x / 5 + 1e-9) * 5;
