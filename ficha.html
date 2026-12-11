@@ -2555,6 +2555,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
                         <label>EXPOSIÇÃO</label>
                         <select id="nex-personagem" onchange="mudouNex()" style="font-size: 16px;"></select>
                         <div id="chamados-trilha" class="chamados-trilha"></div>
+                        <div id="med-ficha" class="med-ficha"></div>
                     </div>
                     <div style="width: 1px; background: var(--card-border); height: 80%; align-self: center;"></div>
                     <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 5px;">
@@ -3173,6 +3174,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         chamadoDados = d;
         renderTrilhaChamados(d);
         try { window.renderVampiro && window.renderVampiro(d); } catch (e) {}
+        try { window.renderMedFicha && window.renderMedFicha(d); } catch (e) {}
         if (isVampiro) { try { window.vampTranscender && window.vampTranscender(d); } catch (e) {} return; }   // o vampiro não escolhe: sempre transcende
         if (!(isRevelado || globalRevelado)) return;                        // só quando a exposição está revelada ao jogador
         const cu = auth.currentUser; if (!cu || d.dono !== cu.uid) return;   // só para quem é o dono da ficha
@@ -12163,6 +12165,73 @@ body.tema-vampiro:not(.tema-hexatombe) #zero-vida span{color:var(--cris-purple)!
         document.body.appendChild(ov);
         ov.querySelector('.principal').onclick = () => { ov.classList.add('saindo'); setTimeout(() => { ov.remove(); aberto = false; }, 350); };
     };
+})();
+</script>
+
+
+<style>
+.med-ficha{margin-top:4px;font:700 10px 'Inter',sans-serif;letter-spacing:.5px}
+.med-ficha:empty{display:none}
+.med-ficha button.med-abrir{background:transparent;border:1px dashed var(--card-border);color:var(--cor-geral);font:700 10px 'Inter',sans-serif;padding:1px 6px;cursor:pointer}
+.med-ficha button.med-abrir.pronto{border:1px solid var(--op-red);color:var(--op-red)}
+.med-ficha-pop{position:fixed;z-index:9000;display:none;flex-direction:column;gap:6px;width:250px;padding:9px 10px;background:var(--bg-paper);border:1px solid var(--op-ink);box-shadow:0 8px 24px rgba(0,0,0,.35);font:12px 'Courier Prime',monospace;color:var(--op-ink)}
+.med-ficha-pop.on{display:flex}
+.med-ficha-pop .mfp-cab{display:flex;justify-content:space-between;align-items:center;font:900 10px 'Inter',sans-serif;letter-spacing:1.5px}
+.med-ficha-pop .mfp-num{font:700 10px 'Inter',sans-serif;color:var(--cor-geral)}
+.med-ficha-pop .mfp-num b{font:700 14px 'Special Elite',monospace;color:var(--op-ink);margin:0 10px 0 3px}
+.med-ficha-pop .mfp-linha{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.med-ficha-pop button{background:transparent;border:1px solid var(--card-border);color:var(--op-ink);font:700 11px 'Courier Prime',monospace;padding:3px 7px;cursor:pointer}
+.med-ficha-pop button:hover{background:var(--op-ink);color:var(--bg-paper)}
+.med-ficha-pop button.mfp-rev{border-color:var(--op-red);color:var(--op-red);font-weight:900}
+.med-ficha-pop input{width:60px;padding:3px 5px;border:1px solid var(--card-border);background:transparent;color:var(--op-ink);font:12px 'Courier Prime',monospace}
+.med-ficha-pop .mfp-x{border:none;font-size:16px;padding:0 2px}
+.med-ficha-pop small{font:italic 10px 'Courier Prime',monospace;color:var(--cor-geral)}
+</style>
+<script>
+(function () {
+    // Medidor de EXP do Mestre: só aparece para o Mestre (dono da campanha ou admin), na própria ficha do jogador.
+    const ehMestreAqui = () => { try { const cu = auth.currentUser; if (!cu || (ultimo.dono && ultimo.dono === cu.uid)) return false;
+        return (typeof ehMestreFicha === 'function' && ehMestreFicha()) || !!(window.__iniPapel && window.__iniPapel.mestre); } catch (e) { return false; } };
+    let ultimo = {};
+    const exata = d => { const e = parseFloat(d.expExata); return isNaN(e) ? (parseInt(d.nex) || 5) : e; };
+    const marcoDe = x => x >= 99 ? 99 : Math.floor(x / 5 + 1e-9) * 5;
+    const fmt = x => (Math.round(x * 100) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + '%';
+    function info(d) { const ex = exata(d), rev = parseInt(d.nex) || 0, mc = marcoDe(ex); return { ex, rev, marco: mc, pronto: mc > rev && rev < 99 }; }
+    function pop() { let p = document.getElementById('med-ficha-pop'); if (!p) { p = document.createElement('div'); p.id = 'med-ficha-pop'; p.className = 'med-ficha-pop'; document.body.appendChild(p); p.addEventListener('click', clique); } return p; }
+    function render() {
+        const el = document.getElementById('med-ficha'); if (!el) return;
+        if (!ehMestreAqui()) { el.innerHTML = ''; pop().classList.remove('on'); return; }
+        const i = info(ultimo);
+        el.innerHTML = `<button type="button" class="med-abrir${i.pronto ? ' pronto' : ''}" title="Medidor real de EXP (só você, Mestre, vê)" onclick="window.abrirMedFicha(this)">◆ ${fmt(i.ex)}${i.pronto ? ` ⬆${i.marco}%` : ''}</button>`;
+        const p = pop(); if (p.classList.contains('on')) preencher(p, i);
+    }
+    function preencher(p, i) {
+        p.innerHTML = `<div class="mfp-cab">MEDIDOR DE EXP <button type="button" class="mfp-x" data-a="fechar">×</button></div>
+            <div class="mfp-num">FICHA<b>${ultimo.nex || '—'}</b>REAL<b>${fmt(i.ex)}</b></div>
+            ${i.pronto ? `<button type="button" class="mfp-rev" data-a="revelar">⬆ Revelar o marco de ${i.marco}%</button>` : ''}
+            <div class="mfp-linha">${[-1, 1, 2, 4, 5, 10].map(v => `<button type="button" data-a="somar" data-v="${v}">${v > 0 ? '+' : '−'}${Math.abs(v)}</button>`).join('')}</div>
+            <div class="mfp-linha"><input type="number" step="1" id="mfp-valor" placeholder="%"><button type="button" data-a="campo">Somar</button></div>
+            <small>Só você vê. Mortes e tempo do vampiro ficam na Mesa.</small>`;
+    }
+    window.abrirMedFicha = function (btn) {
+        const p = pop(), r = btn.getBoundingClientRect();
+        preencher(p, info(ultimo)); p.classList.add('on');
+        p.style.left = Math.max(8, Math.min(r.left, innerWidth - p.offsetWidth - 8)) + 'px';
+        p.style.top = (r.bottom + p.offsetHeight + 6 > innerHeight ? Math.max(8, r.top - p.offsetHeight - 6) : r.bottom + 6) + 'px';
+    };
+    async function salvar(up) { try { await db.collection('fichas').doc(atual).update(up); } catch (e) { console.warn(e); alert('Sem permissão para alterar esta ficha.'); } }
+    function clique(ev) {
+        const b = ev.target.closest('[data-a]'); if (!b) return;
+        const i = info(ultimo), a = b.dataset.a;
+        const somar = v => salvar({ expExata: Math.max(0, Math.min(100, Math.round((i.ex + v) * 10000) / 10000)) });
+        if (a === 'fechar') pop().classList.remove('on');
+        else if (a === 'somar') somar(parseInt(b.dataset.v, 10));
+        else if (a === 'campo') { const v = parseInt(document.getElementById('mfp-valor').value, 10); if (!isNaN(v) && v) somar(v); }
+        else if (a === 'revelar') salvar({ nex: i.marco + '%' });
+    }
+    document.addEventListener('click', ev => { const p = document.getElementById('med-ficha-pop'); if (p && p.classList.contains('on') && !p.contains(ev.target) && !ev.target.closest('.med-abrir')) p.classList.remove('on'); });
+    window.renderMedFicha = function (d) { ultimo = d || {}; render(); };
+    let papelAntes = null; setInterval(() => { const m = ehMestreAqui(); if (m !== papelAntes) { papelAntes = m; render(); } }, 1500);
 })();
 </script>
 
