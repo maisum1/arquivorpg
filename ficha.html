@@ -12329,6 +12329,8 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
 .med-ficha-pop button{background:transparent;border:1px solid var(--card-border);color:var(--op-ink);font:700 11px 'Courier Prime',monospace;padding:3px 7px;cursor:pointer}
 .med-ficha-pop button:hover{background:var(--op-ink);color:var(--bg-paper)}
 .med-ficha-pop button.mfp-rev{border-color:var(--op-red);color:var(--op-red);font-weight:900}
+.med-ficha-pop select{padding:3px 4px;border:1px solid var(--card-border);background:transparent;color:var(--op-ink);font:12px 'Courier Prime',monospace}
+.med-ficha-pop .mfp-vamp{display:flex;flex-direction:column;gap:5px;border-top:1px dotted var(--card-border);padding-top:6px}
 .med-ficha-pop input{width:60px;padding:3px 5px;border:1px solid var(--card-border);background:transparent;color:var(--op-ink);font:12px 'Courier Prime',monospace}
 .med-ficha-pop .mfp-x{border:none;font-size:16px;padding:0 2px}
 .med-ficha-pop small{font:italic 10px 'Courier Prime',monospace;color:var(--cor-geral)}
@@ -12448,6 +12450,10 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
         return (ps === 'padrao' && typeof ehMestreFicha === 'function' && ehMestreFicha()) || !!(window.__iniPapel && window.__iniPapel.mestre);
     } catch (e) { return false; } };
     let ultimo = {};
+    // ⚠ VAMPIRISMO: matemática PROVISÓRIA — a mesma da Mesa (revisar depois do playtest)
+    const VT = [{ ate: 50, ano: 1, morte: 1 / 5 }, { ate: 90, ano: 1 / 2, morte: 1 / 20 }, { ate: 95, ano: 1 / 25, morte: 1 / 100 }, { ate: 99, ano: 1 / 50, morte: 1 / 200 }];
+    function vampAvancar(x, qtd, tipo) { let r = qtd; while (r > 1e-9 && x < 99) { const t = VT.find(t => x < t.ate), taxa = t[tipo], falta = (t.ate - x) / taxa; if (r <= falta) { x += r * taxa; r = 0; } else { x = t.ate; r -= falta; } } return Math.min(99, x); }
+    const fmtTempo = m => { const a = Math.floor(m / 12), r = Math.round(m % 12); return (a ? a + (a === 1 ? ' ano' : ' anos') : '') + (a && r ? ' e ' : '') + (r || !a ? r + (r === 1 ? ' mês' : ' meses') : ''); };
     const exata = d => { const e = parseFloat(d.expExata); return isNaN(e) ? (parseInt(d.nex) || 5) : e; };
     const marcoDe = x => x >= 99 ? 99 : Math.floor(x / 5 + 1e-9) * 5;
     const fmt = x => (Math.round(x * 100) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + '%';
@@ -12469,9 +12475,12 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
             ${i.pronto ? `<button type="button" class="mfp-rev" data-a="revelar">⬆ Revelar o marco de ${i.marco}%</button>` : ''}
             <div class="mfp-linha">${[-1, 1, 2, 4, 5, 10].map(v => `<button type="button" data-a="somar" data-v="${v}">${v > 0 ? '+' : '−'}${Math.abs(v)}</button>`).join('')}</div>
             <div class="mfp-linha"><input type="number" step="1" id="mfp-valor" placeholder="%"><button type="button" data-a="campo">Somar</button></div>
+            ${ultimo.vampiro ? `<div class="mfp-vamp"><div class="mfp-num">🦇 VÍTIMAS<b>${parseInt(ultimo.vampVitimas) || 0}</b>TEMPO<b>${fmtTempo(parseInt(ultimo.vampMeses) || 0)}</b></div>
+                <div class="mfp-linha"><input type="number" min="1" value="1" id="mfp-mortes" title="Quantas mortes"><button type="button" data-a="morte">+ Morte</button><button type="button" data-a="gula" title="Matou com a Fome em 0: também custa 1 de Lucidez Máxima por morte">+ Gula</button></div>
+                <div class="mfp-linha"><input type="number" min="1" value="1" id="mfp-tempo"><select id="mfp-unid"><option value="m">meses</option><option value="a">anos</option></select><button type="button" data-a="tempo">Passar</button></div></div>` : ''}
             ${window.ExpReg.htmlForm(ultimo, st)}
             ${window.ExpReg.htmlHist(ultimo, st.aberto)}
-            <small>Só você vê. Mortes e tempo do vampiro ficam na Mesa.</small>`;
+            <small>Só você vê.</small>`;
         if (foco) { const f = p.querySelector('.' + foco.split(' ')[0]); if (f) { f.focus(); if (f.setSelectionRange && f.value) try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} } }
     }
     window.abrirMedFicha = function (btn) {
@@ -12490,6 +12499,16 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
         if (a === 'fechar') pop().classList.remove('on');
         else if (a === 'somar') somar(parseInt(b.dataset.v, 10));
         else if (a === 'campo') { const v = parseInt(document.getElementById('mfp-valor').value, 10); if (!isNaN(v) && v) somar(v); }
+        else if (a === 'morte' || a === 'gula') {
+            const n = Math.max(1, parseInt(document.getElementById('mfp-mortes').value, 10) || 1), novo = vampAvancar(i.ex, n, 'morte');
+            const extra = { vampVitimas: (parseInt(ultimo.vampVitimas) || 0) + n };
+            if (a === 'gula') { extra.vampGula = (parseInt(ultimo.vampGula) || 0) + n; extra.sanMax = Math.max(0, (parseInt(ultimo.sanMax) || 0) - n); }
+            salvar(window.ExpReg.comRegistro(ultimo, i.ex, novo, a, `${n} ${n === 1 ? 'morte' : 'mortes'}${a === 'gula' ? ' por gula' : ''}`, extra));
+        }
+        else if (a === 'tempo') {
+            const q = Math.max(1, parseInt(document.getElementById('mfp-tempo').value, 10) || 1), meses = document.getElementById('mfp-unid').value === 'a' ? q * 12 : q;
+            salvar(window.ExpReg.comRegistro(ultimo, i.ex, vampAvancar(i.ex, meses / 12, 'ano'), 'tempo', fmtTempo(meses), { vampMeses: (parseInt(ultimo.vampMeses) || 0) + meses }));
+        }
         else if (a === 'revelar') salvar(window.ExpReg.comRegistro(ultimo, i.ex, i.ex, 'revelar', i.marco + '%', { nex: i.marco + '%' }));
     }
     document.addEventListener('click', ev => { const p = document.getElementById('med-ficha-pop'); if (p && p.classList.contains('on') && !p.contains(ev.target) && !ev.target.closest('.med-abrir')) p.classList.remove('on'); });
