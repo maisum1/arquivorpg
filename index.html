@@ -1446,7 +1446,7 @@ let botoesAcao = `<button class="btn-action-node" style="font-size: 16px; opacit
             const codigo = Math.random().toString(36).substring(2, 8).toUpperCase();
             try {
                 const user = auth.currentUser; const mestreNome = window.nomeJogadorGlobal || (user.displayName ? user.displayName : user.email);
-                await db.collection("campanhas").add({ nome: nome, codigo: codigo, dono: user.uid, mestreNome: mestreNome, ocultarNome: ocultar });
+                await db.collection("campanhas").add({ nome: nome, codigo: codigo, dono: user.uid, mestreNome: mestreNome, ocultarNome: ocultar, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
                 alert(`Campanha criada com sucesso!\n\nCÓDIGO GERADO: ${codigo}`);
             } catch (erro) { alert("ERRO no Firebase."); }
         }
@@ -1467,7 +1467,8 @@ let botoesAcao = `<button class="btn-action-node" style="font-size: 16px; opacit
             unsubListaCampanhas = db.collection("campanhas").where("dono", "==", uid).onSnapshot(snap => {
                 const div = document.getElementById('lista-campanhas'); let htmlCamp = "";
                 meusCodigosCampanha = [];
-                snap.forEach(doc => {
+                // mais recente primeiro (campanhas antigas, sem data de criação, vão para o fim)
+                snap.docs.slice().sort((a, b) => cmpRecente({ ts: tsData(a.data().createdAt), nome: a.data().nome || '' }, { ts: tsData(b.data().createdAt), nome: b.data().nome || '' })).forEach(doc => {
                     const c = doc.data();
                     meusCodigosCampanha.push(c.codigo);
                     htmlCamp += `
