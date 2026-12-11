@@ -566,7 +566,6 @@ body.tema-escuro .base-card .btn-open:hover {
             <button id="btn-ameacas" class="tab-btn" style="display:none;" onclick="mudarAbaHub('ameacas')">REGISTRO DE AMEAÇAS</button>
             <button id="btn-campanhas" class="tab-btn" style="display:none;" onclick="mudarAbaHub('campanhas')">CAMPANHAS</button>
             <button id="btn-mestre" class="tab-btn" style="display:none;" onclick="mudarAbaHub('mestre')">ARQUIVOS CONFIDENCIAIS</button>
-            <button id="btn-vtt" class="tab-btn" onclick="location.href='vtt.html'" title="Mapa da mesa (VTT)">🗺 MAPA</button>
         </div>
 
         <div id="hub-jogador" class="conteudo-hub">
@@ -1446,7 +1445,7 @@ let botoesAcao = `<button class="btn-action-node" style="font-size: 16px; opacit
             const codigo = Math.random().toString(36).substring(2, 8).toUpperCase();
             try {
                 const user = auth.currentUser; const mestreNome = window.nomeJogadorGlobal || (user.displayName ? user.displayName : user.email);
-                await db.collection("campanhas").add({ nome: nome, codigo: codigo, dono: user.uid, mestreNome: mestreNome, ocultarNome: ocultar, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+                await db.collection("campanhas").add({ nome: nome, codigo: codigo, dono: user.uid, mestreNome: mestreNome, ocultarNome: ocultar });
                 alert(`Campanha criada com sucesso!\n\nCÓDIGO GERADO: ${codigo}`);
             } catch (erro) { alert("ERRO no Firebase."); }
         }
@@ -1467,8 +1466,7 @@ let botoesAcao = `<button class="btn-action-node" style="font-size: 16px; opacit
             unsubListaCampanhas = db.collection("campanhas").where("dono", "==", uid).onSnapshot(snap => {
                 const div = document.getElementById('lista-campanhas'); let htmlCamp = "";
                 meusCodigosCampanha = [];
-                // mais recente primeiro (campanhas antigas, sem data de criação, vão para o fim)
-                snap.docs.slice().sort((a, b) => cmpRecente({ ts: tsData(a.data().createdAt), nome: a.data().nome || '' }, { ts: tsData(b.data().createdAt), nome: b.data().nome || '' })).forEach(doc => {
+                snap.forEach(doc => {
                     const c = doc.data();
                     meusCodigosCampanha.push(c.codigo);
                     htmlCamp += `
@@ -1582,7 +1580,6 @@ let botoesAcao = `<button class="btn-action-node" style="font-size: 16px; opacit
                 return a;
             };
             areaAcoes.prepend(atalho('[📁] DOSSIÊ', `dossie.html?id=${encodeURIComponent(idDoc)}&campanha=${qCod}&nome=${encodeURIComponent(nome)}`, 'var(--op-ink)', 'Dossiê da campanha'));
-            areaAcoes.prepend(atalho('[🗺] MAPA', `vtt.html?campanha=${qCod}`, 'var(--op-ink)', 'Mapa da mesa (VTT): cenas, telhados e marcadores'));
             areaAcoes.prepend(atalho('[🗂] MESA DO MESTRE', `mesa.html?campanha=${qCod}`, 'var(--op-red)', 'Todas as fichas, combate e relógio de tensão numa tela só'));
 
             document.getElementById('campanha-view').style.display = 'block';
