@@ -10716,6 +10716,7 @@ body:not(.tema-escuro) .p-marrom .vg-chip-bonus, body:not(.tema-escuro) .p-azul 
     'Lesionado': 'Membro sofreu falha estrutural. Impõe penalidades severas baseadas no local. Só é curado, normalmente, em Tempo de Inatividade.',
     'Machucado': 'Ao sofrer Dano Massivo, a Persona realiza uma Salvaguarda de Fortitude. Em caso de falha, cai Inconsciente. Em caso de sucesso, permanece consciente, mas entra em Sangrando caso não receba primeiros socorros.',
     'Morrendo': 'Vitalidade a zero. A Persona cai Inconsciente e o processo de morte inicia, exigindo testes de Salvaguarda com Dificuldade crescente a cada rodada.',
+    'Torpor': 'Vampiro com Vitalidade a zero: caído e imóvel, mas não morre (só o sol mata). Despertar: até receber sangue · Predador: 1d6 horas · Antigo: 1d6 minutos. Sai com 1 PV.',
     'Sangrando': 'Ruptura arterial. Rola 1d6 no final de cada rodada, sofrendo 1 PV de dano com resultados de 1 a 3. Exige estancamento imediato ou intervenção de Medicina.',
     'Vulnerável': 'Exposição física extrema (ex: agarrado). O alvo sofre uma penalidade de -2 na sua Defesa Base. Não acumula com Desprevenido.'
   };
@@ -10731,7 +10732,7 @@ body:not(.tema-escuro) .p-marrom .vg-chip-bonus, body:not(.tema-escuro) .p-azul 
   }
   window.condicoesAtivas = function(){
     var base = Array.isArray(window.statusAcumulados) ? window.statusAcumulados.slice() : [];
-    if (window.__pvZero && window.__pvZero() && base.indexOf('Morrendo') < 0) base.push('Morrendo');   // PV 0 = Morrendo (automático)
+    if (window.__pvZero && window.__pvZero()) { var _cz = window.__condZero ? window.__condZero() : 'Morrendo'; if (base.indexOf(_cz) < 0) base.push(_cz); }   // PV 0 = Morrendo (vampiro: Torpor)
     if (membrosLesionados().length) base.push('Lesionado');
     return base;
   };
@@ -10798,9 +10799,10 @@ body:not(.tema-escuro) .p-marrom .vg-chip-bonus, body:not(.tema-escuro) .p-azul 
       var x = document.createElement('span'); x.className = 'x'; x.textContent = '×'; x.onclick = function(e){ e.stopPropagation(); window.removerStatus(idx); };
       el.appendChild(nm); el.appendChild(x); container.appendChild(el);
     });
-    if (window.__pvZero && window.__pvZero() && (window.statusAcumulados || []).indexOf('Morrendo') < 0){
-      var mo = document.createElement('div'); mo.className = 'cond-tag auto'; mo.textContent = 'Morrendo'; mo.title = 'Automático: Vitalidade a zero';
-      mo.onclick = function(){ window.mostrarRegraCondicao('Morrendo'); };
+    var _cz2 = window.__condZero ? window.__condZero() : 'Morrendo';
+    if (window.__pvZero && window.__pvZero() && (window.statusAcumulados || []).indexOf(_cz2) < 0){
+      var mo = document.createElement('div'); mo.className = 'cond-tag auto'; mo.textContent = _cz2; mo.title = 'Automático: Vitalidade a zero';
+      mo.onclick = function(){ window.mostrarRegraCondicao(_cz2); };
       container.appendChild(mo);
     }
     var les = membrosLesionados();
@@ -12028,25 +12030,32 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
 </script>
 
 <style>
+:root{--vamp-red:#8b1a1a} body.tema-escuro{--vamp-red:#c0565b}
 /* ===== Caminho Secreto: Vampirismo (comando secreto "vampiro") ===== */
-.vamp-bloco{margin:10px 0 4px;border:1px solid var(--op-red,#8b1a1a);background:var(--card-bg);padding:8px 10px 10px;position:relative}
-.vamp-cab{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font:900 11px 'Inter',sans-serif;letter-spacing:2px;color:var(--op-red,#8b1a1a)}
+.vamp-bloco{margin:10px 0 4px;border:1px solid var(--vamp-red);background:var(--card-bg);padding:8px 10px 10px;position:relative}
+.vamp-cab{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font:900 11px 'Inter',sans-serif;letter-spacing:2px;color:var(--vamp-red)}
 .vamp-cab .vamp-fase{font:700 15px 'Special Elite',monospace;letter-spacing:1px;color:var(--op-ink)}
 .vamp-cab .vamp-vit{margin-left:auto;font:700 10px 'Inter',sans-serif;letter-spacing:1px;color:var(--cor-geral)}
 .vamp-linha{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:7px;font:700 10px 'Inter',sans-serif;letter-spacing:1px;color:var(--cor-geral)}
 .vamp-linha b{font:700 13px 'Special Elite',monospace;color:var(--op-ink);letter-spacing:0}
 .vamp-fome{display:inline-flex;gap:4px;vertical-align:middle;margin-left:4px}
-.vamp-gota{width:13px;height:13px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:1.5px solid var(--op-red,#8b1a1a);background:transparent;cursor:pointer;padding:0}
-.vamp-gota.on{background:var(--op-red,#8b1a1a)}
-.vamp-btn{background:transparent;border:1px solid var(--op-red,#8b1a1a);color:var(--op-red,#8b1a1a);font:900 10px 'Inter',sans-serif;letter-spacing:1px;padding:4px 8px;cursor:pointer}
-.vamp-btn:hover{background:var(--op-red,#8b1a1a);color:var(--bg-paper)}
-.vamp-alerta{margin-top:7px;padding:5px 8px;border-left:3px solid var(--op-red,#8b1a1a);font:700 11px 'Inter',sans-serif;color:var(--op-red,#8b1a1a)}
+.vamp-gota{width:13px;height:13px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:1.5px solid var(--vamp-red);background:transparent;cursor:pointer;padding:0}
+.vamp-gota.on{background:var(--vamp-red)}
+.vamp-btn{background:transparent;border:1px solid var(--vamp-red);color:var(--vamp-red);font:900 10px 'Inter',sans-serif;letter-spacing:1px;padding:4px 8px;cursor:pointer}
+.vamp-btn:hover{background:var(--vamp-red);color:var(--bg-paper)}
+.vamp-alerta{margin-top:7px;padding:5px 8px;border-left:3px solid var(--vamp-red);font:700 11px 'Inter',sans-serif;color:var(--vamp-red)}
 .vamp-msg{margin-top:6px;font:italic 12px 'Courier Prime',monospace;color:var(--op-ink)}
 .vamp-msg:empty{display:none}
 .vamp-regras{margin-top:7px;font:12px 'Courier Prime',monospace;color:var(--op-ink)}
 .vamp-regras summary{cursor:pointer;font:900 10px 'Inter',sans-serif;letter-spacing:1.5px;color:var(--cor-geral)}
 .vamp-regras ul{margin:6px 0 0 16px;padding:0}
 .vamp-regras li{margin:2px 0}
+
+/* tema leve do vampiro (o Hexatombe, se ativo, prevalece) */
+body.tema-vampiro:not(.tema-hexatombe):not(.tema-escuro){--op-ink:#221213;--card-border:rgba(110,10,16,.22);--cris-purple:#6b0f14;--cor-fixo:#6b0f14;--sigilo-ring:#5a1418;--cor-geral:#6e5555}
+body.tema-vampiro.tema-escuro:not(.tema-hexatombe){--bg-paper:#170f0f;--op-ink:#ddd0d0;--card-border:rgba(170,50,50,.16);--cris-purple:#9a2a30;--cor-fixo:#9a2a30;--sigilo-ring:#8a3a3a;--cor-geral:#9a8585;background-image:radial-gradient(circle at center,#1c1010 0%,#060202 100%)!important}
+body.tema-vampiro:not(.tema-hexatombe) .grid-container{box-shadow:inset 0 0 140px rgba(100,0,8,.16)!important}
+body.tema-vampiro:not(.tema-hexatombe) #zero-vida span{color:var(--cris-purple)!important}
 </style>
 <script>
 (function () {
@@ -12064,6 +12073,8 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
     window.renderVampiro = function (d) {
         ultimo = d || {};
         const el = document.getElementById('vamp-bloco'); if (!el) return;
+        document.body.classList.toggle('tema-vampiro', !!isVampiro);
+        ajustarZeroVida();
         if (!isVampiro) { el.style.display = 'none'; el.innerHTML = ''; return; }
         const nex = parseInt(d.nex) || 0, f = faseDe(nex);
         const fome = Math.max(0, Math.min(5, parseInt(d.vampFome) || 0));
@@ -12079,7 +12090,7 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
             <div class="vamp-linha">
                 <span>FOME <span class="vamp-fome">${[1, 2, 3, 4, 5].map(i => `<button type="button" class="vamp-gota${i <= fome ? ' on' : ''}" title="Fome ${i}" onclick="window.vampFome(${i})"></button>`).join('')}</span>${fome ? ` <b>−${fome}</b> <small>em testes sociais e de Vontade</small>` : ''}</span>
                 <span>RD MENTAL <b>${f.rd}</b></span>
-                <button type="button" class="vamp-btn" onclick="window.vampRegenerar()" title="Ação de Movimento: gasta 1 grau de Fome e cura ${f.dado} PV">REGENERAR ${f.dado}</button>
+                <button type="button" class="vamp-btn" onclick="window.vampRegenerar()" title="Ação de Movimento: gasta 1 grau de Fome. Role ${f.dado} e some à Vitalidade.">REGENERAR (${f.dado})</button>
             </div>
             ${alerta ? `<div class="vamp-alerta">${alerta}</div>` : ''}
             <div class="vamp-msg" id="vamp-msg">${msg}</div>
@@ -12105,15 +12116,25 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
         const box = document.getElementById('vamp-msg');
         const fome = parseInt(ultimo.vampFome) || 0;
         if (fome >= 5) { if (box) box.textContent = 'Fome no limite: não há sangue para gastar.'; return; }
-        const f = faseDe(parseInt(ultimo.nex) || 0), cura = rolar(f.dado);
-        const va = document.getElementById('vida-atual'), vm = document.getElementById('vida-max');
-        const antes = parseInt(va.value) || 0, max = parseInt(vm.value) || antes;
-        va.value = Math.min(max, antes + cura);
-        try { atualizarStatusVisual('vida'); } catch (e) {}
-        try { salvarFicha(); } catch (e) {}
+        const f = faseDe(parseInt(ultimo.nex) || 0);
         try { await db.collection('fichas').doc(atual).update({ vampFome: fome + 1 }); } catch (e) { console.warn(e); }
-        if (box) box.textContent = `Regenerou ${cura} PV (${f.dado}). Fome +1.`;
+        if (box) box.textContent = `Fome +1. Role ${f.dado} e some à Vitalidade.`;
     };
+
+    // PV 0: o vampiro não entra em Morrendo, entra em Torpor (só o sol mata)
+    window.__condZero = () => (typeof isVampiro !== 'undefined' && isVampiro) ? 'Torpor' : 'Morrendo';
+    function ajustarZeroVida() {
+        const z = document.getElementById('zero-vida'); if (!z) return;
+        const sp = z.querySelector('span'), bt = z.querySelector('button');
+        if (!sp || !bt) return;
+        if (!z.dataset.orig) z.dataset.orig = JSON.stringify([sp.textContent, bt.textContent]);
+        const [t0, b0] = JSON.parse(z.dataset.orig);
+        if (isVampiro) {
+            const f = faseDe(parseInt(ultimo.nex) || 0);
+            sp.textContent = 'TORPOR'; bt.textContent = 'SAIR DO TORPOR';
+            bt.title = `Caído e imóvel: ${f.torpor}. Só o sol mata. Ao sair, volta com 1 PV.`;
+        } else { sp.textContent = t0; bt.textContent = b0; bt.removeAttribute('title'); }
+    }
 
     // O vampiro não escolhe: cada marco novo é uma transcendência automática (1d3 de Lucidez Máxima)
     let aberto = false;
