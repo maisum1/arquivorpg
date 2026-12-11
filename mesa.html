@@ -2055,8 +2055,8 @@
             <div class="med-num"><span>NA FICHA<b>${esc(raw.nex || '—')}</b></span><span>MEDIDOR<b>${fmtPct(i.ex)}</b></span></div>
             <div class="med-barra" title="Até o próximo marco (${prox}%)"><i style="width:${pctBarra}%"></i></div>
             ${i.pronto ? `<button type="button" class="med-revelar" data-med="revelar">⬆ Revelar o marco de ${i.marco}% na ficha</button>` : ''}
-            <div class="med-btns">${[-1, -0.1, 0.1, 0.5, 1, 5].map(v => `<button type="button" data-med="somar" data-v="${v}">${v > 0 ? '+' : '−'}${String(Math.abs(v)).replace('.', ',')}</button>`).join('')}</div>
-            <div class="med-linha"><input type="number" step="0.1" id="med-valor" placeholder="%"><button type="button" data-med="somar-campo">Somar</button></div>
+            <div class="med-btns">${[-1, 1, 2, 4, 5, 10].map(v => `<button type="button" data-med="somar" data-v="${v}">${v > 0 ? '+' : '−'}${Math.abs(v)}</button>`).join('')}</div>
+            <div class="med-linha"><input type="number" step="1" id="med-valor" placeholder="%"><button type="button" data-med="somar-campo">Somar</button></div>
             <div class="med-sep"></div>
             <button type="button" class="med-vamp-tg${i.vamp ? ' on' : ''}" data-med="vampiro">🦇 Vampirismo: ${i.vamp ? 'ligado' : 'desligado'}</button>`;
         if (i.vamp) {
@@ -2079,7 +2079,7 @@
         const somar = v => { const novo = Math.max(0, Math.min(100, i.ex + v)); medSalvar({ expExata: Math.round(novo * 10000) / 10000 }); };
         if (a === 'fechar') fecharMedidor();
         else if (a === 'somar') somar(parseFloat(b.dataset.v));
-        else if (a === 'somar-campo') { const v = parseFloat(String($('med-valor').value).replace(',', '.')); if (!isNaN(v) && v) somar(v); }
+        else if (a === 'somar-campo') { const v = parseInt($('med-valor').value, 10); if (!isNaN(v) && v) somar(v); }
         else if (a === 'revelar') medSalvar({ nex: i.marco + '%' }, `Marco de ${i.marco}% revelado na ficha.`);
         else if (a === 'vampiro') medSalvar({ vampiro: !i.vamp }, i.vamp ? 'Vampirismo desligado.' : '🦇 Vampirismo ligado nesta ficha.');
         else if (a === 'morte' || a === 'gula') {
