@@ -2264,7 +2264,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         </div>
         <div style="margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px dotted var(--card-border);">
             <strong style="color: var(--op-ink); font-size: 13px; font-family: 'Crimson Text', serif; display: block;">4. PONTOS DE PERÍCIA</strong>
-            <p style="margin: 0; font-size: 11px; color: var(--cor-geral); font-family: 'Inter', sans-serif;">Sua reserva total de pontos é: <code>10 + (4 × SAG) + (2 × VON)</code>.<br>• Grau I (Iniciante, +1) custa <strong>1 Ponto</strong>.<br>• Grau II (Amador, +2) custa <strong>3 Pontos</strong> (limite inicial por perícia).<br>• <strong>Graus de Treinamento</strong> (no contador, ao lado dos pontos): o que a persona ganha ou perde ao evoluir. Depois que os pontos de criação acabam, cada grau mexido numa perícia sai daqui (1 por grau).</p>
+            <p style="margin: 0; font-size: 11px; color: var(--cor-geral); font-family: 'Inter', sans-serif;">Sua reserva total de pontos é: <code>10 + (4 × SAG) + (2 × VON)</code>.<br>• Grau I (Iniciante, +1) custa <strong>1 Ponto</strong>.<br>• Grau II (Amador, +2) custa <strong>3 Pontos</strong> (limite inicial por perícia).<br>• <strong>Aumentos de Perícia</strong> (no contador, ao lado dos pontos): cada um sobe 1 Grau numa perícia; vêm da idade, do Mestre ou de 1 PT. Depois que os pontos de criação acabam, cada Grau que você sobe sai daqui.</p>
         </div>
          <div style="margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px dotted var(--card-border);">
             <strong style="color: var(--op-ink); font-size: 13px; font-family: 'Crimson Text', serif; display: block;">5. FINALIZAÇÃO</strong>
@@ -2570,6 +2570,8 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
             <div class="stat-box"><label>DESLOCAMENTO</label><input type="text" id="deslocamento-personagem" onchange="salvarFicha()" value="9 m" style="font-size: 16px;"></div>
         </div>
 
+        <div class="vamp-bloco" id="vamp-bloco" style="display:none"></div>
+
         <div class="status-container">
             <div class="status-header-container">
                 <div class="status-header" style="text-align: center; width: 100%;">VITALIDADE</div>
@@ -2694,8 +2696,8 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
             <span style="font-size: 13px; font-weight: bold; color: var(--op-ink);">PERÍCIAS:</span>
             <span style="font-size: 14px; font-weight: bold; color: var(--op-ink);">PONTOS: <span id="pts-restantes">0</span> / <span id="pts-total">0</span></span>
-            <button type="button" id="btn-acertar-excesso" class="pt-acertar" onclick="window.acertarExcessoPericias()" title="Ficha que evoluiu antes deste contador: transforma o que passou do orçamento de criação em Graus de Treinamento já usados">ACERTAR</button>
-            <span class="pt-ctl" title="Graus de Treinamento (só perícias): +1 quando ganha um grau, −1 quando perde. Depois que os pontos de criação zeram, cada grau mexido numa perícia sai daqui (1 por grau)."><span class="pt-lbl">GRAUS DE TREINAMENTO</span><b id="gt-restantes" class="gt-rest">0</b><span class="pt-sep">/</span><button type="button" class="pt-b" onclick="window.ajustarGT(-1)">−</button><b id="gt-total">0</b><button type="button" class="pt-b" onclick="window.ajustarGT(1)">+</button></span>
+            <button type="button" id="btn-acertar-excesso" class="pt-acertar" onclick="window.acertarExcessoPericias()" title="Ficha que evoluiu antes deste contador: transforma o que passou do orçamento de criação em Aumentos de Perícia já usados">ACERTAR</button>
+            <span class="pt-ctl" title="Aumentos de Perícia: cada um sobe 1 Grau numa perícia. +1 quando ganha um (idade, Mestre ou 1 PT), −1 quando perde. Depois que os pontos de criação zeram, cada Grau que você sobe numa perícia gasta 1 daqui."><span class="pt-lbl">AUMENTOS DE PERÍCIA</span><b id="gt-restantes" class="gt-rest">0</b><span class="pt-sep">/</span><button type="button" class="pt-b" onclick="window.ajustarGT(-1)">−</button><b id="gt-total">0</b><button type="button" class="pt-b" onclick="window.ajustarGT(1)">+</button></span>
             <span style="font-size: 10px; color: var(--cor-geral); font-family: 'Inter', sans-serif;">(Grau I = 1 pt · Grau II = 3 pts · acima: +1 por grau)</span>
         </div>
         <div style="display: flex; gap: 8px;">
@@ -3170,6 +3172,8 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
     function checarChamado(d) {
         chamadoDados = d;
         renderTrilhaChamados(d);
+        try { window.renderVampiro && window.renderVampiro(d); } catch (e) {}
+        if (isVampiro) { try { window.vampTranscender && window.vampTranscender(d); } catch (e) {} return; }   // o vampiro não escolhe: sempre transcende
         if (!(isRevelado || globalRevelado)) return;                        // só quando a exposição está revelada ao jogador
         const cu = auth.currentUser; if (!cu || d.dono !== cu.uid) return;   // só para quem é o dono da ficha
         const nex = parseInt(d.nex) || 0;
@@ -3599,7 +3603,7 @@ let filtroSubAtualAtaques = 'Todos';
     let membrosEstado = { cabeca: 'normal', 'braco-dir': 'normal', torso: 'normal', 'braco-esq': 'normal', 'perna-dir': 'normal', 'perna-esq': 'normal' };
     window.valPressaoAtaques = 0; window.valPressaoInventario = 0;
     
-    let isRevelado = false; let isHexatombe = false; let isExtremos = false; let isRestricao = false; let isChamado = false;
+    let isRevelado = false; let isHexatombe = false; let isExtremos = false; let isRestricao = false; let isChamado = false; let isVampiro = false;
     let globalRevelado = false; let globalHexatombe = false; let globalExtremos = false; let globalRestricao = false; let globalChamado = false; let globaisOk = false;
     let prevHexatombeFinal = false; let unsubRit, unsubPod, unsubHab, unsubInv, unsubAtq;
     window.__hexBaseline = null; window.__hexSubtractions = { vida: 0, san: 0, pe: 0 };
@@ -3608,8 +3612,8 @@ let filtroSubAtualAtaques = 'Todos';
 
     db.collection("configuracoes").doc("globais").onSnapshot(doc => { globaisOk = true; if(!doc.exists) aplicarSegredosUI(); if(doc.exists) { const data = doc.data(); globalRevelado = data.revelado || false; globalHexatombe = data.hexatombe || false; globalExtremos = data.extremos || false; globalRestricao = data.restricao || false; globalChamado = data.chamado || false; aplicarSegredosUI(); } });
 
-    let cheatCode = ""; document.addEventListener('keydown', (e) => { const a = document.activeElement; if (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT') return; cheatCode += e.key.toLowerCase(); cheatCode = cheatCode.slice(-20); if (cheatCode.includes("despertar")) { ativarSegredo('revelado'); cheatCode = ""; } if (cheatCode.includes("hexatombe")) { ativarSegredo('hexatombe'); cheatCode = ""; } if (cheatCode.includes("apoteose")) { ativarSegredo('extremos'); cheatCode = ""; } if (cheatCode.includes("restricao")) { ativarSegredo('restricao'); cheatCode = ""; } if (cheatCode.includes("chamado")) { ativarSegredo('chamado'); cheatCode = ""; } });
-    function verificarCheat() { const c = document.getElementById('input-cheat').value.toLowerCase().trim(); if (c === "despertar") ativarSegredo('revelado'); else if (c === "hexatombe") ativarSegredo('hexatombe'); else if (c === "apoteose") ativarSegredo('extremos'); else if (c === "restricao") ativarSegredo('restricao'); else if (c === "chamado") ativarSegredo('chamado'); else alert("Comando não reconhecido."); document.getElementById('input-cheat').value = ""; toggleElem('modal-config'); }
+    let cheatCode = ""; document.addEventListener('keydown', (e) => { const a = document.activeElement; if (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT') return; cheatCode += e.key.toLowerCase(); cheatCode = cheatCode.slice(-20); if (cheatCode.includes("despertar")) { ativarSegredo('revelado'); cheatCode = ""; } if (cheatCode.includes("hexatombe")) { ativarSegredo('hexatombe'); cheatCode = ""; } if (cheatCode.includes("apoteose")) { ativarSegredo('extremos'); cheatCode = ""; } if (cheatCode.includes("restricao")) { ativarSegredo('restricao'); cheatCode = ""; } if (cheatCode.includes("chamado")) { ativarSegredo('chamado'); cheatCode = ""; } if (cheatCode.includes("vampiro")) { ativarSegredo('vampiro'); cheatCode = ""; } });
+    function verificarCheat() { const c = document.getElementById('input-cheat').value.toLowerCase().trim(); if (c === "despertar") ativarSegredo('revelado'); else if (c === "hexatombe") ativarSegredo('hexatombe'); else if (c === "apoteose") ativarSegredo('extremos'); else if (c === "restricao") ativarSegredo('restricao'); else if (c === "chamado") ativarSegredo('chamado'); else if (c === "vampiro") ativarSegredo('vampiro'); else alert("Comando não reconhecido."); document.getElementById('input-cheat').value = ""; toggleElem('modal-config'); }
 
     function ativarSegredo(campo) { 
         document.body.classList.add('shake'); 
@@ -3626,6 +3630,7 @@ let filtroSubAtualAtaques = 'Todos';
                 if(campo === 'hexatombe') { isHexatombe = !valAtual; updates.hexatombe = isHexatombe; } 
                 if(campo === 'restricao') { isRestricao = !valAtual; updates.restricao = isRestricao; } 
                 if(campo === 'chamado') { isChamado = !valAtual; updates.chamado = isChamado; } 
+                if(campo === 'vampiro') { isVampiro = !valAtual; updates.vampiro = isVampiro; } 
                 await db.collection("fichas").doc(atual).update(updates); 
                 aplicarSegredosUI(); 
             } catch(err) {
@@ -4079,7 +4084,7 @@ let filtroSubAtualAtaques = 'Todos';
             if(!d_raw) { window.isCarregandoFicha = false; return; }
             
             const dD = d_raw.dono; if (auth.currentUser && dD !== auth.currentUser.uid) document.getElementById('btn-assumir-posse').style.display = 'block'; else document.getElementById('btn-assumir-posse').style.display = 'none';
-            isRevelado = d_raw.revelado || false; isHexatombe = d_raw.hexatombe || false; isExtremos = d_raw.extremos || false; isRestricao = d_raw.restricao || false; isChamado = d_raw.chamado || false;
+            isRevelado = d_raw.revelado || false; isHexatombe = d_raw.hexatombe || false; isExtremos = d_raw.extremos || false; isRestricao = d_raw.restricao || false; isChamado = d_raw.chamado || false; isVampiro = d_raw.vampiro || false;
             const hF = isHexatombe || globalHexatombe; let d = d_raw;
             if (hF && d_raw.hexatombe_data) { d = { ...d_raw, ...d_raw.hexatombe_data }; d.agi = d_raw.agi; d.for = d_raw.for; d.sag = d_raw.sag; d.von = d_raw.von; d.vig = d_raw.vig; d.origem = d_raw.origem; d.nivelCredito = d_raw.nivelCredito; d.fundoGastos = d_raw.fundoGastos; d.dinheiroEspecie = d_raw.dinheiroEspecie; d.patrimonioRecursos = d_raw.patrimonioRecursos; }
             if (hF && d_raw.hexatombe_data) { window.__hexBaseline = d_raw.hexatombe_data.hexatombe_current_original || window.__hexBaseline; window.__hexSubtractions = d_raw.hexatombe_data.hexatombe_subtractions || window.__hexSubtractions; window.__hexResourceTracker = { vida: parseInt(d_raw.hexatombe_data.vidaAtual) || 0, san: parseInt(d_raw.hexatombe_data.sanAtual) || 0, pe: parseInt(d_raw.hexatombe_data.peAtual) || 0 }; }
@@ -4330,7 +4335,7 @@ let filtroSubAtualAtaques = 'Todos';
             choqueAtivo: window.isChoqueActive, choqueNivel: chR,
             exaustaoAtiva: window.isExaustaoActive, exaustaoNivel: exR,
             
-            revelado: isRevelado, hexatombe: isHexatombe, extremos: isExtremos, restricao: isRestricao, chamado: isChamado,
+            revelado: isRevelado, hexatombe: isHexatombe, extremos: isExtremos, restricao: isRestricao, chamado: isChamado, vampiro: isVampiro,
             nivelCredito: valNC, nivelCreditoNome: valNC === 9 ? (document.getElementById('nivel-credito-nome').value || '') : '', fundoGastos: document.getElementById('fundo-gastos').value, dinheiroEspecie: document.getElementById('dinheiro-especie').value, patrimonioRecursos: document.getElementById('patrimonio-recursos').value,
             campanhaId: document.getElementById('campanhaId-config').value
         };
@@ -4868,18 +4873,26 @@ let filtroSubAtualAtaques = 'Todos';
         box.innerHTML = marcasDaFaixa(f).map(k => {
             const t = templatesTracos[k], nm = nomeMarca(t.nome), on = tem.has(nm.toLowerCase());
             return `<button type="button" class="marca-op${on ? ' on' : ''}" onclick="alternarMarcaIdade('${k}')" title="${on ? 'Clique para remover' : 'Clique para escolher'}"><b>${on ? '✓ ' : ''}${nm}</b><small>${String(t.descricao || '').replace(/</g, '&lt;')}</small></button>`;
-        }).join('') + `<p class="marcas-nota">${!f.limite ? '' : f.obrigatoria ? `${f.rotulo}: as ${f.limite} são obrigatórias nessa idade.` : `${f.rotulo}: escolha até ${f.limite} (opcional — em troca do +1 grau${f.limite > 1 ? ' e do talento extra' : ''}).`}</p>`;
+        }).join('') + `<p class="marcas-nota">${!f.limite ? '' : f.obrigatoria ? `${f.rotulo}: as ${f.limite} são obrigatórias nessa idade.` : `${f.rotulo}: escolha ${f.limite > 1 ? 'as ' + f.limite : '1'} (opcional — em troca do +1 Aumento de Perícia, somado sozinho na aba Perícias${f.limite > 1 ? ', e do talento extra' : ''}).`}</p>`;
     }
     window.alternarMarcaIdade = async function(k) {
         if (SO_LEITURA_MARCAS) return;
         const t = templatesTracos[k]; if (!t) return;
         const nm = nomeMarca(t.nome), ja = (window.__marcasIdade || []).find(m => m.nome.toLowerCase() === nm.toLowerCase());
         const p = (isHexatombe || globalHexatombe) ? "hexa_habilidades" : "habilidades";
-        if (ja) { if (confirm(`Remover a marca "${nm}"?`)) await db.collection("fichas").doc(atual).collection(p).doc(ja.id).delete(); return; }
+        if (ja) {
+            if (!confirm(`Remover a marca "${nm}"?`)) return;
+            await db.collection("fichas").doc(atual).collection(p).doc(ja.id).delete();
+            try { const f0 = faixaIdade(), v0 = new Set(marcasDaFaixa(f0).map(x => nomeMarca(templatesTracos[x].nome).toLowerCase()));
+                  const q0 = (window.__marcasIdade || []).filter(m => m.id !== ja.id && v0.has(m.nome.toLowerCase())).length;
+                  if (f0.limite && !f0.obrigatoria && window.sincronizarGTIdade) window.sincronizarGTIdade(q0 >= f0.limite); } catch (e) {}
+            return;
+        }
         const f = faixaIdade(), validas = new Set(marcasDaFaixa(f).map(x => nomeMarca(templatesTracos[x].nome).toLowerCase()));
         const qtd = (window.__marcasIdade || []).filter(m => validas.has(m.nome.toLowerCase())).length;
         if (f.limite && !f.obrigatoria && qtd >= f.limite && !confirm(`${f.rotulo} tem ${f.limite} marca(s) da idade. Adicionar mais uma mesmo assim (só com permissão do mestre)?`)) return;
         await aplicarTemplate('habilidades', k);
+        if (f.limite && !f.obrigatoria && window.sincronizarGTIdade) window.sincronizarGTIdade(qtd + 1 >= f.limite);   // completou as marcas: +1 Grau de Treinamento
     };
     document.addEventListener('input', e => { if (e.target && e.target.id === 'idade-personagem') atualizarSecaoMarcas(); });
 
@@ -11115,9 +11128,9 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
       + '<span class="cot-cont">Dias treinados <button type="button" data-cot="treinos:-1">−</button><b id="cot-treinos">0</b><button type="button" data-cot="treinos:1">+</button></span>'
       + '<span class="cot-st" id="cot-st">—</span>'
       + '<button type="button" class="cris-btn cot-zerar" style="padding:4px 8px; font-size:10px;" title="Nova campanha: zera a contagem">⟲</button></div>'
-      + '<div class="cot-box cot-pt so-edicao" title="Pontos de Treinamento (PT): separados dos Graus de Treinamento das perícias. Ganhe e gaste no modo de edição.">'
+      + '<div class="cot-box cot-pt so-edicao" title="Pontos de Treinamento (PT): separados dos Aumentos de Perícia. Ganhe e gaste no modo de edição.">'
       + '<span class="cot-cont">Pontos de Treinamento <button type="button" class="so-edicao" data-pt="-1">−</button><b id="pt-num">0</b><button type="button" class="so-edicao" data-pt="1">+</button></span>'
-      + '<span class="cot-st cot-legenda">1 PT = +1 Grau de Treinamento · 3 PT = +1 Habilidade · 7 PT = Redistribuição</span></div>';
+      + '<span class="cot-st cot-legenda">1 PT = +1 Aumento de Perícia · 3 PT = +1 Habilidade · 7 PT = Redistribuição</span></div>';
     var ref = document.getElementById('sec-marcas-idade');
     tr.insertBefore(c, ref || null);
     c.addEventListener('click', function(ev){
@@ -11446,7 +11459,7 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
                 <dt>Treinamento cotidiano</dt><dd>Treinou em pelo menos metade dos dias da campanha: +1 PT ao final.</dd>
             </dl>
             <table><tr><th>PT</th><th>Compra</th></tr>
-                <tr><td>1</td><td>+1 grau de treinamento</td></tr>
+                <tr><td>1</td><td>+1 Aumento de Perícia (sobe 1 Grau)</td></tr>
                 <tr><td>3</td><td>+1 Habilidade (Talento)</td></tr>
                 <tr><td>7</td><td>Redistribuição: move 1 ponto de um Atributo para outro (entre −2 e +3)</td></tr></table>
         </div>
@@ -11683,7 +11696,7 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
     selsTreino().forEach(function(s){
       var g = parseInt(GT_MAP[s.id]) || 0;
       s.classList.toggle('tem-gt', !!g);
-      if (g) s.title = 'Inclui ' + fmtGT(g) + ' Grau(s) de Treinamento'; else if (s.title && /Grau\(s\) de Treinamento/.test(s.title)) s.removeAttribute('title');
+      if (g) s.title = 'Inclui ' + fmtGT(g) + ' Aumento(s) de Perícia'; else if (s.title && /Aumento\(s\) de Perícia/.test(s.title)) s.removeAttribute('title');
     });
   }
   if (typeof calcOrig === 'function') {
@@ -11697,12 +11710,15 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
       if (gT) gT.innerText = fmtGT(GT_TOTAL);
       var ac = $('btn-acertar-excesso'); if (ac) ac.classList.toggle('on', x.rest < 0 && CRIACAO_OK);
       var ban = $('banner-criacao-pericias');
-      if (ban) { ban.classList.toggle('excedeu', x.rest < 0 || gr < 0); ban.title = x.rest < 0 ? 'Gastou ' + (-x.rest) + ' ponto(s) de criação a mais' : gr < 0 ? 'Usou ' + (-gr) + ' Grau(s) de Treinamento a mais do que tem' : ''; }
+      if (ban) { ban.classList.toggle('excedeu', x.rest < 0 || gr < 0); ban.title = x.rest < 0 ? 'Gastou ' + (-x.rest) + ' ponto(s) de criação a mais' : gr < 0 ? 'Usou ' + (-gr) + ' Aumento(s) de Perícia a mais do que tem' : ''; }
       pintarGTnasPericias();
     };
   }
   function salvarGT(){ var m = {}; for (var k in GT_MAP) if (parseInt(GT_MAP[k])) m[k] = parseInt(GT_MAP[k]); GT_MAP = m; gravar({ grausTreinoPericias: m, grausTreino: GT_TOTAL }); }
   window.ajustarGT = function(d){ if (RO) return; GT_TOTAL += d; salvarGT(); window.calcularPontosPericias && window.calcularPontosPericias(); };
+  // Maduro/Idoso: escolher as Marcas da Idade dá +1 Grau de Treinamento (livro, pág. 9). gtIdade guarda se ele já foi somado.
+  var GT_IDADE = 0;
+  window.sincronizarGTIdade = function(ganho){ if (RO) return; ganho = ganho ? 1 : 0; if (ganho === GT_IDADE) return; GT_TOTAL += ganho - GT_IDADE; GT_IDADE = ganho; gravar({ grausTreino: GT_TOTAL, gtIdade: GT_IDADE }); window.calcularPontosPericias && window.calcularPontosPericias(); };
   // perícia alterada: decide, grau a grau, se sai dos pontos de criação ou vira Grau de Treinamento
   function rotear(s, a, b){
     var g = parseInt(GT_MAP[s.id]) || 0, passo = b > a ? 1 : -1, v = a;
@@ -11737,7 +11753,7 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
     }
     if (!conv) return;
     GT_TOTAL += conv; salvarGT(); window.calcularPontosPericias();
-    alert(conv + ' grau(s) acima do orçamento de criação passaram a contar como Graus de Treinamento já usados.');
+    alert(conv + ' grau(s) acima do orçamento de criação passaram a contar como Aumentos de Perícia já usados.');
   };
   var resetOrig = window.resetarPericias;
   if (typeof resetOrig === 'function') window.resetarPericias = function(){ resetOrig.apply(this, arguments); if (selsTreino().every(function(s){ return !(parseInt(s.value) || 0); })) { GT_MAP = {}; salvarGT(); window.calcularPontosPericias(); } };
@@ -11921,6 +11937,7 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
     if (GT_MAP['treino-Ciências' + ' Ocultas'] !== undefined && GT_MAP['treino-Esoterismo'] === undefined) { GT_MAP = Object.assign({}, GT_MAP); GT_MAP['treino-Esoterismo'] = GT_MAP['treino-Ciências' + ' Ocultas']; delete GT_MAP['treino-Ciências' + ' Ocultas']; }
     if (d.grausTreino === undefined && parseInt(d.ptTreino)) { GT_TOTAL = parseInt(d.ptTreino) || 0; gravar({ grausTreino: GT_TOTAL }); }   // o "+PT" antigo era isto
     else GT_TOTAL = parseInt(d.grausTreino) || 0;
+    GT_IDADE = parseInt(d.gtIdade) || 0;
     if (window.isModoCriacaoAtivo && window.calcularPontosPericias) window.calcularPontosPericias();
     var rd = $('rd-personagem'); if (rd && document.activeElement !== rd) rd.value = d.resistenciaDano || '';
     if (Array.isArray(d.lembretes)) { LEMB = d.lembretes.filter(function(x){ return x && x.nome; }).map(function(x){ return { tipo: x.tipo || 'Outro', nome: String(x.nome) }; }); renderLemb(); }
@@ -12007,6 +12024,124 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
 
     function iniciar() { instalarBotaoPericia(); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
+})();
+</script>
+
+<style>
+/* ===== Caminho Secreto: Vampirismo (comando secreto "vampiro") ===== */
+.vamp-bloco{margin:10px 0 4px;border:1px solid var(--op-red,#8b1a1a);background:var(--card-bg);padding:8px 10px 10px;position:relative}
+.vamp-cab{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font:900 11px 'Inter',sans-serif;letter-spacing:2px;color:var(--op-red,#8b1a1a)}
+.vamp-cab .vamp-fase{font:700 15px 'Special Elite',monospace;letter-spacing:1px;color:var(--op-ink)}
+.vamp-cab .vamp-vit{margin-left:auto;font:700 10px 'Inter',sans-serif;letter-spacing:1px;color:var(--cor-geral)}
+.vamp-linha{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:7px;font:700 10px 'Inter',sans-serif;letter-spacing:1px;color:var(--cor-geral)}
+.vamp-linha b{font:700 13px 'Special Elite',monospace;color:var(--op-ink);letter-spacing:0}
+.vamp-fome{display:inline-flex;gap:4px;vertical-align:middle;margin-left:4px}
+.vamp-gota{width:13px;height:13px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:1.5px solid var(--op-red,#8b1a1a);background:transparent;cursor:pointer;padding:0}
+.vamp-gota.on{background:var(--op-red,#8b1a1a)}
+.vamp-btn{background:transparent;border:1px solid var(--op-red,#8b1a1a);color:var(--op-red,#8b1a1a);font:900 10px 'Inter',sans-serif;letter-spacing:1px;padding:4px 8px;cursor:pointer}
+.vamp-btn:hover{background:var(--op-red,#8b1a1a);color:var(--bg-paper)}
+.vamp-alerta{margin-top:7px;padding:5px 8px;border-left:3px solid var(--op-red,#8b1a1a);font:700 11px 'Inter',sans-serif;color:var(--op-red,#8b1a1a)}
+.vamp-msg{margin-top:6px;font:italic 12px 'Courier Prime',monospace;color:var(--op-ink)}
+.vamp-msg:empty{display:none}
+.vamp-regras{margin-top:7px;font:12px 'Courier Prime',monospace;color:var(--op-ink)}
+.vamp-regras summary{cursor:pointer;font:900 10px 'Inter',sans-serif;letter-spacing:1.5px;color:var(--cor-geral)}
+.vamp-regras ul{margin:6px 0 0 16px;padding:0}
+.vamp-regras li{margin:2px 0}
+</style>
+<script>
+(function () {
+    // Fases pelo marco de EXP revelado na ficha
+    const FASES = [
+        { ate: 50, nome: 'Despertar', rd: 2, fome: 'noite', dado: '1d6', torpor: 'até alguém te dar sangue', estaca: 'até tirarem a madeira', membro: 'não nasce outro; encostado no lugar com sangue em até uma noite, gruda de volta' },
+        { ate: 95, nome: 'Predador',  rd: 5, fome: 'mês',   dado: '2d6', torpor: '1d6 horas', estaca: '1d6 horas', membro: 'encostado no lugar, gruda em minutos; perdido, renasce em semanas com muito sangue' },
+        { ate: 99, nome: 'Antigo',    rd: 10, fome: 'ano',  dado: '4d6', torpor: '1d6 minutos', estaca: '1d6 minutos (o corpo expulsa a madeira)', membro: 'renasce em algumas rodadas' },
+        { ate: 999, nome: 'Calamidade', rd: 10, fome: 'ano', dado: '4d6', torpor: '1d6 minutos', estaca: '1d6 minutos (o corpo expulsa a madeira)', membro: 'renasce em algumas rodadas' }
+    ];
+    const faseDe = nex => FASES.find(f => nex < f.ate);
+    const rolar = expr => { const [q, f] = expr.split('d').map(Number); let t = 0; for (let i = 0; i < q; i++) t += 1 + Math.floor(Math.random() * f); return t; };
+    let ultimo = {};
+
+    window.renderVampiro = function (d) {
+        ultimo = d || {};
+        const el = document.getElementById('vamp-bloco'); if (!el) return;
+        if (!isVampiro) { el.style.display = 'none'; el.innerHTML = ''; return; }
+        const nex = parseInt(d.nex) || 0, f = faseDe(nex);
+        const fome = Math.max(0, Math.min(5, parseInt(d.vampFome) || 0));
+        const vit = parseInt(d.vampVitimas) || 0;
+        const sanA = parseInt(d.sanAtual), sanM = parseInt(d.sanMax);
+        let alerta = '';
+        if (!isNaN(sanM) && sanM <= 0) alerta = 'PERDIDO — não sobrou nada de humano. A ficha agora é do Mestre.';
+        else if (fome >= 5 || (!isNaN(sanA) && sanA <= 0)) alerta = 'FRENESI — a Besta assume até você se alimentar. Ataca o mais próximo, sem escolher.';
+        const msg = (el.querySelector('#vamp-msg') || {}).textContent || '';
+        el.style.display = 'block';
+        el.innerHTML = `
+            <div class="vamp-cab">🦇 VAMPIRISMO <span class="vamp-fase">${f.nome}</span><span class="vamp-vit" title="Registro das suas vítimas (o Mestre anota)">VÍTIMAS ${vit}</span></div>
+            <div class="vamp-linha">
+                <span>FOME <span class="vamp-fome">${[1, 2, 3, 4, 5].map(i => `<button type="button" class="vamp-gota${i <= fome ? ' on' : ''}" title="Fome ${i}" onclick="window.vampFome(${i})"></button>`).join('')}</span>${fome ? ` <b>−${fome}</b> <small>em testes sociais e de Vontade</small>` : ''}</span>
+                <span>RD MENTAL <b>${f.rd}</b></span>
+                <button type="button" class="vamp-btn" onclick="window.vampRegenerar()" title="Ação de Movimento: gasta 1 grau de Fome e cura ${f.dado} PV">REGENERAR ${f.dado}</button>
+            </div>
+            ${alerta ? `<div class="vamp-alerta">${alerta}</div>` : ''}
+            <div class="vamp-msg" id="vamp-msg">${msg}</div>
+            <details class="vamp-regras"><summary>REGRAS DA FASE</summary><ul>
+                <li><b>Fome:</b> sobe 1 grau a cada ${f.fome} sem se alimentar. Um gole baixa 1 grau (a vítima sobrevive). Drenar zera a Fome e mata. No 5º grau: Frenesi.</li>
+                <li><b>Gula:</b> matar com a Fome em 0 custa 1 de Lucidez Máxima (ignora a RD mental).</li>
+                <li><b>RD mental:</b> subtraia ${f.rd} de toda perda de Lucidez. Cadáveres, sangue, violência e morte não custam nada. O que toca a sua humanidade, ou está acima de você, dói inteiro.</li>
+                <li><b>PV 0 → Torpor:</b> caído e imóvel, ${f.torpor}. Só o sol mata.</li>
+                <li><b>Estaca ou madeira no coração:</b> paralisa ${f.estaca}.</li>
+                <li><b>Membro arrancado:</b> ${f.membro}.</li>
+                <li><b>O Chamado:</b> o vampiro não escolhe. Ele sempre transcende, e paga 1d3 de Lucidez Máxima a cada marco.</li>
+                <li><b>Lucidez 0:</b> Frenesi. <b>Lucidez Máxima 0:</b> Perdido.</li>
+            </ul></details>`;
+    };
+
+    window.vampFome = async function (i) {
+        const atualF = parseInt(ultimo.vampFome) || 0;
+        const novo = (i === atualF) ? i - 1 : i;
+        try { await db.collection('fichas').doc(atual).update({ vampFome: Math.max(0, novo) }); } catch (e) { console.warn(e); }
+    };
+
+    window.vampRegenerar = async function () {
+        const box = document.getElementById('vamp-msg');
+        const fome = parseInt(ultimo.vampFome) || 0;
+        if (fome >= 5) { if (box) box.textContent = 'Fome no limite: não há sangue para gastar.'; return; }
+        const f = faseDe(parseInt(ultimo.nex) || 0), cura = rolar(f.dado);
+        const va = document.getElementById('vida-atual'), vm = document.getElementById('vida-max');
+        const antes = parseInt(va.value) || 0, max = parseInt(vm.value) || antes;
+        va.value = Math.min(max, antes + cura);
+        try { atualizarStatusVisual('vida'); } catch (e) {}
+        try { salvarFicha(); } catch (e) {}
+        try { await db.collection('fichas').doc(atual).update({ vampFome: fome + 1 }); } catch (e) { console.warn(e); }
+        if (box) box.textContent = `Regenerou ${cura} PV (${f.dado}). Fome +1.`;
+    };
+
+    // O vampiro não escolhe: cada marco novo é uma transcendência automática (1d3 de Lucidez Máxima)
+    let aberto = false;
+    window.vampTranscender = function (d) {
+        const cu = auth.currentUser; if (!cu || d.dono !== cu.uid || aberto) return;
+        const nex = parseInt(d.nex) || 0;
+        if (d.chamadoUltimo === undefined) { db.collection('fichas').doc(atual).update({ chamadoUltimo: nex }).catch(() => {}); return; }
+        const pend = NIVEIS_EXP.filter(l => l > d.chamadoUltimo && l <= nex && l < 100);
+        if (!pend.length) return;
+        aberto = true;
+        const up = { chamadoUltimo: nex }; let total = 0;
+        const linhas = pend.map(l => {
+            const p = 1 + Math.floor(Math.random() * 3); total += p;
+            up['chamados.' + l] = 'atendido'; up['chamadosLucidez.' + l] = p;
+            return `${l}%: ${l % 10 === 0 ? 'Ganho Grande' : 'Ganho Pequeno'} · −${p} de Lucidez Máxima`;
+        });
+        db.collection('fichas').doc(atual).update(up).catch(e => console.warn(e));
+        const ov = document.createElement('div'); ov.id = 'chamado-overlay'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+        ov.innerHTML = `<div class="chamado-card">
+            <div class="chamado-anel">🦇</div>
+            <div class="chamado-tit">O sangue transcende por você</div>
+            <div class="chamado-nivel"><small>LUCIDEZ MÁXIMA</small>−${total}</div>
+            <p class="chamado-texto">Você não escolhe. O que corre nas suas veias sempre aceita.<br>${linhas.join('<br>')}<br>Diminua a sua Lucidez Máxima na ficha e escolha os ganhos com o Mestre.</p>
+            <button class="chamado-op principal" data-r="ok">ENTENDIDO<small>a humanidade vai embora aos poucos</small></button>
+        </div>`;
+        document.body.appendChild(ov);
+        ov.querySelector('.principal').onclick = () => { ov.classList.add('saindo'); setTimeout(() => { ov.remove(); aberto = false; }, 350); };
+    };
 })();
 </script>
 
