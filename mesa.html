@@ -259,7 +259,7 @@
         .ent-exp small { font: 700 9px 'Inter', sans-serif; opacity: .65; }
         .ent-exp em { font-style: normal; color: var(--op-red, #8b1a1a); font-weight: 900; }
         .ent-exp.pronto { border: 1px solid var(--op-red, #8b1a1a); }
-        .med-pan { position: fixed; z-index: 130; right: 16px; top: 70px; width: 300px; max-width: calc(100vw - 32px); display: none; flex-direction: column; gap: 7px; padding: 10px 12px 12px; background: var(--bg-paper); border: 1px solid var(--op-ink); box-shadow: 0 8px 24px rgba(0,0,0,.35); font: 12px 'Courier Prime', monospace; color: var(--op-ink); }
+        .med-pan { position: fixed; z-index: 130; right: 16px; top: 70px; width: 320px; max-height: calc(100vh - 90px); overflow-y: auto; max-width: calc(100vw - 32px); display: none; flex-direction: column; gap: 7px; padding: 10px 12px 12px; background: var(--bg-paper); border: 1px solid var(--op-ink); box-shadow: 0 8px 24px rgba(0,0,0,.35); font: 12px 'Courier Prime', monospace; color: var(--op-ink); }
         .med-pan.on { display: flex; }
         body.tema-escuro .med-pan { background: #1d1c1a; }
         .med-cab { display: flex; align-items: center; gap: 8px; font: 900 10px 'Inter', sans-serif; letter-spacing: 1.5px; }
@@ -2009,6 +2009,108 @@
     });
 
 
+    // ===== Registro de Exposição (histórico do Mestre) — tabela de NI da Parte 3 =====
+    // Cada mudança no medidor real vira uma linha em expHistorico: { t, d, de, para, tipo, ni, col, fonte, nota }.
+    // Mesma fonte subindo de coluna ganha só a diferença.
+    window.ExpReg = window.ExpReg || (function () {
+        const TAB = { 1: [1, 1, 2, 3], 2: [2, 3, 4, 6], 3: [4, 5, 7, 10], 4: [10, 11, 12, 20], 5: [20, 30, 40, 50] };
+        const COLS = ['1 contato', '~10 contatos', '~50 contatos', 'centenas (anos)'];
+        const NI_NOMES = { 1: 'o estranho', 2: 'o inegável', 3: 'o que quebra a regra', 4: 'o que não devia estar aqui', 5: 'o que enlouquece na hora' };
+        const e = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+        const r4 = x => Math.round(x * 10000) / 10000;
+        const pct = x => (Math.round(x * 100) / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '%';
+        const hist = raw => Array.isArray(raw && raw.expHistorico) ? raw.expHistorico.filter(Boolean) : [];
+        // quanto esta fonte já deu pela tabela (maior valor de coluna já registrado para ela)
+        function jaContado(h, fonte) {
+            const f = norm(fonte); if (!f) return 0;
+            return h.filter(x => x.tipo === 'ni' && norm(x.fonte) === f).reduce((m, x) => Math.max(m, (TAB[x.ni] || [])[x.col] || 0), 0);
+        }
+        function calcular(h, fonte, ni, col) {
+            const valor = (TAB[ni] || [])[col] || 0, antes = jaContado(h, fonte);
+            return { valor, antes, ganho: Math.max(0, valor - antes) };
+        }
+        function lerForm(box) {
+            const q = s => box && box.querySelector(s);
+            return { fonte: q('.xr-fonte')?.value || '', ni: q('.xr-ni')?.value || '2', col: q('.xr-col')?.value || '0', nota: q('.xr-nota')?.value || '', aberto: !!q('.xr-hist.tudo') };
+        }
+        function htmlForm(raw, st) {
+            st = st || {}; const h = hist(raw);
+            const fontes = [...new Set(h.filter(x => x.tipo === 'ni' && x.fonte).map(x => x.fonte))];
+            const c = calcular(h, st.fonte, +(st.ni || 2), +(st.col || 0));
+            return `<div class="xr">
+                <div class="xr-tit">REGISTRAR EXPOSIÇÃO</div>
+                <input class="xr-fonte" list="xr-fontes" placeholder="Fonte (ex.: a criatura do porão)" value="${e(st.fonte)}">
+                <datalist id="xr-fontes">${fontes.map(f => `<option value="${e(f)}">`).join('')}</datalist>
+                <div class="xr-linha">
+                    <select class="xr-ni" title="Nível de Intensidade">${[1, 2, 3, 4, 5].map(n => `<option value="${n}"${+(st.ni || 2) === n ? ' selected' : ''}>NI ${n} · ${NI_NOMES[n]}</option>`).join('')}</select>
+                    <select class="xr-col" title="Quantas vezes esteve diante desta fonte">${COLS.map((n, i) => `<option value="${i}"${+(st.col || 0) === i ? ' selected' : ''}>${n}</option>`).join('')}</select>
+                </div>
+                <div class="xr-linha"><span class="xr-calc">${c.antes ? `Tabela ${c.valor}% − já contado ${c.antes}% = <b>+${c.ganho}%</b>` : `Tabela: <b>+${c.valor}%</b>`}</span><button type="button" data-xr="registrar">Registrar</button></div>
+                <input class="xr-nota" placeholder="Nota (opcional)" title="Vale também para os botões ±" value="${e(st.nota)}">
+            </div>`;
+        }
+        function linha(x, ultima) {
+            const dt = new Date(x.t || 0), quando = isNaN(dt) ? '' : dt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
+            const d = +x.d || 0, sinal = d > 0 ? '+' : d < 0 ? '−' : '';
+            const oque = x.tipo === 'ni' ? `NI ${x.ni} · ${COLS[x.col] || ''}${x.fonte ? ` · ${e(x.fonte)}` : ''}`
+                : x.tipo === 'revelar' ? `marco ${e(x.nota)} revelado` : e(x.nota || ({ manual: 'ajuste manual', morte: 'mortes', gula: 'mortes (gula)', tempo: 'tempo' })[x.tipo] || x.tipo || '');
+            const nota = x.tipo === 'ni' && x.nota ? ` <i>(${e(x.nota)})</i>` : (x.tipo === 'manual' && x.nota ? '' : '');
+            return `<li><span class="xr-q">${quando}</span><b>${x.tipo === 'revelar' ? '⬆' : sinal + pct(Math.abs(d)).replace('%', '') + '%'}</b> ${oque}${nota}<span class="xr-tot">→ ${pct(+x.para || 0)}</span>${ultima && x.tipo !== 'revelar' ? '<button type="button" data-xr="desfazer" title="Desfazer este registro">↶</button>' : ''}</li>`;
+        }
+        function htmlHist(raw, aberto) {
+            const h = hist(raw).slice().sort((a, b) => (b.t || 0) - (a.t || 0));
+            if (!h.length) return '<div class="xr-hist vazio">Nenhum registro ainda.</div>';
+            const mostra = aberto ? h : h.slice(0, 5);
+            return `<div class="xr-hist${aberto ? ' tudo' : ''}"><div class="xr-tit">HISTÓRICO</div><ul>${mostra.map((x, i) => linha(x, i === 0)).join('')}</ul>${h.length > 5 ? `<button type="button" class="xr-mais" data-xr="${aberto ? 'menos' : 'tudo'}">${aberto ? 'mostrar menos' : `ver todos (${h.length})`}</button>` : ''}</div>`;
+        }
+        function entrada(tipo, de, para, extra) { return Object.assign({ t: Date.now(), tipo, d: r4(para - de), de: r4(de), para: r4(para) }, extra || {}); }
+        // ctx: { raw(), exata(), salvar(up) }  — devolve true se tratou o clique
+        async function clique(ev, box, ctx) {
+            const b = ev.target.closest('[data-xr]'); if (!b) return false;
+            const a = b.dataset.xr, raw = ctx.raw(), h = hist(raw), ex = ctx.exata();
+            if (a === 'tudo' || a === 'menos') { const hx = box.querySelector('.xr-hist'); if (hx) hx.outerHTML = htmlHist(raw, a === 'tudo'); return true; }
+            if (a === 'registrar') {
+                const st = lerForm(box), c = calcular(h, st.fonte, +st.ni, +st.col);
+                if (!c.ganho && c.antes) { alert(`Esta fonte já deu ${c.antes}%: nesta coluna não soma nada.`); return true; }
+                const para = Math.min(100, ex + c.ganho);
+                await ctx.salvar({ expExata: r4(para), expHistorico: h.concat([entrada('ni', ex, para, { ni: +st.ni, col: +st.col, fonte: st.fonte.trim(), nota: st.nota.trim() })]) });
+                return true;
+            }
+            if (a === 'desfazer') {
+                const ult = h.slice().sort((x, y) => (y.t || 0) - (x.t || 0))[0]; if (!ult) return true;
+                if (!confirm('Desfazer o último registro de exposição?')) return true;
+                const para = Math.max(0, Math.min(100, ex - (+ult.d || 0)));
+                await ctx.salvar({ expExata: r4(para), expHistorico: h.filter(x => x !== ult) });
+                return true;
+            }
+            return false;
+        }
+        // para os outros botões (±, mortes, tempo, revelar): monta o update já com a linha do histórico
+        function comRegistro(raw, de, para, tipo, nota, outros) {
+            return Object.assign({ expExata: r4(para), expHistorico: hist(raw).concat([entrada(tipo, de, para, nota ? { nota } : {})]) }, outros || {});
+        }
+        function atualizarCalc(box, raw) {
+            const st = lerForm(box), c = calcular(hist(raw), st.fonte, +st.ni, +st.col), el = box.querySelector('.xr-calc');
+            if (el) el.innerHTML = c.antes ? `Tabela ${c.valor}% − já contado ${c.antes}% = <b>+${c.ganho}%</b>` : `Tabela: <b>+${c.valor}%</b>`;
+        }
+        const CSS = `.xr{display:flex;flex-direction:column;gap:5px;border-top:1px dotted var(--card-border);padding-top:6px}
+.xr-tit{font:900 9px 'Inter',sans-serif;letter-spacing:1.5px;color:var(--cor-geral)}
+.xr-linha{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.xr input,.xr select{width:100%;box-sizing:border-box;padding:3px 5px;border:1px solid var(--card-border);background:transparent;color:var(--op-ink);font:12px 'Courier Prime',monospace}
+.xr .xr-linha select{width:auto;flex:1;min-width:0}
+.xr-calc{flex:1;font:11px 'Courier Prime',monospace}
+.xr-hist{border-top:1px dotted var(--card-border);padding-top:6px;font:11px 'Courier Prime',monospace}
+.xr-hist.vazio{font-style:italic;color:var(--cor-geral)}
+.xr-hist ul{list-style:none;margin:4px 0 0;padding:0;max-height:180px;overflow-y:auto}
+.xr-hist li{display:flex;flex-wrap:wrap;gap:0 5px;align-items:baseline;padding:2px 0;border-bottom:1px dotted var(--card-border)}
+.xr-hist .xr-q{color:var(--cor-geral);font-size:10px}
+.xr-hist .xr-tot{margin-left:auto;color:var(--cor-geral)}
+.xr-hist li button{padding:0 4px!important;font-size:11px!important}
+.xr-hist .xr-mais{margin-top:4px;border:none!important;text-decoration:underline;padding:0!important;font-size:10px!important}
+.xr select option{background:var(--bg-paper);color:var(--op-ink)}`;
+        return { TAB, COLS, NI_NOMES, calcular, lerForm, htmlForm, htmlHist, clique, comRegistro, atualizarCalc, CSS, pct };
+    })();
     // ======================================================================
     // MEDIDOR DE EXP (só o Mestre vê) + Vampirismo
     // O Mestre soma frações de %; o jogador só vê o marco de 5% quando o Mestre revela.
@@ -2048,6 +2150,7 @@
     function fecharMedidor() { MED_ID = null; $('med-pan').classList.remove('on'); }
     function renderMedidor() {
         const pan = $('med-pan'); if (!MED_ID || !pan) return;
+        const xst = window.ExpReg.lerForm(pan), foco = document.activeElement && pan.contains(document.activeElement) ? document.activeElement.className : '';
         const raw = FICHAS.get(MED_ID); if (!raw) { fecharMedidor(); return; }
         const i = window.medInfo(raw), prox = Math.min(99, i.marco >= 95 ? 99 : i.marco + 5);
         const pctBarra = i.ex >= 99 ? 100 : Math.max(0, Math.min(100, (i.ex - i.marco) / (prox - i.marco) * 100));
@@ -2068,23 +2171,29 @@
                 <div class="med-linha"><input type="number" min="1" value="1" id="med-tempo"><select id="med-unid"><option value="m">meses</option><option value="a">anos</option></select><button type="button" data-med="tempo">Passar tempo</button></div>
                 <div class="med-nota">Ritmo agora (${esc(t.nome)}): +1% ${t.ano >= 1 ? 'por ano' : `a cada ${Math.round(1 / t.ano)} anos`} · +1% ${umaCada(Math.round(1 / t.morte))}.<br>⚠ Números provisórios: revisar depois do playtest.</div>`;
         }
+        h += window.ExpReg.htmlForm(raw, xst) + window.ExpReg.htmlHist(raw, xst.aberto);
         pan.innerHTML = h;
+        if (foco) { const f = pan.querySelector('.' + foco.split(' ')[0]); if (f) { f.focus(); if (f.setSelectionRange && f.value) try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} } }
     }
+    (function () { const st = document.createElement('style'); st.textContent = window.ExpReg.CSS; document.head.appendChild(st);
+        const calc = ev => { const pan = $('med-pan'); if (pan && pan.contains(ev.target) && MED_ID) window.ExpReg.atualizarCalc(pan, FICHAS.get(MED_ID) || {}); };
+        document.addEventListener('input', calc); document.addEventListener('change', calc); })();
     window.__medRender = renderMedidor;
     document.addEventListener('click', async ev => {
         const ab = ev.target.closest('[data-exp-abrir]'); if (ab) { ev.stopPropagation(); abrirMedidor(ab.dataset.expAbrir); return; }
+        if (MED_ID && ev.target.closest('#med-pan [data-xr]')) { const raw0 = FICHAS.get(MED_ID); if (raw0) await window.ExpReg.clique(ev, $('med-pan'), { raw: () => FICHAS.get(MED_ID) || raw0, exata: () => window.medInfo(FICHAS.get(MED_ID) || raw0).ex, salvar: up => medSalvar(up) }); return; }
         const b = ev.target.closest('#med-pan [data-med]'); if (!b || !MED_ID) return;
         const raw = FICHAS.get(MED_ID); if (!raw) return;
-        const i = window.medInfo(raw), a = b.dataset.med;
-        const somar = v => { const novo = Math.max(0, Math.min(100, i.ex + v)); medSalvar({ expExata: Math.round(novo * 10000) / 10000 }); };
+        const i = window.medInfo(raw), a = b.dataset.med, nota = ($('med-pan').querySelector('.xr-nota')?.value || '').trim();
+        const somar = v => { const novo = Math.max(0, Math.min(100, i.ex + v)); medSalvar(window.ExpReg.comRegistro(raw, i.ex, novo, 'manual', nota)); };
         if (a === 'fechar') fecharMedidor();
         else if (a === 'somar') somar(parseFloat(b.dataset.v));
         else if (a === 'somar-campo') { const v = parseInt($('med-valor').value, 10); if (!isNaN(v) && v) somar(v); }
-        else if (a === 'revelar') medSalvar({ nex: i.marco + '%' }, `Marco de ${i.marco}% revelado na ficha.`);
+        else if (a === 'revelar') medSalvar(window.ExpReg.comRegistro(raw, i.ex, i.ex, 'revelar', i.marco + '%', { nex: i.marco + '%' }), `Marco de ${i.marco}% revelado na ficha.`);
         else if (a === 'vampiro') medSalvar({ vampiro: !i.vamp }, i.vamp ? 'Vampirismo desligado.' : '🦇 Vampirismo ligado nesta ficha.');
         else if (a === 'morte' || a === 'gula') {
             const n = Math.max(1, num($('med-mortes').value)), novo = vampAvancar(i.ex, n, 'morte');
-            const up = { expExata: Math.round(novo * 10000) / 10000, vampVitimas: num(raw.vampVitimas) + n };
+            const up = window.ExpReg.comRegistro(raw, i.ex, novo, a, `${n} ${n === 1 ? 'morte' : 'mortes'}${a === 'gula' ? ' por gula' : ''}`, { vampVitimas: num(raw.vampVitimas) + n });
             let msg = `+${n} ${n === 1 ? 'morte' : 'mortes'}: +${fmtPct(novo - i.ex)} no medidor.`;
             if (a === 'gula') { up.vampGula = num(raw.vampGula) + n; up.sanMax = Math.max(0, num(raw.sanMax) - n); msg += ` Gula: −${n} de Lucidez Máxima.`; }
             medSalvar(up, msg);
@@ -2092,7 +2201,7 @@
         else if (a === 'tempo') {
             const q = Math.max(1, num($('med-tempo').value)), meses = $('med-unid').value === 'a' ? q * 12 : q;
             const novo = vampAvancar(i.ex, meses / 12, 'ano');
-            medSalvar({ expExata: Math.round(novo * 10000) / 10000, vampMeses: num(raw.vampMeses) + meses }, `+${fmtTempo(meses)}: +${fmtPct(novo - i.ex)} no medidor.`);
+            medSalvar(window.ExpReg.comRegistro(raw, i.ex, novo, 'tempo', fmtTempo(meses), { vampMeses: num(raw.vampMeses) + meses }), `+${fmtTempo(meses)}: +${fmtPct(novo - i.ex)} no medidor.`);
         }
     });
 
