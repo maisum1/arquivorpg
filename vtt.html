@@ -204,6 +204,12 @@
         .tk-prev { width: 64px; height: 64px; flex: none; border: 1px dashed var(--card-border); display: flex; align-items: center; justify-content: center; background: repeating-conic-gradient(rgba(128,128,128,.18) 0 25%, transparent 0 50%) 0 0/12px 12px; }
         .tk-prev img { max-width: 100%; max-height: 100%; }
         .tk-prev.circulo img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+        .tk-vers { display: flex; flex-direction: column; gap: 4px; }
+        .tk-ver { display: flex; align-items: center; gap: 5px; border: 1px dotted var(--card-border); padding: 3px 5px; }
+        .tk-ver.atual { border-style: solid; border-color: var(--op-ink); }
+        .tk-ver img { width: 30px; height: 30px; object-fit: contain; flex: none; background: repeating-conic-gradient(rgba(128,128,128,.18) 0 25%, transparent 0 50%) 0 0/8px 8px; }
+        .tk-ver input { flex: 1; min-width: 0; height: 26px; }
+        .tk-ver select { width: 118px; height: 26px; font-size: 10px; padding: 0 2px; }
         .tk-sec { font: 900 9px 'Inter', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--op-red); border-top: 1px dotted var(--card-border); padding-top: 8px; }
 
         .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%) translateY(20px); z-index: 200; opacity: 0; pointer-events: none; transition: .2s; background: var(--op-ink); color: var(--bg-paper); padding: 9px 14px; font: 700 12px 'Inter', sans-serif; letter-spacing: .04em; box-shadow: 3px 3px 0 rgba(0,0,0,.35); max-width: 90vw; text-align: center; }
@@ -310,6 +316,10 @@
                     <div class="linha" style="margin:0"><button type="button" class="btn mini" id="tk-ret">👤 Retrato da ficha</button><button type="button" class="btn mini perigo" id="tk-semimg" style="flex:none">✕</button></div>
                 </div>
             </div>
+            <div class="tk-sec">Versões da arte (normal, machucado, insano…)</div>
+            <div class="tk-vers" id="tk-vers"></div>
+            <div class="linha" style="margin:0"><button type="button" class="btn mini" id="tk-addver">＋ Versão (PNG)</button></div>
+            <p class="dica" style="margin:0">Troque com o token selecionado: botões na barra de cima, <b>[</b> e <b>]</b>, ou <b>Shift + número</b>. Com a ficha ligada, a versão pode trocar sozinha (ex.: PV na metade).</p>
             <div class="grade2" style="grid-template-columns: 1fr 64px;">
                 <div><label class="rot" for="tk-nome">Nome</label><input class="campo" id="tk-nome" autocomplete="off"></div>
                 <div><label class="rot" for="tk-ini">Inicial</label><input class="campo" id="tk-ini" maxlength="2" autocomplete="off" style="text-align:center;text-transform:uppercase"></div>
@@ -896,12 +906,12 @@
             const pv = num(m.vidaAtual), max = num(m.vidaMax);
             const conds = Array.isArray(m.statusAcumulados) ? m.statusAcumulados.filter(Boolean).slice() : [];
             if (max > 0 && pv <= 0) { const z = raw.vampiro ? 'Torpor' : 'Morrendo'; if (!conds.includes(z)) conds.push(z); }
-            return { col, id, raw, nome: (m.nome || 'Persona').trim(), pv, max, conds, persona: !raw.isNpcAmeaca };
+            return { col, id, raw, nome: (m.nome || 'Persona').trim(), pv, max, conds, persona: !raw.isNpcAmeaca, luc: num(m.sanAtual), lucMax: num(m.sanMax) };
         }
         const pv = num(hx ? (raw.pvAtual_hexa ?? raw.pvAtual) : raw.pvAtual);
         const max = num(hx ? (raw.hexatombe_data.pvMax ?? raw.pvMax) : raw.pvMax);
         const conds = Array.isArray(raw.condicoes) ? raw.condicoes.filter(Boolean) : [];
-        return { col, id, raw, nome: (raw.nome || 'Ameaça').trim(), pv, max, conds, persona: false };
+        return { col, id, raw, nome: (raw.nome || 'Ameaça').trim(), pv, max, conds, persona: false, luc: num(hx ? (raw.pcAtual_hexa ?? raw.pcAtual) : raw.pcAtual), lucMax: num(raw.pcMax) };
     }
     function iniInfo() {
         const c = COMB || {};
@@ -1039,7 +1049,12 @@
             if (agora - ESC.ultimo > 45 || ESC.cena !== CENA_ID) { calcEscuridao(c); ESC.versao = escV; ESC.cena = CENA_ID; ESC.ultimo = agora; }
             else setTimeout(redesenhar, 50);
         }
-        if (ESC.ativo) { ctx.save(); ctx.globalAlpha = jog ? 1 : .5; ctx.drawImage(ESC.cv, 0, 0, W, H); ctx.restore(); }
+        if (ESC.ativo) {
+            ctx.save();
+            if (ESC.temCor) { ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = .55; ctx.drawImage(ESC.cor, 0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
+            ctx.globalAlpha = jog ? 1 : .5; ctx.drawImage(ESC.cv, 0, 0, W, H);
+            ctx.restore();
+        }
 
         // 9) guias do Mestre
         if (!jog) desenharGuias(c, casas);
@@ -1139,7 +1154,21 @@
         const s = Math.max(D / nw, D / nh) * z, iw = nw * s, ih = nh * s;
         ctx.drawImage(im, -D / 2 + (D - iw) * px / 100, -D / 2 + (D - ih) * py / 100, iw, ih);
     }
-    const imgToken = (t, fi) => !t.img ? null : (t.img.tipo === 'retrato' ? imgRetrato(fi && fi.raw) : img(t.img));
+    // versões da arte: a que vale agora (automática pela ficha, se houver; senão a escolhida)
+    const QUANDO = { pv0: 'PV zerado', luc0: 'Lucidez zerada', pv50: 'PV na metade', luc50: 'Lucidez na metade' };
+    function versaoAuto(t, fi) {
+        const vs = Array.isArray(t.versoes) ? t.versoes : []; if (!fi || !vs.length) return null;
+        const ok = q => q === 'pv0' ? fi.max > 0 && fi.pv <= 0 : q === 'luc0' ? fi.lucMax > 0 && fi.luc <= 0
+            : q === 'pv50' ? fi.max > 0 && fi.pv <= fi.max / 2 : q === 'luc50' ? fi.lucMax > 0 && fi.luc <= fi.lucMax / 2 : false;
+        for (const q of Object.keys(QUANDO)) { const v = vs.find(x => x.quando === q); if (v && ok(q)) return v; }
+        return null;
+    }
+    function versaoAtual(t, fi) {
+        const vs = Array.isArray(t.versoes) ? t.versoes : [];
+        return versaoAuto(t, fi) || vs.find(v => v.id === t.versao) || vs[0] || null;
+    }
+    const metaToken = (t, fi) => { const v = versaoAuto(t, fi); return v ? v.img : t.img; };
+    const imgToken = (t, fi) => { const m = metaToken(t, fi); return !m ? null : (m.tipo === 'retrato' ? imgRetrato(fi && fi.raw) : img(m)); };
     function posToken(t) { const d = desl('m:' + t.id); return { x: t.x + (d ? d.dx : 0), y: t.y + (d ? d.dy : 0) }; }
     function desenharToken(t, g, jog, ini) {
         const { x, y } = posToken(t);
@@ -1162,7 +1191,7 @@
             ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2);
             ctx.shadowColor = 'rgba(0,0,0,.65)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
             ctx.fillStyle = t.cor || CORES[0]; ctx.fill(); ctx.shadowColor = 'transparent';
-            if (im) { ctx.save(); ctx.clip(); if (t.espH || t.espV) ctx.scale(t.espH ? -1 : 1, t.espV ? -1 : 1); desenharCapa(im, R * 2, t.img.tipo === 'retrato' && fi ? fi.raw : null); ctx.restore(); }
+            if (im) { ctx.save(); ctx.clip(); if (t.espH || t.espV) ctx.scale(t.espH ? -1 : 1, t.espV ? -1 : 1); desenharCapa(im, R * 2, (metaToken(t, fi) || {}).tipo === 'retrato' && fi ? fi.raw : null); ctx.restore(); }
             else {
                 ctx.fillStyle = corTexto(t.cor || CORES[0]);
                 const ini2 = String(t.ini || (t.nome || '?')[0]).toUpperCase();
@@ -1365,8 +1394,10 @@
     // ======================================================================
     // LUZ DINÂMICA E NÉVOA — calculadas num canvas do tamanho do mapa (reduzido), só quando algo muda
     // ======================================================================
-    const ESC = { cv: document.createElement('canvas'), versao: -1, cena: null, ultimo: 0, ativo: false };
+    const ESC = { cv: document.createElement('canvas'), cor: document.createElement('canvas'), versao: -1, cena: null, ultimo: 0, ativo: false, temCor: false };
     const tV = document.createElement('canvas'), tA = document.createElement('canvas'), tL = document.createElement('canvas');
+    const tLuz = document.createElement('canvas'), tTmp = document.createElement('canvas');
+    const FILTRO_OK = typeof ctx.filter === 'string';
     let escV = 0;
     function escSujo() { escV++; redesenhar(); }
 
@@ -1411,27 +1442,114 @@
         return todos;
     }
     function luzesDaCena(c) {
-        const out = objsDe('luz').map(o => { const d = desl('o:' + o.id); return { x: o.x + (d ? d.dx : 0), y: o.y + (d ? d.dy : 0), forte: m2px(o.forte, c), fraca: m2px(o.fraca, c) }; });
+        const out = objsDe('luz').map(o => { const d = desl('o:' + o.id); return { x: o.x + (d ? d.dx : 0), y: o.y + (d ? d.dy : 0), forte: m2px(o.forte, c), fraca: m2px(o.fraca, c), cone: 360, tid: null }; });
         TOK.forEach(t => {
             if (t.oculto || !t.luz) return;
             const f = m2px(t.luz.forte, c), r = m2px(t.luz.fraca, c);
-            if (f > 0 || r > 0) { const p = posToken(t); out.push({ x: p.x, y: p.y, forte: f, fraca: Math.max(f, r), cone: num(t.luz.cone, 360), dir: num(t.luzDir, -90) * Math.PI / 180 }); }
+            if (f > 0 || r > 0) { const p = posToken(t); out.push({ x: p.x, y: p.y, forte: f, fraca: Math.max(f, r), cone: num(t.luz.cone, 360), dir: num(t.luzDir, -90) * Math.PI / 180, tid: t.id }); }
         });
         return out.filter(l => l.fraca > 0);
     }
+    // silhueta preta da arte do token (para a sombra), guardada pequena
+    const SILH = new Map();
+    function silhueta(t) {
+        if ((t.forma || 'livre') !== 'livre') return null;
+        const fi = t.ficha ? infoFicha(t.ficha) : null, im = imgToken(t, fi);
+        if (!im || !im.naturalWidth) return null;
+        const ch = im.src.length > 200 ? im.src.slice(0, 80) + im.src.length : im.src;
+        if (SILH.has(ch)) return SILH.get(ch);
+        const s = 128 / Math.max(im.naturalWidth, im.naturalHeight), cn = document.createElement('canvas');
+        cn.width = Math.max(1, Math.round(im.naturalWidth * s)); cn.height = Math.max(1, Math.round(im.naturalHeight * s));
+        const x = cn.getContext('2d'); x.drawImage(im, 0, 0, cn.width, cn.height);
+        x.globalCompositeOperation = 'source-in'; x.fillStyle = '#000'; x.fillRect(0, 0, cn.width, cn.height);
+        SILH.set(ch, cn); return cn;
+    }
+    // queda de luz suave: cheia no centro, vai sumindo devagar até o alcance
+    function gradienteLuz(x, l) {
+        const gr = x.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.fraca), f = clamp(l.forte / l.fraca, 0, 1);
+        const p = v => clamp(v, 0, 1), a = (s, v) => gr.addColorStop(p(s), `rgba(255,255,255,${v})`);
+        a(0, 1); a(f * .55, .97); a(f, .82); a(f + (1 - f) * .3, .55); a(f + (1 - f) * .6, .28); a(f + (1 - f) * .85, .09); a(1, 0);
+        return gr;
+    }
+    // mapa de luz da cena: todas as luzes, com sombras de paredes e de tokens, em tLuz
+    function mapaDeLuz(c, segs, k, cw, ch) {
+        const gz = tLuz.getContext('2d'), gt = tTmp.getContext('2d'), gp = tL.getContext('2d'), g = grade(c);
+        const zera = x => { x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.filter = 'none'; x.clearRect(0, 0, cw, ch); };
+        const poli = (x, p) => { x.beginPath(); x.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) x.lineTo(p[i], p[i + 1]); x.closePath(); };
+        zera(gz);
+        const sombreiam = [...TOK.values()].filter(t => !t.oculto);
+        luzesDaCena(c).forEach(l => {
+            zera(gt); gt.setTransform(k, 0, 0, k, 0, 0);
+            const lp = visibilidade(l.x, l.y, segsPerto(segs, l.x, l.y, l.fraca));
+            gt.save(); poli(gt, lp); gt.clip(); gt.fillStyle = gradienteLuz(gt, l); gt.fillRect(l.x - l.fraca, l.y - l.fraca, l.fraca * 2, l.fraca * 2); gt.restore();
+            // lanterna: cone com bordas que esmaecem
+            if (l.cone < 360) {
+                const h = l.cone * Math.PI / 360, fe = Math.min(h * .7, .4);
+                gt.globalCompositeOperation = 'destination-in';
+                if (gt.createConicGradient) {
+                    const cg = gt.createConicGradient(l.dir - h, l.x, l.y), T2 = Math.PI * 2;
+                    cg.addColorStop(0, 'rgba(0,0,0,0)'); cg.addColorStop(fe / T2, 'rgba(0,0,0,.75)'); cg.addColorStop((fe * 1.6) / T2, 'rgba(0,0,0,1)');
+                    cg.addColorStop((2 * h - fe * 1.6) / T2, 'rgba(0,0,0,1)'); cg.addColorStop((2 * h - fe) / T2, 'rgba(0,0,0,.75)'); cg.addColorStop((2 * h) / T2, 'rgba(0,0,0,0)'); cg.addColorStop(1, 'rgba(0,0,0,0)');
+                    gt.fillStyle = cg; gt.fillRect(l.x - l.fraca, l.y - l.fraca, l.fraca * 2, l.fraca * 2);
+                } else { gt.beginPath(); gt.moveTo(l.x, l.y); gt.arc(l.x, l.y, l.fraca + 2, l.dir - h, l.dir + h); gt.closePath(); gt.fillStyle = '#000'; gt.fill(); }
+                gt.globalCompositeOperation = 'source-over';
+            }
+            // guarda a luz sem sombras (para reacender o corpo dos tokens)
+            zera(gp); gp.drawImage(tTmp, 0, 0);
+            // sombras: a silhueta de cada token esticada para longe da luz
+            gt.globalCompositeOperation = 'destination-out';
+            const corpos = [];
+            sombreiam.forEach(t => {
+                if (t.id === l.tid) return;
+                const p = posToken(t), T = Math.max(.25, num(t.tam, 1)) * g.tam, d = Math.hypot(p.x - l.x, p.y - l.y);
+                if (d < 1 || d > l.fraca + T) return;
+                corpos.push([p.x, p.y, T]);
+                const dx = (p.x - l.x) / d, dy = (p.y - l.y) / d, len = Math.max(T * .5, Math.min(l.fraca - d + T * .4, d * .9 + T * .6));
+                const sil = silhueta(t), N = 14;
+                gt.globalAlpha = .17;
+                for (let i = 1; i <= N; i++) {
+                    const f = i / N, o = f * len, sc = 1 + f * len / (d + T) * .7;
+                    gt.save(); gt.translate(p.x + dx * o, p.y + dy * o);
+                    if (sil) {
+                        if (t.rot) gt.rotate(t.rot * Math.PI / 180);
+                        gt.scale((t.espH ? -1 : 1) * sc, (t.espV ? -1 : 1) * sc);
+                        const s = Math.min(T / sil.width, T / sil.height); gt.drawImage(sil, -sil.width * s / 2, -sil.height * s / 2, sil.width * s, sil.height * s);
+                    } else { gt.beginPath(); gt.arc(0, 0, T * .42 * sc, 0, Math.PI * 2); gt.fillStyle = '#000'; gt.fill(); }
+                    gt.restore();
+                }
+                gt.globalAlpha = 1;
+            });
+            gt.globalCompositeOperation = 'source-over';
+            if (corpos.length) {
+                gt.save(); gt.beginPath(); corpos.forEach(([x, y, T]) => { gt.moveTo(x + T * .4, y); gt.arc(x, y, T * .4, 0, Math.PI * 2); }); gt.clip();
+                gt.setTransform(1, 0, 0, 1, 0, 0); gt.drawImage(tL, 0, 0); gt.restore();
+            }
+            gz.globalCompositeOperation = 'lighter'; gz.drawImage(tTmp, 0, 0); gz.globalCompositeOperation = 'source-over';
+        });
+        // desfoque leve: bordas e sombras macias (pula enquanto algo é arrastado, para não pesar)
+        if (FILTRO_OK && !DRAG) {
+            const r = Math.max(1, g.tam * k * .1);
+            zera(gt); gt.filter = `blur(${r.toFixed(1)}px)`; gt.drawImage(tLuz, 0, 0); gt.filter = 'none';
+            zera(gz); gz.drawImage(tTmp, 0, 0);
+        }
+        // tom quente das luzes
+        const gc = ESC.cor.getContext('2d'); zera(gc);
+        gc.fillStyle = '#ffae5c'; gc.fillRect(0, 0, cw, ch);
+        gc.globalCompositeOperation = 'destination-in'; gc.drawImage(tLuz, 0, 0); gc.globalCompositeOperation = 'source-over';
+    }
     function calcEscuridao(c) {
         const lz = luzCena(c), nv = nevoaCena(c);
-        ESC.ativo = !!(lz.ativa || nv.ativa); if (!ESC.ativo) return;
-        const { W, H } = dimCena(c), k = Math.min(1, 2048 / Math.max(W, H)), cw = Math.ceil(W * k), ch = Math.ceil(H * k);
-        [ESC.cv, tV, tA, tL].forEach(cn => { if (cn.width !== cw || cn.height !== ch) { cn.width = cw; cn.height = ch; } });
+        ESC.ativo = !!(lz.ativa || nv.ativa); ESC.temCor = false; if (!ESC.ativo) return;
+        const { W, H } = dimCena(c), k = Math.min(1, 1800 / Math.max(W, H)), cw = Math.ceil(W * k), ch = Math.ceil(H * k);
+        [ESC.cv, ESC.cor, tV, tA, tL, tLuz, tTmp].forEach(cn => { if (cn.width !== cw || cn.height !== ch) { cn.width = cw; cn.height = ch; } });
         const g = ESC.cv.getContext('2d'), gv = tV.getContext('2d'), ga = tA.getContext('2d'), gl = tL.getContext('2d');
-        const limpar = x => { x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, cw, ch); };
+        const limpar = x => { x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.filter = 'none'; x.clearRect(0, 0, cw, ch); };
         limpar(g);
         const poli = (x, p) => { x.beginPath(); x.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) x.lineTo(p[i], p[i + 1]); x.closePath(); };
         if (lz.ativa) {
             limpar(gv);
             const segs = segmentosParede(c), escuro = lz.ambiente === 'escuro';
-            const luzes = escuro ? luzesDaCena(c).map(l => ({ l, p: visibilidade(l.x, l.y, segsPerto(segs, l.x, l.y, l.fraca)) })) : [];
+            if (escuro) { mapaDeLuz(c, segs, k, cw, ch); ESC.temCor = true; }
             tokensComVisao(c).forEach(t => {
                 const pos = posToken(t), p = visibilidade(pos.x, pos.y, segs), vis = t.visao || {};
                 limpar(ga); ga.setTransform(k, 0, 0, k, 0, 0); ga.fillStyle = '#fff';
@@ -1440,25 +1558,24 @@
                 if (alc > 0) { ga.beginPath(); ga.arc(pos.x, pos.y, alc, 0, Math.PI * 2); ga.fill(); } else ga.fillRect(0, 0, W, H);
                 ga.restore();
                 if (escuro) {
-                    limpar(gl); gl.setTransform(k, 0, 0, k, 0, 0);
-                    luzes.forEach(({ l, p: lp }) => {
-                        gl.save(); poli(gl, lp); gl.clip();
-                        if (l.cone && l.cone < 360) { const h = l.cone * Math.PI / 360; gl.beginPath(); gl.moveTo(l.x, l.y); gl.arc(l.x, l.y, l.fraca + 2, l.dir - h, l.dir + h); gl.closePath(); gl.clip(); }
-                        const gr = gl.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.fraca), f = clamp(l.forte / l.fraca, 0, 1);
-                        gr.addColorStop(0, 'rgba(255,255,255,1)');
-                        if (f > 0) gr.addColorStop(f, 'rgba(255,255,255,1)');
-                        gr.addColorStop(Math.min(1, f + .03), 'rgba(255,255,255,.5)');
-                        gr.addColorStop(.97, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-                        gl.fillStyle = gr; gl.fillRect(l.x - l.fraca, l.y - l.fraca, l.fraca * 2, l.fraca * 2);
-                        gl.restore();
-                    });
+                    limpar(gl); gl.drawImage(tLuz, 0, 0); gl.setTransform(k, 0, 0, k, 0, 0);
+                    // o próprio token sempre aparece, mesmo de costas para a lanterna
+                    const rt = Math.max(.25, num(t.tam, 1)) * grade(c).tam * .6;
+                    const gr = gl.createRadialGradient(pos.x, pos.y, rt * .5, pos.x, pos.y, rt);
+                    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+                    gl.fillStyle = gr; gl.beginPath(); gl.arc(pos.x, pos.y, rt, 0, Math.PI * 2); gl.fill();
                     const ve = m2px(vis.escuro, c);
-                    if (ve > 0) { gl.save(); poli(gl, p); gl.clip(); gl.fillStyle = 'rgba(255,255,255,.85)'; gl.beginPath(); gl.arc(pos.x, pos.y, ve, 0, Math.PI * 2); gl.fill(); gl.restore(); }
+                    if (ve > 0) {
+                        gl.save(); poli(gl, p); gl.clip();
+                        const gv2 = gl.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, ve);
+                        gv2.addColorStop(0, 'rgba(255,255,255,.8)'); gv2.addColorStop(.7, 'rgba(255,255,255,.6)'); gv2.addColorStop(1, 'rgba(255,255,255,0)');
+                        gl.fillStyle = gv2; gl.beginPath(); gl.arc(pos.x, pos.y, ve, 0, Math.PI * 2); gl.fill(); gl.restore();
+                    }
                     ga.setTransform(1, 0, 0, 1, 0, 0); ga.globalCompositeOperation = 'destination-in'; ga.drawImage(tL, 0, 0); ga.globalCompositeOperation = 'source-over';
                 }
                 gv.drawImage(tA, 0, 0);
             });
-            g.fillStyle = '#000'; g.fillRect(0, 0, cw, ch);
+            g.fillStyle = escuro ? '#020308' : '#000'; g.fillRect(0, 0, cw, ch);
             g.globalCompositeOperation = 'destination-out'; g.drawImage(tV, 0, 0); g.globalCompositeOperation = 'source-over';
         }
         if (nv.ativa) {
@@ -1619,6 +1736,13 @@
                 if ([...SEL].some(podeApagar)) h += subBtn('apagar', '🗑 Apagar', false, 'perigo');
                 if (EH_MESTRE) h += subBtn('duplicar', '⧉ Duplicar');
                 if (EH_MESTRE && SEL.size === 1 && [...SEL][0][0] === 'm') h += subBtn('editar-tk', '✎ Editar');
+                if (SEL.size === 1 && [...SEL][0][0] === 'm' && podeEditar([...SEL][0])) {
+                    const t = itemDe([...SEL][0]), vs = Array.isArray(t.versoes) ? t.versoes : [];
+                    if (vs.length > 1) {
+                        const at = versaoAtual(t, t.ficha ? infoFicha(t.ficha) : null);
+                        h += '<span class="sep"></span><span class="dica">Versão:</span>' + vs.map((v, i) => subBtn('versao:' + v.id, (i < 9 ? (i + 1) + ' ' : '') + esc(v.nome || 'Versão') + (v.quando ? ' ⚙' : ''), at && at.id === v.id)).join('');
+                    }
+                }
             }
         } else if (FERR === 'desenho') {
             const o = OPC.desenho;
@@ -1662,6 +1786,7 @@
         else if (a === 'girar') transformar(it => ({ rot: ((num(it.rot) + num(v)) % 360 + 360) % 360 }));
         else if (a === 'espelhar') transformar(it => v === 'h' ? { espH: !it.espH } : { espV: !it.espV });
         else if (a === 'para') mandarPara(v);
+        else if (a === 'versao') trocarVersao(v);
         else if (a === 'editar-tk') abrirEditorTk([...SEL][0].slice(2));
         else if (a === 'dforma') { OPC.desenho.forma = v; salvarOpc(); renderSub(); }
         else if (a === 'aforma') { OPC.area.forma = v; salvarOpc(); renderSub(); }
@@ -1740,6 +1865,18 @@
     }
     function atualizarBotoesCamada() {
         document.querySelectorAll('#ferr [data-camada]').forEach(b => { b.classList.toggle('ativa', b.dataset.camada === CAM_ATIVA); b.classList.toggle('escondida', VER_CAM[b.dataset.camada] === false); });
+    }
+    // troca a arte do token selecionado entre as versões (por id, ou "+1"/"-1" para ciclar)
+    async function trocarVersao(alvo) {
+        if (SEL.size !== 1) return;
+        const k = [...SEL][0], t = itemDe(k); if (k[0] !== 'm' || !t || !podeEditar(k)) return;
+        const vs = Array.isArray(t.versoes) ? t.versoes : []; if (vs.length < 2) { toast('Esse token não tem outras versões. Crie no editor (dois cliques no token).', 2600); return; }
+        let i = vs.findIndex(v => v.id === t.versao); if (i < 0) i = 0;
+        const v = alvo === '+1' ? vs[(i + 1) % vs.length] : alvo === '-1' ? vs[(i - 1 + vs.length) % vs.length] : typeof alvo === 'number' ? vs[alvo] : vs.find(x => x.id === alvo);
+        if (!v) return;
+        await salvarOps([opMudar(refDe(k), t, { img: v.img || null, versao: v.id, ts: Date.now() })], 'Não foi possível trocar a versão.');
+        if (versaoAuto(t, t.ficha ? infoFicha(t.ficha) : null)) toast('A ficha está mandando numa versão automática (⚙); esta vale quando ela sair.', 3000);
+        renderSub();
     }
     async function girarLanterna(delta) {
         const ops = [];
@@ -2168,6 +2305,8 @@
             soltarArrasto();
         }
         else if ((k === 'q' || k === 'e') && SEL.size) girarLanterna(k === 'q' ? -15 : 15);
+        else if ((e.key === '[' || e.key === ']') && SEL.size) trocarVersao(e.key === ']' ? '+1' : '-1');
+        else if (e.shiftKey && /^Digit[1-9]$/.test(e.code) && SEL.size) trocarVersao(+e.code.slice(5) - 1);
         else if (EH_MESTRE && /^[1-9]$/.test(e.key)) dispararEfeito(+e.key);
         else if ({ v: 'mover', r: 'regua', p: 'ping', d: 'desenho', a: 'area', n: 'nevoa', w: 'parede', l: 'luz', c: 'casa' }[k]) setFerr({ v: 'mover', r: 'regua', p: 'ping', d: 'desenho', a: 'area', n: 'nevoa', w: 'parede', l: 'luz', c: 'casa' }[k]);
         else if (k === 'f') enquadrar();
@@ -2338,7 +2477,30 @@
         if (await salvarOps(ops)) toast(`Token de ${esc(f.nome)} criado${oculto ? ' (oculto)' : ''}. Dois cliques trocam a arte.`);
     }
     // ---------- editor ----------
-    let TKID = null, TKIMG = null;
+    let TKID = null, TKIMG = null, TKVERS = [], TKVER = null;
+    function renderVersoesTk() {
+        const op = q => `<option value="">Só na mão</option>` + Object.entries(QUANDO).map(([k, n]) => `<option value="${k}"${q === k ? ' selected' : ''}>Sozinha: ${n}</option>`).join('');
+        $('tk-vers').innerHTML = TKVERS.length ? TKVERS.map((v, i) => `<div class="tk-ver ${v.id === TKVER ? 'atual' : ''}" data-i="${i}"><img src="${esc(srcDe(v.img, $('tk-ficha').value))}" alt="" title="Usar esta agora" data-usar="${i}"><input class="campo" value="${esc(v.nome || '')}" data-vnome="${i}" placeholder="Nome"><select class="campo" data-vquando="${i}">${op(v.quando || '')}</select><button type="button" class="ico" data-vdel="${i}" title="Tirar">🗑</button></div>`).join('')
+            : '<p class="dica" style="margin:0">Só a arte principal. Use ＋ Versão para criar a de machucado, insano etc.</p>';
+    }
+    $('tk-vers').addEventListener('click', e => {
+        const u = e.target.closest('[data-usar]'), d = e.target.closest('[data-vdel]');
+        if (u) { const v = TKVERS[+u.dataset.usar]; TKIMG = limpo(v.img); TKVER = v.id; previaTk(); renderVersoesTk(); }
+        if (d) { const [v] = TKVERS.splice(+d.dataset.vdel, 1); if (v && v.id === TKVER) { TKVER = TKVERS[0] ? TKVERS[0].id : null; TKIMG = TKVERS[0] ? limpo(TKVERS[0].img) : TKIMG; previaTk(); } renderVersoesTk(); }
+    });
+    $('tk-vers').addEventListener('input', e => { const n = e.target.dataset.vnome; if (n !== undefined) TKVERS[+n].nome = e.target.value; });
+    $('tk-vers').addEventListener('change', e => { const n = e.target.dataset.vquando; if (n !== undefined) TKVERS[+n].quando = e.target.value; });
+    $('tk-addver').onclick = async () => {
+        const files = await escolherArquivo('image/*', true); if (!files.length) return;
+        if (!TKVERS.length && TKIMG) { TKVERS.push({ id: 'v' + rid(), nome: 'Normal', img: limpo(TKIMG), quando: '' }); TKVER = TKVERS[0].id; }
+        const sugest = ['Machucado', 'Insano', 'Morrendo', 'Transformado'];
+        for (const f of files) {
+            try { const meta = await guardarImagem(f); TKVERS.push({ id: 'v' + rid(), nome: nomeArquivo(f) || sugest[(TKVERS.length - 1) % sugest.length], img: meta, quando: '' }); }
+            catch (e) { toast('Não foi possível usar essa imagem.'); }
+        }
+        if (!TKIMG && TKVERS[0]) { TKIMG = limpo(TKVERS[0].img); TKVER = TKVERS[0].id; $('tk-forma').value = 'livre'; previaTk(); }
+        renderVersoesTk();
+    };
     function opcoesFicha(sel) {
         const op = (v, n) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(n)}</option>`;
         const pers = [...FICHAS.entries()].filter(([, f]) => !f.isNpcAmeaca).sort((a, b) => String(a[1].nome).localeCompare(String(b[1].nome), 'pt'));
@@ -2365,6 +2527,7 @@
     function abrirEditorTk(id) {
         const t = id ? TOK.get(id) : null; if (id && !t) return;
         TKID = id || null; TKIMG = t ? limpo(t.img) : null;
+        TKVERS = t && Array.isArray(t.versoes) ? limpo(t.versoes) : []; TKVER = t ? (t.versao || (TKVERS[0] || {}).id || null) : null;
         $('tk-tit').textContent = t ? 'Token' : 'Novo token';
         $('tk-nome').value = t ? (t.nome || '') : ''; $('tk-ini').value = t ? (t.ini || '') : '';
         $('tk-forma').value = t ? (t.forma || 'livre') : 'livre';
@@ -2378,7 +2541,7 @@
         $('tk-luzf').value = num(l.forte) || ''; $('tk-luzr').value = num(l.fraca) || '';
         $('tk-luzc').value = num(l.cone, 360) < 360 ? 'cone' : '360'; $('tk-luza').value = num(l.cone, 360) < 360 ? num(l.cone) : 60; $('tk-vis').value = num(v.alcance) || ''; $('tk-esc').value = num(v.escuro) || '';
         $('tk-del').style.visibility = t ? 'visible' : 'hidden';
-        previaTk(); $('m-tk').classList.add('on');
+        previaTk(); renderVersoesTk(); $('m-tk').classList.add('on');
     }
     function fecharEditorTk() { $('m-tk').classList.remove('on'); TKID = null; TKIMG = null; }
     $('tk-cores').innerHTML = CORES.map(c => `<button type="button" data-cor="${c}" style="background:${c}" title="${c}"></button>`).join('');
@@ -2391,17 +2554,19 @@
         if (f.persona && !$('tk-dono').value && f.raw.dono) $('tk-dono').value = f.raw.dono;
         previaTk();
     });
+    // trocar a arte principal também troca a versão em uso
+    const imgNaVersao = () => { const v = TKVERS.find(x => x.id === TKVER); if (v) { v.img = limpo(TKIMG); renderVersoesTk(); } };
     $('tk-arq').onclick = async () => {
         const [file] = await escolherArquivo('image/*'); if (!file) return;
-        try { TKIMG = await guardarImagem(file); $('tk-forma').value = 'livre'; if (!$('tk-nome').value.trim()) { $('tk-nome').value = nomeArquivo(file); $('tk-ini').value = $('tk-nome').value[0].toUpperCase(); } previaTk(); }
+        try { TKIMG = await guardarImagem(file); imgNaVersao(); $('tk-forma').value = 'livre'; if (!$('tk-nome').value.trim()) { $('tk-nome').value = nomeArquivo(file); $('tk-ini').value = $('tk-nome').value[0].toUpperCase(); } previaTk(); }
         catch (e) { toast('Não foi possível usar essa imagem.'); }
     };
-    $('tk-url').onclick = async () => { const m = await pedirUrlImagem('Endereço da arte do token:'); if (m) { TKIMG = m; previaTk(); } };
+    $('tk-url').onclick = async () => { const m = await pedirUrlImagem('Endereço da arte do token:'); if (m) { TKIMG = m; imgNaVersao(); previaTk(); } };
     $('tk-ret').onclick = () => {
         const f = infoFicha($('tk-ficha').value);
         if (!f) { toast('Escolha primeiro a ficha ligada (mais abaixo).'); return; }
         if (!f.raw.portrait) { toast('Essa ficha não tem retrato.'); return; }
-        TKIMG = { tipo: 'retrato' }; $('tk-forma').value = 'circulo'; previaTk();
+        TKIMG = { tipo: 'retrato' }; imgNaVersao(); $('tk-forma').value = 'circulo'; previaTk();
     };
     $('tk-semimg').onclick = () => { TKIMG = null; previaTk(); };
     $('tk-cancel').onclick = fecharEditorTk;
@@ -2416,7 +2581,7 @@
         const lf = num($('tk-luzf').value), lr = num($('tk-luzr').value);
         const dados = {
             nome, ini: ($('tk-ini').value.trim() || nome[0] || '?').toUpperCase().slice(0, 2), cor: $('tk-cor').value, forma: $('tk-forma').value, tam: num($('tk-tam').value, 1),
-            img: TKIMG || null, ficha: $('tk-ficha').value || '', dono: $('tk-dono').value || '', barra: $('tk-barra').checked, oculto: $('tk-oculto').checked,
+            img: TKIMG || null, versoes: TKVERS.length > 1 ? TKVERS.map(v => ({ id: v.id, nome: (v.nome || '').trim() || 'Versão', img: v.img || null, quando: v.quando || '' })) : [], versao: TKVERS.length > 1 ? TKVER : null, ficha: $('tk-ficha').value || '', dono: $('tk-dono').value || '', barra: $('tk-barra').checked, oculto: $('tk-oculto').checked,
             luz: (lf || lr) ? { forte: lf, fraca: Math.max(lf, lr), cone: $('tk-luzc').value === 'cone' ? clamp(num($('tk-luza').value, 60), 10, 180) : 360 } : null, visao: { alcance: num($('tk-vis').value), escuro: num($('tk-esc').value) }, ts: Date.now()
         };
         const id = TKID, t = id ? TOK.get(id) : null; fecharEditorTk();
@@ -2930,7 +3095,7 @@
             { a: '#b-lado', t: 'O painel', x: 'Abre e fecha o painel da direita: cenas, camadas, casas, tokens, objetos, som e jogadores.' },
             { a: '[data-aba=cenas]', antes: () => abrirLado('cenas'), t: '1. Crie uma cena', x: 'Uma cena é um mapa (uma rua, um porão). Clique em <b>＋ Nova cena</b>. Aqui também ficam a grade, quantos metros vale um quadrado, a névoa e a luz dinâmica.' },
             { a: '[data-aba=camadas]', antes: () => abrirLado('camadas'), t: '2. Escolha a imagem', x: 'Em <b>Chão</b>, clique em <b>📂 Arquivo</b> e escolha o mapa. <b>Interior</b> e <b>Telhados</b> são opcionais, para casas com telhado.' },
-            { a: '[data-aba=tokens]', antes: () => abrirLado('tokens'), t: '3. Tokens', x: 'Use as suas artes em PNG: <b>📂 Tokens de PNGs</b> ou <b>arraste os arquivos do PC direto para o mapa</b>. <b>＋ Personas</b> cria um token por personagem, já ligado à ficha (barra de PV e condições). Dois cliques num token editam: arte, tamanho, dono, luz e visão.' },
+            { a: '[data-aba=tokens]', antes: () => abrirLado('tokens'), t: '3. Tokens', x: 'Use as suas artes em PNG: <b>📂 Tokens de PNGs</b> ou <b>arraste os arquivos do PC direto para o mapa</b>. <b>＋ Personas</b> cria um token por personagem, já ligado à ficha (barra de PV e condições). Dois cliques num token editam: arte, <b>versões</b> (machucado, insano… trocadas com <b>[ ]</b> ou sozinhas pela ficha), tamanho, dono, luz e visão.' },
             { a: F('mover'), t: '4. Selecionar e mover', x: 'Arraste tokens e objetos. <b>Shift</b> + arrastar no vazio seleciona vários. As alças giram e redimensionam; a barra de cima tem <b>girar 90°</b>, <b>espelhar</b> e <b>virar</b>. <b>Ctrl+Z</b> desfaz (casas e configurações também), <b>Ctrl+C/Ctrl+V</b> copiam, <b>Delete</b> apaga.' },
             { a: '#ferr [data-camada=tokens]', t: '5. Camadas (como no Roll20)', x: '<b>🗺 Fundo</b> (cenário), <b>♟ Tokens</b> (personagens) e <b>🙈 Mestre</b> (só você vê). Você só seleciona o que está na camada ativa. <b>Botão direito</b> mostra ou esconde a camada para você. Imagens arrastadas do PC vão para a camada ativa.' },
             { a: F('regua'), t: '5. Régua e ping', x: '<b>📏</b> mede em metros e todos veem a sua régua. <b>📍</b> marca um ponto para todos; <b>Shift+clique</b> puxa a tela de todos para lá.' },
@@ -2947,7 +3112,7 @@
         return [
             { t: 'Bem-vindo ao Mapa', x: 'Aqui você vê o mapa que o Mestre está mostrando. Ele chega direto do computador do Mestre; na primeira vez pode levar alguns segundos.' },
             { a: '#palco', t: 'Mexendo no mapa', x: '<b>Arraste o fundo</b> para andar. <b>Roda do mouse</b> ou <b>pinça com dois dedos</b> para aproximar e afastar. <b>◎</b> mostra o mapa inteiro.' },
-            { a: '#b-meu', t: 'Seu token', x: 'Leva a tela até o seu personagem. Você pode <b>arrastar, girar e espelhar o seu token</b>; os dos outros, não. Se ele tiver lanterna, gire a luz pela alça 🔦 ou com <b>Q/E</b>.' },
+            { a: '#b-meu', t: 'Seu token', x: 'Leva a tela até o seu personagem. Você pode <b>arrastar, girar e espelhar o seu token</b>; os dos outros, não. Se ele tiver lanterna, gire a luz pela alça 🔦 ou com <b>Q/E</b>. Se tiver versões (machucado, insano…), troque com <b>[</b> e <b>]</b>.' },
             { a: F('regua'), t: 'Régua e ping', x: '<b>📏</b> mede a distância em metros (todos veem). <b>📍</b> marca um ponto para todos. Segurar o dedo ou o clique no mapa também dá um ping.' },
             { a: F('desenho'), t: 'Desenho e áreas', x: '<b>✏️</b> para desenhar e escrever no mapa; <b>💥</b> para áreas de efeito. Você só apaga o que é seu.' },
             { a: '#b-lado', antes: () => abrirLado('mapa'), t: 'O painel', x: 'Mostra se os mapas chegaram, o volume do som e se este aparelho guarda os arquivos da campanha.' },
