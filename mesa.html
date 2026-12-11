@@ -254,6 +254,30 @@
         /* ===================== POPOVER / AVISOS ===================== */
         .pop { position: fixed; z-index: 120; display: none; flex-direction: column; min-width: 170px; max-height: 60vh; overflow-y: auto; background: var(--bg-paper); border: 1px solid var(--op-ink); box-shadow: 0 8px 24px rgba(0,0,0,.35); }
         body.tema-escuro .pop { background: #1d1c1a; }
+        .ent-exp { background: transparent; border: 1px dashed var(--card-border); padding: 1px 5px; cursor: pointer; font: 700 10px 'Inter', sans-serif; letter-spacing: .04em; color: var(--cor-geral); display: inline-flex; align-items: baseline; gap: 3px; }
+        .ent-exp:hover { border-color: var(--op-ink); }
+        .ent-exp small { font: 700 9px 'Inter', sans-serif; opacity: .65; }
+        .ent-exp em { font-style: normal; color: var(--op-red, #8b1a1a); font-weight: 900; }
+        .ent-exp.pronto { border: 1px solid var(--op-red, #8b1a1a); }
+        .med-pan { position: fixed; z-index: 130; right: 16px; top: 70px; width: 300px; max-width: calc(100vw - 32px); display: none; flex-direction: column; gap: 7px; padding: 10px 12px 12px; background: var(--bg-paper); border: 1px solid var(--op-ink); box-shadow: 0 8px 24px rgba(0,0,0,.35); font: 12px 'Courier Prime', monospace; color: var(--op-ink); }
+        .med-pan.on { display: flex; }
+        body.tema-escuro .med-pan { background: #1d1c1a; }
+        .med-cab { display: flex; align-items: center; gap: 8px; font: 900 10px 'Inter', sans-serif; letter-spacing: 1.5px; }
+        .med-cab span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 13px 'Special Elite', monospace; letter-spacing: 0; }
+        .med-x { background: transparent; border: none; font-size: 18px; line-height: 1; cursor: pointer; color: var(--op-ink); }
+        .med-num { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 700 10px 'Inter', sans-serif; letter-spacing: .05em; color: var(--cor-geral); }
+        .med-num b { color: var(--op-ink); font: 700 14px 'Special Elite', monospace; margin-left: 4px; }
+        .med-num small { font-weight: 400; }
+        .med-barra { height: 6px; border: 1px solid var(--card-border); }
+        .med-barra i { display: block; height: 100%; background: var(--op-ink); }
+        .med-btns, .med-linha { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+        .med-pan button:not(.med-x) { background: transparent; border: 1px solid var(--card-border); padding: 4px 7px; cursor: pointer; font: 700 11px 'Courier Prime', monospace; color: var(--op-ink); }
+        .med-pan button:not(.med-x):hover { background: var(--op-ink); color: var(--bg-paper); }
+        .med-pan input, .med-pan select { width: 70px; padding: 3px 5px; border: 1px solid var(--card-border); background: transparent; color: var(--op-ink); font: 12px 'Courier Prime', monospace; }
+        .med-pan button.med-revelar { border-color: var(--op-red, #8b1a1a); color: var(--op-red, #8b1a1a); font-weight: 900; }
+        .med-pan button.med-vamp-tg.on { border-color: var(--op-red, #8b1a1a); color: var(--op-red, #8b1a1a); }
+        .med-sep { border-top: 1px dotted var(--card-border); margin: 2px 0; }
+        .med-nota { font: italic 11px 'Courier Prime', monospace; color: var(--cor-geral); }
         .pop.on { display: flex; }
         .pop button { background: transparent; border: none; border-bottom: 1px dotted var(--card-border); padding: 6px 10px; text-align: left; cursor: pointer; font: 700 11px 'Courier Prime', monospace; }
         .pop button:hover { background: var(--op-ink); color: var(--bg-paper); }
@@ -717,7 +741,7 @@
                 <dt>Treinamento cotidiano</dt><dd>Treinou em pelo menos metade dos dias da campanha: +1 PT ao final.</dd>
             </dl>
             <table><tr><th>PT</th><th>Compra</th></tr>
-                <tr><td>1</td><td>+1 grau de treinamento</td></tr>
+                <tr><td>1</td><td>+1 Aumento de Perícia (sobe 1 Grau)</td></tr>
                 <tr><td>3</td><td>+1 Habilidade (Talento)</td></tr>
                 <tr><td>7</td><td>Redistribuição: move 1 ponto de um Atributo para outro (entre −2 e +3)</td></tr></table>
         </div>
@@ -778,6 +802,7 @@
 </div>
 
 <div class="pop" id="pop"></div>
+<div class="med-pan" id="med-pan" role="dialog" aria-label="Medidor de EXP"></div>
 <div class="toast" id="toast"></div>
 <div class="bloqueio" id="bloqueio"><h2>A.R.Q.U.I.V.O.</h2><p id="bloqueio-txt">Verificando credenciais...</p><a href="index.html" class="btn">↩ Voltar ao Hub</a></div>
 
@@ -1012,6 +1037,7 @@
     }
 
     function renderTudo() {
+        try { window.__medRender && window.__medRender(); } catch (e) {}
         renderCombate();
         renderRelogio();
         renderConsultaPartilhada();
@@ -1537,7 +1563,7 @@
         let barras = barra('pv', v.pv, v.pvMax, 'PV');
         if (v.col === 'fichas') barras += `<div class="barras-duas">${barra('luc', v.luc, v.lucMax, 'LUC', true)}${barra('pf', v.pf, v.pfMax, 'FÔL', true)}</div>`;
         else if (v.mostraLuc || v.mostraPf) barras += `<div class="barras-duas">${v.mostraLuc ? barra('luc', v.luc, v.lucMax, 'LUC', true) : '<span></span>'}${v.mostraPf ? barra('pf', v.pf, v.pfMax, v.tipo === 'criatura' ? 'ESF' : 'FÔL', true) : ''}</div>`;
-        const nums = `<div class="ent-num"><span>DEF<b>${v.defesa}</b></span><span>ESQ<b>${v.esquiva}</b></span><span>BLQ<b>${v.bloqueio}</b></span>${v.rd ? `<span title="Resistência a Dano">RD<b>${esc(v.rd)}</b></span>` : ''}${v.desloc ? `<span>DESL<b>${esc(String(v.desloc).split('|')[0].trim())}</b></span>` : ''}${v.col === 'fichas' && v.nex ? `<span>EXP<b>${esc(v.nex)}</b></span>` : ''}</div>`;
+        const nums = `<div class="ent-num"><span>DEF<b>${v.defesa}</b></span><span>ESQ<b>${v.esquiva}</b></span><span>BLQ<b>${v.bloqueio}</b></span>${v.rd ? `<span title="Resistência a Dano">RD<b>${esc(v.rd)}</b></span>` : ''}${v.desloc ? `<span>DESL<b>${esc(String(v.desloc).split('|')[0].trim())}</b></span>` : ''}${v.col === 'fichas' && !v.raw.isNpcAmeaca ? (mi => `<button type="button" class="ent-exp${mi.pronto ? ' pronto' : ''}" data-exp-abrir="${esc(v.id)}" title="Medidor de EXP (só o Mestre vê)${mi.pronto ? ` — marco de ${mi.marco}% pronto para revelar` : ''}">${mi.vamp ? '🦇 ' : ''}EXP<b>${esc(v.nex || '—')}</b><small>${(Math.round(mi.ex * 100) / 100).toLocaleString('pt-BR')}</small>${mi.pronto ? `<em>⬆${mi.marco}%</em>` : ''}</button>`)(window.medInfo(v.raw)) : (v.col === 'fichas' && v.nex ? `<span>EXP<b>${esc(v.nex)}</b></span>` : '')}</div>`;
         const extras = v.col === 'ameacas' ? [v.resist && `Resist.: ${v.resist}`, v.vuln && `Vulner.: ${v.vuln}`, v.imun && `Imune: ${v.imun}`, v.presenca && `Presença: ${v.presenca}`].filter(Boolean) : [];
         let alerta = caido ? (v.conds.includes('Morrendo') ? `💀 Morrendo — Salvaguarda DT ${dtSalvaguarda(v, Math.max(1, num(COMB.rodadaAtual) || 1))}` : '⛔ Abatido') : '';
         if (!alerta && v.col === 'fichas' && v.lucMax > 0) {   // fases da loucura (livro v1.3)
@@ -1978,6 +2004,94 @@
         if (innerWidth > 1280 || innerWidth <= 760 || !document.body.classList.contains('visor-aberto')) return;
         if (ev.target.closest('.col-visor') || ev.target.closest('[data-abrir],[data-abrir-lado]')) return;
         document.body.classList.remove('visor-aberto');
+    });
+
+
+    // ======================================================================
+    // MEDIDOR DE EXP (só o Mestre vê) + Vampirismo
+    // O Mestre soma frações de %; o jogador só vê o marco de 5% quando o Mestre revela.
+    // ======================================================================
+    // ⚠ VAMPIRISMO: matemática PROVISÓRIA (11/12/2026) — revisar depois de testar em mesa.
+    // Ritmo por trecho do medidor: tempo (% por ano) e mortes (% por morte).
+    const VAMP_TRECHOS = [
+        { ate: 50, nome: 'Despertar',             ano: 1,      morte: 1 / 5 },
+        { ate: 90, nome: 'Predador',              ano: 1 / 2,  morte: 1 / 20 },
+        { ate: 95, nome: 'Predador → Antigo',     ano: 1 / 25, morte: 1 / 100 },
+        { ate: 99, nome: 'Antigo → Calamidade',   ano: 1 / 50, morte: 1 / 200 }
+    ];
+    const fasePorMarco = n => n < 50 ? 'Despertar' : n < 95 ? 'Predador' : n < 99 ? 'Antigo' : 'Calamidade';
+    function vampAvancar(x, qtd, tipo) {   // percorre os trechos, mudando o ritmo ao cruzar cada limite
+        let r = qtd;
+        while (r > 1e-9 && x < 99) {
+            const t = VAMP_TRECHOS.find(t => x < t.ate), taxa = t[tipo], falta = (t.ate - x) / taxa;
+            if (r <= falta) { x += r * taxa; r = 0; } else { x = t.ate; r -= falta; }
+        }
+        return Math.min(99, x);
+    }
+    const medExata = raw => { const e = parseFloat(raw.expExata); return isNaN(e) ? (parseInt(raw.nex) || 5) : e; };
+    const marcoDe = x => x >= 99 ? 99 : Math.floor(x / 5 + 1e-9) * 5;
+    const fmtPct = x => (Math.round(x * 100) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+    const fmtTempo = m => { const a = Math.floor(m / 12), r = Math.round(m % 12); return (a ? a + (a === 1 ? ' ano' : ' anos') : '') + (a && r ? ' e ' : '') + (r || !a ? r + (r === 1 ? ' mês' : ' meses') : ''); };
+    window.medInfo = function (raw) {
+        const ex = medExata(raw), rev = parseInt(raw.nex) || 0, mc = marcoDe(ex);
+        return { ex, rev, marco: mc, pronto: mc > rev && rev < 99, vamp: !!raw.vampiro };
+    };
+
+    let MED_ID = null;
+    async function medSalvar(up, msg) {
+        try { await db.collection('fichas').doc(MED_ID).update(up); if (msg) toast(msg); }
+        catch (e) { console.error(e); toast('Sem permissão para alterar esta ficha.'); }
+    }
+    function abrirMedidor(id) { MED_ID = id; renderMedidor(); $('med-pan').classList.add('on'); }
+    function fecharMedidor() { MED_ID = null; $('med-pan').classList.remove('on'); }
+    function renderMedidor() {
+        const pan = $('med-pan'); if (!MED_ID || !pan) return;
+        const raw = FICHAS.get(MED_ID); if (!raw) { fecharMedidor(); return; }
+        const i = window.medInfo(raw), prox = Math.min(99, i.marco >= 95 ? 99 : i.marco + 5);
+        const pctBarra = i.ex >= 99 ? 100 : Math.max(0, Math.min(100, (i.ex - i.marco) / (prox - i.marco) * 100));
+        let h = `<div class="med-cab"><b>MEDIDOR DE EXP</b><span>${esc((raw.nome || 'Persona').trim())}</span><button type="button" class="med-x" data-med="fechar" title="Fechar">×</button></div>
+            <div class="med-num"><span>NA FICHA<b>${esc(raw.nex || '—')}</b></span><span>MEDIDOR<b>${fmtPct(i.ex)}</b></span></div>
+            <div class="med-barra" title="Até o próximo marco (${prox}%)"><i style="width:${pctBarra}%"></i></div>
+            ${i.pronto ? `<button type="button" class="med-revelar" data-med="revelar">⬆ Revelar o marco de ${i.marco}% na ficha</button>` : ''}
+            <div class="med-btns">${[-1, -0.1, 0.1, 0.5, 1, 5].map(v => `<button type="button" data-med="somar" data-v="${v}">${v > 0 ? '+' : '−'}${String(Math.abs(v)).replace('.', ',')}</button>`).join('')}</div>
+            <div class="med-linha"><input type="number" step="0.1" id="med-valor" placeholder="%"><button type="button" data-med="somar-campo">Somar</button></div>
+            <div class="med-sep"></div>
+            <button type="button" class="med-vamp-tg${i.vamp ? ' on' : ''}" data-med="vampiro">🦇 Vampirismo: ${i.vamp ? 'ligado' : 'desligado'}</button>`;
+        if (i.vamp) {
+            const t = VAMP_TRECHOS.find(t => i.ex < t.ate) || VAMP_TRECHOS[VAMP_TRECHOS.length - 1];
+            const umaCada = n => n === 1 ? 'por morte' : `a cada ${n} mortes`;
+            h += `<div class="med-num"><span>FASE<b>${fasePorMarco(i.rev)}</b></span><span>VÍTIMAS<b>${num(raw.vampVitimas)}</b>${num(raw.vampGula) ? ` <small>(${num(raw.vampGula)} por gula)</small>` : ''}</span></div>
+                <div class="med-num"><span>TEMPO COMO VAMPIRO<b>${fmtTempo(num(raw.vampMeses))}</b></span></div>
+                <div class="med-linha"><input type="number" min="1" value="1" id="med-mortes" title="Quantas mortes"><button type="button" data-med="morte">+ Morte</button><button type="button" data-med="gula" title="Matou com a Fome em 0: também custa 1 de Lucidez Máxima por morte">+ Gula</button></div>
+                <div class="med-linha"><input type="number" min="1" value="1" id="med-tempo"><select id="med-unid"><option value="m">meses</option><option value="a">anos</option></select><button type="button" data-med="tempo">Passar tempo</button></div>
+                <div class="med-nota">Ritmo agora (${esc(t.nome)}): +1% ${t.ano >= 1 ? 'por ano' : `a cada ${Math.round(1 / t.ano)} anos`} · +1% ${umaCada(Math.round(1 / t.morte))}.<br>⚠ Números provisórios: revisar depois do playtest.</div>`;
+        }
+        pan.innerHTML = h;
+    }
+    window.__medRender = renderMedidor;
+    document.addEventListener('click', async ev => {
+        const ab = ev.target.closest('[data-exp-abrir]'); if (ab) { ev.stopPropagation(); abrirMedidor(ab.dataset.expAbrir); return; }
+        const b = ev.target.closest('#med-pan [data-med]'); if (!b || !MED_ID) return;
+        const raw = FICHAS.get(MED_ID); if (!raw) return;
+        const i = window.medInfo(raw), a = b.dataset.med;
+        const somar = v => { const novo = Math.max(0, Math.min(100, i.ex + v)); medSalvar({ expExata: Math.round(novo * 10000) / 10000 }); };
+        if (a === 'fechar') fecharMedidor();
+        else if (a === 'somar') somar(parseFloat(b.dataset.v));
+        else if (a === 'somar-campo') { const v = parseFloat(String($('med-valor').value).replace(',', '.')); if (!isNaN(v) && v) somar(v); }
+        else if (a === 'revelar') medSalvar({ nex: i.marco + '%' }, `Marco de ${i.marco}% revelado na ficha.`);
+        else if (a === 'vampiro') medSalvar({ vampiro: !i.vamp }, i.vamp ? 'Vampirismo desligado.' : '🦇 Vampirismo ligado nesta ficha.');
+        else if (a === 'morte' || a === 'gula') {
+            const n = Math.max(1, num($('med-mortes').value)), novo = vampAvancar(i.ex, n, 'morte');
+            const up = { expExata: Math.round(novo * 10000) / 10000, vampVitimas: num(raw.vampVitimas) + n };
+            let msg = `+${n} ${n === 1 ? 'morte' : 'mortes'}: +${fmtPct(novo - i.ex)} no medidor.`;
+            if (a === 'gula') { up.vampGula = num(raw.vampGula) + n; up.sanMax = Math.max(0, num(raw.sanMax) - n); msg += ` Gula: −${n} de Lucidez Máxima.`; }
+            medSalvar(up, msg);
+        }
+        else if (a === 'tempo') {
+            const q = Math.max(1, num($('med-tempo').value)), meses = $('med-unid').value === 'a' ? q * 12 : q;
+            const novo = vampAvancar(i.ex, meses / 12, 'ano');
+            medSalvar({ expExata: Math.round(novo * 10000) / 10000, vampMeses: num(raw.vampMeses) + meses }, `+${fmtTempo(meses)}: +${fmtPct(novo - i.ex)} no medidor.`);
+        }
     });
 
     // ======================================================================
