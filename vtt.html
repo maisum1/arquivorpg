@@ -70,6 +70,7 @@
         .ferr button.on { background: #e8e2d4; color: #111; }
         .ferr button.so-mestre { display: none !important; }
         body.mestre .ferr button.so-mestre { display: flex !important; }
+        body.mestre .ferr button.fora-cam, body .ferr button.fora-cam { display: none !important; }
         .ferr hr { border: none; border-top: 1px solid rgba(255,255,255,.14); margin: 2px 4px; }
         .ferr button kbd { position: absolute; right: 2px; bottom: 1px; font: 700 8px 'Inter', sans-serif; opacity: .55; }
         .ferr .cam-tit { font: 900 7px 'Inter', sans-serif; letter-spacing: .12em; color: #9d968a; text-align: center; margin-top: 2px; display: none; }
@@ -257,6 +258,32 @@
         .fechado-jog.on { display: flex; }
         .fechado-jog b { font: 900 22px 'Crimson Text', serif; letter-spacing: .14em; }
         .fechado-jog span { font: 13px 'Special Elite', monospace; opacity: .75; max-width: 420px; }
+
+        /* visualizador (Shift+Z e documentos): a imagem "salta" do token para o meio da tela */
+        .zoomv { position: fixed; inset: 0; z-index: 140; display: none; }
+        .zoomv.on { display: block; }
+        .zoomv-fundo { position: absolute; inset: 0; background: rgba(0,0,0,0); transition: background .28s ease .12s; }
+        .zoomv.aberto .zoomv-fundo { background: rgba(0,0,0,.55); }
+        .zoomv-obj { position: absolute; transition: left .3s cubic-bezier(.2,.8,.25,1), top .3s cubic-bezier(.2,.8,.25,1), width .3s cubic-bezier(.2,.8,.25,1), height .3s cubic-bezier(.2,.8,.25,1), opacity .2s; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+        .zoomv-obj img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 10px 28px rgba(0,0,0,.55)); }
+        .zoomv-obj iframe { width: 100%; height: 100%; border: none; background: #fff; pointer-events: auto; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+        .zoomv-obj .papel { width: 100%; max-height: 100%; overflow: auto; pointer-events: auto; background: #efe6d2; color: #201a12; padding: 26px 28px; box-shadow: 0 10px 40px rgba(0,0,0,.6); white-space: pre-wrap; font: 17px/1.6 'Special Elite', 'Courier Prime', monospace; }
+        .zoomv-btn { position: absolute; display: none; padding: 8px 14px; background: rgba(20,18,16,.92); color: #f2eadb; border: 1px solid rgba(255,255,255,.35); font: 900 11px 'Inter', sans-serif; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; opacity: 0; transition: opacity .2s .25s; }
+        .zoomv.aberto .zoomv-btn.on { display: block; opacity: 1; }
+        .zoomv-btn:hover { background: #f2c14e; color: #111; }
+        .doc-it.sel { background: rgba(242,193,78,.18); }
+        .doc-it { cursor: pointer; }
+        /* cinemáticas: ocupam a tela toda */
+        .cine { position: fixed; inset: 0; z-index: 400; background: #000; display: none; opacity: 0; transition: opacity .7s ease; }
+        .cine.on { display: block; }
+        .cine.visivel { opacity: 1; }
+        .cine-tela, .cine-tela video, .cine-tela iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: none; object-fit: contain; background: #000; }
+        .cine-msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); color: #ddd; font: 13px 'Special Elite', monospace; text-align: center; pointer-events: none; }
+        .cine-ctl { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 6px; opacity: 0; transition: opacity .3s; }
+        .cine:hover .cine-ctl, .cine-ctl.mostra { opacity: 1; }
+        .cine-ctl button { background: rgba(0,0,0,.6); color: #eee; border: 1px solid rgba(255,255,255,.35); padding: 7px 11px; font: 900 11px 'Inter', sans-serif; letter-spacing: .05em; cursor: pointer; }
+        .cine-ctl button[hidden] { display: none; }
+        body.camera .cine-ctl { display: none; }
         /* documentos */
         .doc-it { display: flex; align-items: center; gap: 6px; padding: 7px 0; border-bottom: 1px dotted var(--card-border); }
         .doc-it .nm { flex: 1; min-width: 0; font: 700 12px 'Inter', sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -405,6 +432,7 @@
             <label class="chk"><input type="checkbox" id="tk-oculto"> Oculto dos jogadores (camada do Mestre)</label>
             <button type="button" class="tk-abre" id="tk-luz-btn">💡 Luz dinâmica e visão</button>
             <div id="tk-luz-box" hidden>
+            <div><label class="rot" for="tk-preset">Pronta para usar</label><select class="campo" id="tk-preset"></select></div>
             <div class="grade2">
                 <div><label class="rot" for="tk-luzf">Luz forte (m)</label><input class="campo" type="number" min="0" step="0.5" id="tk-luzf"></div>
                 <div><label class="rot" for="tk-luzr">Luz fraca (m)</label><input class="campo" type="number" min="0" step="0.5" id="tk-luzr"></div>
@@ -424,10 +452,9 @@
 
 <div class="menu" id="menu"></div>
 
-<div class="docv" id="docv"><div class="docv-caixa">
-    <header><b id="docv-t">Documento</b><button type="button" id="docv-mostrar" title="Mostrar este documento na tela de todos">📣 Mostrar a todos</button><button type="button" id="docv-x">✕ Fechar</button></header>
-    <div class="docv-corpo" id="docv-corpo"></div>
-</div></div>
+<div class="zoomv" id="docv"><div class="zoomv-fundo"></div><div class="zoomv-obj" id="docv-obj"></div><button type="button" class="zoomv-btn" id="docv-mostrar">Mostrar a todos</button></div>
+
+<div class="cine" id="cine"><div class="cine-tela" id="cine-tela"></div><div class="cine-msg" id="cine-msg"></div><div class="cine-ctl" id="cine-ctl"><button type="button" id="cine-cheia">⛶ Tela cheia</button><button type="button" id="cine-som">🔊 Ativar som</button><button type="button" class="so-mestre" id="cine-parar">■ Encerrar para todos</button></div></div>
 
 <div class="modal" id="m-doc">
     <div class="modal-caixa">
@@ -448,6 +475,7 @@
     <div class="modal-caixa">
         <header>Luz</header>
         <div class="corpo">
+            <div><label class="rot" for="lz-preset">Pronta para usar</label><select class="campo" id="lz-preset"></select></div>
             <div class="grade2">
                 <div><label class="rot" for="lz-forte">Luz forte (m)</label><input class="campo" type="number" min="0" step="0.5" id="lz-forte"></div>
                 <div><label class="rot" for="lz-fraca">Luz fraca (m)</label><input class="campo" type="number" min="0" step="0.5" id="lz-fraca"></div>
@@ -530,7 +558,8 @@
     // ======================================================================
     let USER = null, CAMP = null, VTT = {}, EH_MESTRE = false, VER_JOG = false, VTT_OK = false;
     let CAMERA = false;
-    let FECHADO = false;             // jogador: o Mestre ainda não abriu o VTT              // janela "câmera dos jogadores" (vtt.html?camera=1)
+    let FECHADO = false;
+    let CINE_ATIVO = false;          // cinemática na tela (o som da mesa abaixa)             // jogador: o Mestre ainda não abriu o VTT              // janela "câmera dos jogadores" (vtt.html?camera=1)
     let NOME_JOG = '';
     const CENAS = new Map();         // id -> dados (mestre: todas; jogador: só a ativa)
     let CENA_ID = null;              // cena na tela
@@ -569,6 +598,7 @@
     const rRelay = () => rVtt().collection('relay');
     const rAoVivo = () => rVtt().collection('aovivo');
     const rDocs = () => rVtt().collection('docs');
+    const rCines = () => rVtt().collection('cines');
     const refDe = k => k[0] === 'm' ? rToks(CENA_ID).doc(k.slice(2)) : rObjs(CENA_ID).doc(k.slice(2));
     const itemDe = k => k[0] === 'm' ? TOK.get(k.slice(2)) : OBJ.get(k.slice(2));
 
@@ -613,6 +643,15 @@
     // ======================================================================
     const cenaAtual = () => (CENA_ID && CENAS.get(CENA_ID)) || null;
     const modoJog = () => !EH_MESTRE || VER_JOG;
+    let VER_UID = null;              // visão do jogador: null = todos os jogadores somados; uid = só aquele jogador
+    // "esse token é meu?" do ponto de vista de quem está olhando (jogador, Mestre, ou Mestre vendo como um jogador)
+    function ehMeuPersp(dono) {
+        if (!EH_MESTRE) return !!dono && dono === (USER && USER.uid);
+        if (!VER_JOG) return true;
+        return VER_UID ? dono === VER_UID : !!dono;
+    }
+    // camada em que o Mestre está mexendo: o resto fica mais apagado (só para ele, fora da visão do jogador)
+    const aCam = c => (EH_MESTRE && !VER_JOG && c !== CAM_ATIVA) ? .4 : 1;
     function grade(c) {
         const g = (c && c.grade) || {};
         return { tam: Math.max(8, num(g.tam, 70)), ox: num(g.ox), oy: num(g.oy), mostrar: g.mostrar !== false, snap: g.snap !== false, cor: g.cor || '#000000', alfa: clamp(num(g.alfa, .25), 0, 1) };
@@ -633,6 +672,27 @@
     const COR_LUZ = '#ffae5c';
     const CORES_LUZ = ['#ffae5c', '#ffe7b3', '#ffffff', '#9fd0ff', '#7dff9a', '#ff5a4a', '#c08cff', '#ffd23f'];
     const EFEITOS_LUZ = [['', 'Constante'], ['piscar', 'Tremulando (vela, tocha, fogo)'], ['falhar', 'Falhando (lâmpada ou lanterna com mau contato)'], ['pulsar', 'Pulsando devagar (alarme, magia)'], ['estrobo', 'Estroboscópio (pisca rápido)']];
+    // luzes prontas (metros e graus); cone 360 = em volta
+    const PRESETS_LUZ = [
+        ['lanterna', 'Lanterna', { forte: 6, fraca: 16, cone: 50, cor: '#eaf2ff', efeito: '' }],
+        ['celular', 'Flash de celular', { forte: 2.5, fraca: 7, cone: 75, cor: '#ffffff', efeito: '' }],
+        ['falhando', 'Lanterna falhando', { forte: 6, fraca: 16, cone: 50, cor: '#eaf2ff', efeito: 'falhar' }],
+        ['holofote', 'Holofote / farol de carro', { forte: 14, fraca: 32, cone: 28, cor: '#ffffff', efeito: '' }],
+        ['tela', 'Tela de celular / notebook', { forte: 1, fraca: 3.5, cone: 120, cor: '#a9c8ff', efeito: '' }],
+        ['lampiao', 'Lampião', { forte: 3, fraca: 8, cone: 360, cor: '#ffb45e', efeito: 'piscar' }],
+        ['vela', 'Vela', { forte: 1, fraca: 3.5, cone: 360, cor: '#ffb347', efeito: 'piscar' }],
+        ['isqueiro', 'Isqueiro / fósforo', { forte: .8, fraca: 2.5, cone: 360, cor: '#ffc06a', efeito: 'piscar' }],
+        ['tocha', 'Tocha', { forte: 4, fraca: 10, cone: 360, cor: '#ff9a3c', efeito: 'piscar' }],
+        ['fogueira', 'Fogueira', { forte: 5, fraca: 13, cone: 360, cor: '#ff8a2a', efeito: 'piscar' }],
+        ['sinalizador', 'Sinalizador vermelho', { forte: 5, fraca: 13, cone: 360, cor: '#ff3b2f', efeito: 'piscar' }],
+        ['quimica', 'Luz química (bastão verde)', { forte: 1.5, fraca: 4.5, cone: 360, cor: '#7dff9a', efeito: '' }],
+        ['lampada', 'Lâmpada', { forte: 4, fraca: 9, cone: 360, cor: '#fff1d6', efeito: '' }],
+        ['lampada-falha', 'Lâmpada falhando', { forte: 4, fraca: 9, cone: 360, cor: '#fff1d6', efeito: 'falhar' }],
+        ['emergencia', 'Luz de emergência', { forte: 4, fraca: 10, cone: 360, cor: '#ff2a1a', efeito: 'pulsar' }],
+        ['tv', 'TV ligada', { forte: 2, fraca: 6, cone: 360, cor: '#9fc7ff', efeito: 'piscar' }],
+        ['lua', 'Luar pela janela', { forte: 3, fraca: 9, cone: 360, cor: '#b9ccff', efeito: '' }]
+    ];
+    const opcoesPreset = so360 => '<option value="">— escolher —</option>' + PRESETS_LUZ.filter(p => !so360 || p[2].cone >= 360).map(([id, n]) => `<option value="${id}">${n}</option>`).join('');
     const h01 = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
     const sem = s => { let h = 7; for (const ch of String(s || '')) h = (h * 31 + ch.charCodeAt(0)) % 100000; return h; };
     function ruido1(x) { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return h01(i) * (1 - u) + h01(i + 1) * u; }
@@ -792,16 +852,20 @@
     // O jogador manda uma oferta WebRTC pelo Firestore (p2p/{uid}); o Mestre responde.
     // O arquivo vai direto do PC do Mestre pelo canal de dados.
     // ======================================================================
-    const P2P = { pc: null, dc: null, sessao: null, unsub: null, estado: 'off', falhou: false };
+    const P2P = { pc: null, dc: null, dcG: null, sessao: null, unsub: null, estado: 'off', falhou: false };
     const PEND = new Map();          // hash -> pedido
-    let RX = null;                   // arquivo chegando agora
+    const RXS = { n: null, g: null }; // arquivo chegando agora (canal normal e canal dos grandes, como vídeos)
+    const recebendo = h => (RXS.n && RXS.n.h === h) || (RXS.g && RXS.g.h === h);
+    const GRANDE = 8e6;              // acima disso vai pelo canal dos grandes (não trava os mapas)
+    const RELAY_MAX = 25e6;          // plano B (Firestore) só para arquivos até 25 MB
 
     function enviarDC(o) { try { P2P.dc.send(JSON.stringify(o)); } catch (e) {} }
     function fecharP2P() {
         try { P2P.unsub && P2P.unsub(); } catch (e) {}
         try { P2P.dc && P2P.dc.close(); } catch (e) {}
         try { P2P.pc && P2P.pc.close(); } catch (e) {}
-        Object.assign(P2P, { pc: null, dc: null, unsub: null, sessao: null, estado: 'off' }); RX = null;
+        try { P2P.dcG && P2P.dcG.close(); } catch (e) {}
+        Object.assign(P2P, { pc: null, dc: null, dcG: null, unsub: null, sessao: null, estado: 'off' }); RXS.n = RXS.g = null;
     }
     function esperarIce(pc, ms) {
         return new Promise(res => {
@@ -814,12 +878,14 @@
         if (P2P.pc) return;
         const pc = new RTCPeerConnection(ICE);
         const dc = pc.createDataChannel('arquivos', { ordered: true }); dc.binaryType = 'arraybuffer';
+        const dcG = pc.createDataChannel('grandes', { ordered: true }); dcG.binaryType = 'arraybuffer';
+        dcG.onmessage = ev => rxMsg(ev.data, 'g');
         const sessao = rid();
-        Object.assign(P2P, { pc, dc, sessao, estado: 'aguardando' });
+        Object.assign(P2P, { pc, dc, dcG, sessao, estado: 'aguardando' });
         dc.onopen = () => {
             if (P2P.pc !== pc) return;
             P2P.estado = 'conectado'; P2P.falhou = false;
-            PEND.forEach(p => { if (!p.feito) { p.pedidoP2P = true; enviarDC({ t: 'pedir', h: p.hash }); } });
+            PEND.forEach(p => { if (!p.feito) { p.pedidoP2P = true; enviarDC({ t: 'pedir', h: p.hash, g: p.g }); } });
             progresso();
         };
         dc.onclose = () => {
@@ -827,7 +893,7 @@
             fecharP2P(); PEND.forEach(p => { p.pedidoP2P = false; p.recebido = 0; });
             progresso(); if (PEND.size) setTimeout(() => { if (PEND.size) conectarP2P(); }, 2500);
         };
-        dc.onmessage = ev => rxMsg(ev.data);
+        dc.onmessage = ev => rxMsg(ev.data, 'n');
         pc.onconnectionstatechange = () => {
             if (P2P.pc !== pc) return;
             if (pc.connectionState === 'failed') {
@@ -854,24 +920,25 @@
         const h = meta.hash;
         if (PEND.has(h)) return PEND.get(h).prom;
         let res; const prom = new Promise(r => { res = r; });
-        const p = { hash: h, tam: meta.tam || 0, recebido: 0, prom, res, feito: false, via: null, erro: null };
+        const p = { hash: h, tam: meta.tam || 0, recebido: 0, prom, res, feito: false, via: null, erro: null, g: (meta.tam || 0) > GRANDE };
         PEND.set(h, p);
         if (P2P.falhou) usarRelay(p);
-        if (P2P.dc && P2P.dc.readyState === 'open') { p.pedidoP2P = true; enviarDC({ t: 'pedir', h }); }
+        if (P2P.dc && P2P.dc.readyState === 'open') { p.pedidoP2P = true; enviarDC({ t: 'pedir', h, g: p.g }); }
         else conectarP2P().catch(e => { console.warn(e); fecharP2P(); usarRelay(p); });
-        p.timer = setTimeout(() => { if (!p.feito && !(RX && RX.h === h)) usarRelay(p); }, 20000);
+        if (!p.g) p.timer = setTimeout(() => { if (!p.feito && !recebendo(h)) usarRelay(p); }, 20000);
         progresso();
         return prom;
     }
-    function rxMsg(data) {
+    function rxMsg(data, canal) {
+        const RX = RXS[canal];
         if (typeof data === 'string') {
             let o; try { o = JSON.parse(data); } catch (e) { return; }
-            if (o.t === 'ini') { RX = { h: o.h, tam: o.tam, mime: o.mime, partes: [], n: 0 }; const p = PEND.get(o.h); if (p) { p.via = 'p2p'; p.tam = o.tam; p.erro = null; } }
+            if (o.t === 'ini') { RXS[canal] = { h: o.h, tam: o.tam, mime: o.mime, partes: [], n: 0 }; const p = PEND.get(o.h); if (p) { p.via = 'p2p'; p.tam = o.tam; p.erro = null; } }
             else if (o.t === 'fim') {
-                if (RX && RX.h === o.h) { const p = PEND.get(o.h); if (p && RX.n === RX.tam) concluir(p, new Blob(RX.partes, { type: RX.mime })); RX = null; }
+                if (RX && RX.h === o.h) { const p = PEND.get(o.h); if (p && RX.n === RX.tam) concluir(p, new Blob(RX.partes, { type: RX.mime })); RXS[canal] = null; }
             } else if (o.t === 'erro') {
                 const p = PEND.get(o.h);
-                if (p) { p.erro = o.msg || 'erro'; setTimeout(() => { if (!p.feito && P2P.dc && P2P.dc.readyState === 'open') enviarDC({ t: 'pedir', h: p.hash }); }, 15000); }
+                if (p) { p.erro = o.msg || 'erro'; setTimeout(() => { if (!p.feito && P2P.dc && P2P.dc.readyState === 'open') enviarDC({ t: 'pedir', h: p.hash, g: p.g }); }, 15000); }
             }
             progresso();
         } else if (RX) {
@@ -890,7 +957,7 @@
     }
     // plano B: o Mestre sobe o arquivo em pedaços para o Firestore e o jogador baixa
     function usarRelay(p) {
-        if (p.feito || p.relayPedido) return;
+        if (p.feito || p.relayPedido || (p.tam || 0) > RELAY_MAX) return;
         p.relayPedido = true;
         rP2P().doc(USER.uid).set({ relay: firebase.firestore.FieldValue.arrayUnion(p.hash), nome: NOME_JOG, ts: Date.now() }, { merge: true }).catch(e => console.warn(e));
         p.unsubRelay = rRelay().doc(p.hash).onSnapshot(async s => {
@@ -904,7 +971,7 @@
                     if (p.feito) return;
                     const d = await rRelay().doc(p.hash + '_' + i).get();
                     const u8 = d.data().d.toUint8Array(); partes.push(u8); n += u8.length;
-                    if (!(RX && RX.h === p.hash)) { p.recebido = n; progresso(); }
+                    if (!recebendo(p.hash)) { p.recebido = n; progresso(); }
                 }
                 concluir(p, new Blob(partes, { type: m.mime }));
             } catch (e) { console.warn(e); p.relayPedido = false; p.via = null; }
@@ -917,9 +984,10 @@
         requestAnimationFrame(() => {
             rafProg = false;
             const el = $('receb');
-            if (EH_MESTRE || !PEND.size) { el.classList.remove('on'); if (ABA === 'mapa') renderPainel(); return; }
+            const pend = [...PEND.values()].filter(p => !p.g);   // vídeos grandes têm progresso próprio no painel
+            if (EH_MESTRE || !pend.length) { el.classList.remove('on'); if (ABA === 'mapa') renderPainel(); return; }
             let tam = 0, rec = 0, erro = false, relay = false;
-            PEND.forEach(p => { tam += p.tam || 0; rec += p.recebido || 0; if (p.erro) erro = true; if (p.via === 'relay') relay = true; });
+            pend.forEach(p => { tam += p.tam || 0; rec += p.recebido || 0; if (p.erro) erro = true; if (p.via === 'relay') relay = true; });
             const pct = tam ? Math.min(100, Math.floor(rec / tam * 100)) : 0;
             let txt;
             if (erro) txt = 'O Mestre não tem um dos mapas neste PC. Avise o Mestre.';
@@ -954,15 +1022,19 @@
     async function atender(uid, d) {
         const velho = PEERS.get(uid); if (velho) fecharPeer(velho);
         const pc = new RTCPeerConnection(ICE);
-        const pe = { uid, sessao: d.sessao, nome: d.nome || '', pc, dc: null, fila: [], enviando: false, estado: 'negociando', enviados: 0, relay: false };
+        const pe = { uid, sessao: d.sessao, nome: d.nome || '', pc, dc: null, dcG: null, fila: [], filaG: [], enviandoG: false, enviando: false, estado: 'negociando', enviados: 0, relay: false };
         PEERS.set(uid, pe);
         pc.ondatachannel = ev => {
+            if (ev.channel.label === 'grandes') { pe.dcG = ev.channel; pe.dcG.binaryType = 'arraybuffer'; pe.dcG.bufferedAmountLowThreshold = 512 * 1024; return; }
             const dc = ev.channel; pe.dc = dc; dc.binaryType = 'arraybuffer'; dc.bufferedAmountLowThreshold = 512 * 1024;
             dc.onopen = () => { pe.estado = 'conectado'; renderConexoes(); };
             dc.onclose = () => { if (PEERS.get(uid) === pe) { pe.estado = 'desconectado'; renderConexoes(); } };
             dc.onmessage = m => {
                 let o; try { o = JSON.parse(m.data); } catch (e) { return; }
-                if (o.t === 'pedir' && o.h) { if (!pe.fila.includes(o.h)) pe.fila.push(o.h); processarFila(pe); }
+                if (o.t === 'pedir' && o.h) {
+                    if (o.g && pe.dcG) { if (!pe.filaG.includes(o.h)) pe.filaG.push(o.h); processarFila(pe, true); }
+                    else { if (!pe.fila.includes(o.h)) pe.fila.push(o.h); processarFila(pe); }
+                }
             };
             if (dc.readyState === 'open') dc.onopen();
         };
@@ -982,27 +1054,33 @@
         } catch (e) { console.warn(e); pe.estado = 'erro'; renderConexoes(); }
     }
     const esperarBuffer = dc => new Promise(r => { const f = () => { dc.removeEventListener('bufferedamountlow', f); r(); }; dc.addEventListener('bufferedamountlow', f); setTimeout(f, 4000); });
-    async function processarFila(pe) {
-        if (pe.enviando) return; pe.enviando = true;
+    async function processarFila(pe, grande) {
+        const chave = grande ? 'enviandoG' : 'enviando', fila = grande ? pe.filaG : pe.fila;
+        if (pe[chave]) return; pe[chave] = true;
         try {
-            while (pe.fila.length && pe.dc && pe.dc.readyState === 'open') {
-                const h = pe.fila.shift();
+            while (fila.length) {
+                const dc = grande ? pe.dcG : pe.dc;
+                if (!dc || dc.readyState !== 'open') break;
+                const h = fila.shift();
                 const reg = await idbGet('mestre', h).catch(() => null);
                 if (!reg) { pe.dc.send(JSON.stringify({ t: 'erro', h, msg: 'falta' })); continue; }
-                const buf = await reg.blob.arrayBuffer();
                 const mms = pe.pc.sctp && pe.pc.sctp.maxMessageSize;
-                const max = Math.min(65536, mms > 0 ? mms : 16384);
-                pe.dc.send(JSON.stringify({ t: 'ini', h, tam: buf.byteLength, mime: reg.mime || 'image/png' }));
-                for (let off = 0; off < buf.byteLength; off += max) {
-                    if (pe.dc.readyState !== 'open') throw new Error('canal fechado');
-                    if (pe.dc.bufferedAmount > 4 * 1024 * 1024) await esperarBuffer(pe.dc);
-                    pe.dc.send(buf.slice(off, off + max));
+                const max = Math.min(65536, mms > 0 ? mms : 16384), tam = reg.blob.size;
+                dc.send(JSON.stringify({ t: 'ini', h, tam, mime: reg.mime || 'image/png' }));
+                // lê em blocos de 4 MB (vídeos grandes não precisam caber inteiros na memória de uma vez)
+                for (let bl = 0; bl < tam; bl += 4194304) {
+                    const buf = await reg.blob.slice(bl, Math.min(tam, bl + 4194304)).arrayBuffer();
+                    for (let off = 0; off < buf.byteLength; off += max) {
+                        if (dc.readyState !== 'open') throw new Error('canal fechado');
+                        if (dc.bufferedAmount > 4 * 1024 * 1024) await esperarBuffer(dc);
+                        dc.send(buf.slice(off, off + max));
+                    }
                 }
-                pe.dc.send(JSON.stringify({ t: 'fim', h }));
+                dc.send(JSON.stringify({ t: 'fim', h }));
                 pe.enviados++; renderConexoes();
             }
         } catch (e) { console.warn(e); }
-        finally { pe.enviando = false; }
+        finally { pe[chave] = false; }
     }
     async function servirRelay(h, uid) {
         const pe = PEERS.get(uid); if (pe) { pe.relay = true; }
@@ -1013,6 +1091,7 @@
             if (meta.exists && meta.data().pronto) return;
             const reg = await idbGet('mestre', h).catch(() => null);
             if (!reg) { RELAY_FEITO.delete(h); return; }
+            if (reg.blob.size > RELAY_MAX) return;
             const u8 = new Uint8Array(await reg.blob.arrayBuffer());
             const n = Math.max(1, Math.ceil(u8.length / RELAY_PEDACO)), ts = Date.now();
             for (let i = 0; i < n; i++) {
@@ -1154,6 +1233,7 @@
         ctx.save();
         if (!transl && fech.length) { ctx.beginPath(); ctx.rect(0, 0, W, H); fech.forEach(x => caminho(x.pts)); ctx.clip('evenodd'); }
         if (iIn) ctx.drawImage(iIn, 0, 0, W, H);
+        ctx.globalAlpha = aCam('fundo');
         if (verCamada('fundo')) objsDe('prop').filter(o => camadaProp(o) === 'fundo').sort((a, b) => num(a.z) - num(b.z)).forEach(o => desenharProp(o));
         ctx.restore();
 
@@ -1184,7 +1264,8 @@
         objsDe('area').sort((a, b) => num(a.ordem) - num(b.ordem)).forEach(o => desenharArea(o));
 
         // fumaça, luz dinâmica e névoa (a parte pesada só quando algo muda; luzes com efeito são remontadas a cada quadro)
-        if (FUM.versao !== objV || FUM.cena !== CENA_ID) calcFumaca(c);
+        const arrastaFumaca = DRAG && [...DRAG.chaves].some(k => (itemDe(k) || {}).tipo === 'fumaca');
+        if (FUM.versao !== objV || FUM.cena !== CENA_ID || arrastaFumaca || FUM.arrastava) { calcFumaca(c); FUM.arrastava = arrastaFumaca; }
         if (ESC.versao !== escV || ESC.cena !== CENA_ID) {
             const agora = performance.now();
             if (agora - ESC.ultimo > 45 || ESC.cena !== CENA_ID) { calcEscuridao(c); ESC.versao = escV; ESC.cena = CENA_ID; ESC.ultimo = agora; }
@@ -1199,14 +1280,16 @@
         const ini = iniInfo();
         const ordemTk = (a, b) => (num(b.tam, 1) - num(a.tam, 1)) || (SEL.has('m:' + a.id) - SEL.has('m:' + b.id));
         if (verCamada('tokens')) {
+            ctx.save(); ctx.globalAlpha = aCam('tokens');
             objsDe('prop').filter(o => camadaProp(o) === 'tokens').sort((a, b) => num(a.z) - num(b.z)).forEach(o => desenharProp(o));
             if (!ESC.ativo) [...TOK.values()].filter(t => !t.oculto).sort(ordemTk).forEach(t => desenharToken(t, g, jog, ini));
+            ctx.restore();
         }
 
         // 7) camada do Mestre (objetos e tokens ocultos, meio transparentes)
         if (!jog && verCamada('mestre')) {
-            ctx.save(); ctx.globalAlpha = .55; objsDe('prop').filter(o => camadaProp(o) === 'mestre').forEach(o => desenharProp(o)); ctx.restore();
-            [...TOK.values()].filter(t => t.oculto).sort(ordemTk).forEach(t => desenharToken(t, g, jog, ini));
+            ctx.save(); ctx.globalAlpha = .55 * aCam('mestre'); objsDe('prop').filter(o => camadaProp(o) === 'mestre').forEach(o => desenharProp(o)); ctx.restore();
+            ctx.save(); ctx.globalAlpha = aCam('mestre'); [...TOK.values()].filter(t => t.oculto).sort(ordemTk).forEach(t => desenharToken(t, g, jog, ini)); ctx.restore();
         }
 
         // 8) escuridão: luz dinâmica + névoa
@@ -1219,13 +1302,15 @@
                 ctx.globalCompositeOperation = 'source-over';
             }
             ctx.globalAlpha = jog ? 1 : .5; ctx.drawImage(ESC.cv, 0, 0, W, H);
+            // Mestre: a névoa de combate vai à parte (mais forte quando ele está na camada do Mestre)
+            if (!jog && nevoaCena(c).ativa) { ctx.globalAlpha = CAM_ATIVA === 'mestre' ? .6 : .3; ctx.drawImage(ESC.nevD, 0, 0, W, H); }
             ctx.restore();
             // tokens por cima do escuro: o seu (e, para o Mestre, todos) inteiro; os outros com a luz que recebem
             if (verCamada('tokens')) [...TOK.values()].filter(t => !t.oculto).sort(ordemTk).forEach(t => {
-                const inteiro = !jog || (!!t.dono && (t.dono === meu() || VER_JOG));
+                const inteiro = !jog || (!!t.dono && ehMeuPersp(t.dono));
                 const n = inteiro ? 1 : (ESC.nivel.get(t.id) || 0);
                 if (n < .03) return;
-                ctx.save(); ctx.globalAlpha = Math.min(1, n * 1.15); desenharToken(t, g, jog, ini); ctx.restore();
+                ctx.save(); ctx.globalAlpha = Math.min(1, n * 1.15) * aCam('tokens'); desenharToken(t, g, jog, ini); ctx.restore();
             });
         }
 
@@ -1360,7 +1445,7 @@
         const vez = ini && fid && ini.atualId === fid;
         const im = imgToken(t, fi);
         ctx.save(); ctx.translate(x, y);
-        if (t.oculto) ctx.globalAlpha = .5;
+        if (t.oculto) ctx.globalAlpha *= .5;
         if (vez) { ctx.beginPath(); ctx.arc(0, 0, r * 1.08, 0, Math.PI * 2); ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = Math.max(3 / z, r * .1); ctx.shadowColor = '#f2c14e'; ctx.shadowBlur = 16; ctx.stroke(); ctx.shadowBlur = 0; }
         ctx.save(); if (t.rot) ctx.rotate(t.rot * Math.PI / 180);
         if (im && (t.forma || 'livre') === 'livre') {
@@ -1393,7 +1478,7 @@
             ctx.fillStyle = vez ? '#111' : '#fff'; ctx.font = `900 ${rb * 1.2}px Inter, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n, -r + rb * .6, -r + rb * .65);
         }
         // anéis de vitalidade, lucidez e fôlego (sem números para quem não é dono)
-        const souDono = (EH_MESTRE && !VER_JOG) || (!!t.dono && t.dono === meu());
+        const souDono = (EH_MESTRE && !VER_JOG) || (!!t.dono && ehMeuPersp(t.dono));
         const modoAneis = t.aneis || (fi && (fi.persona || t.barra) ? 'todos' : 'dono');
         const mostraFicha = !!fi && modoAneis !== 'nenhum' && (modoAneis === 'todos' || souDono);
         if (mostraFicha) {
@@ -1418,7 +1503,7 @@
         const girandoLuz = ACAO && ACAO.tipo === 'lanterna';
         if ((SEL.has('m:' + t.id) || HOVER === 'm:' + t.id) && !girandoLuz) {
             const nums = fi && souDono ? statsDe(fi).map(s => `${s.k === 'pv' ? '♥' : s.k === 'luc' ? '✦' : '⚡'}${s.v}/${s.max}`).join(' ') : '';
-            const nome = (t.oculto ? '👁 ' : '') + (t.nome || (fi && fi.nome) || 'Token') + (nums ? '  ' + nums : '');
+            const nome = (t.oculto ? '👁 ' : '') + (String(t.nome || (fi && fi.nome) || 'Token').trim().split(/\s+/)[0]) + (nums ? '  ' + nums : '');
             rotulo(nome, x, y + r + (mostraFicha ? statsDe(fi).length * 4 + 10 : 0) / z + (mostraFicha && fi.conds.length ? 26 : 13) / z);
         }
     }
@@ -1426,6 +1511,7 @@
     // ---------- guias do Mestre: casas, paredes, portas, luzes ----------
     function desenharGuias(c, casas) {
         const z = cam.z;
+        ctx.save(); ctx.globalAlpha = aCam('fundo');
         casas.forEach(x => {
             const cor = x.aberto ? '#7fd17f' : '#e0a060';
             ctx.save(); ctx.beginPath(); caminho(x.pts);
@@ -1459,6 +1545,7 @@
             if (o.efeito) { ctx.fillStyle = '#111'; ctx.font = `900 ${12 / z}px Inter, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('~', x, y); }
             ctx.restore();
         });
+        ctx.restore();
     }
 
     // ---------- seleção ----------
@@ -1469,6 +1556,7 @@
         if (it.tipo === 'prop') { const w = num(it.w, 70), h = num(it.h, 70); return [it.x - w / 2 + dx, it.y - h / 2 + dy, it.x + w / 2 + dx, it.y + h / 2 + dy]; }
         if (it.tipo === 'desenho') { const b = caixaDesenho(it); return [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy]; }
         if (it.tipo === 'area') { const b = caixaArea(it); return [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy]; }
+        if (it.tipo === 'fumaca') { if (it.forma === 'circulo') { const R = num(it.r, 60); return [num(it.x) - R + dx, num(it.y) - R + dy, num(it.x) + R + dx, num(it.y) + R + dy]; } const b = caixaDesenho({ pts: it.pts || [], esp: num(it.raio, 60) * 2 }); return [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy]; }
         if (it.tipo === 'luz') return [it.x - 9 / cam.z + dx, it.y - 9 / cam.z + dy, it.x + 9 / cam.z + dx, it.y + 9 / cam.z + dy];
         if (it.tipo === 'parede') return caixaDesenho({ pts: it.pts, esp: 0 });
         return null;
@@ -1596,7 +1684,7 @@
     // ======================================================================
     // LUZ DINÂMICA E NÉVOA — calculadas num canvas do tamanho do mapa (reduzido), só quando algo muda
     // ======================================================================
-    const ESC = { corX: document.createElement('canvas'), temCorX: false, cv: document.createElement('canvas'), cor: document.createElement('canvas'), nev: document.createElement('canvas'), versao: -1, cena: null, ultimo: 0, ultComp: 0, ativo: false, temCor: false, escuro: false, nivel: new Map(), luzes: [], vista: [], anim: [], k: 1, cw: 0, ch: 0 };
+    const ESC = { nevD: document.createElement('canvas'), semVisao: false, corX: document.createElement('canvas'), temCorX: false, cv: document.createElement('canvas'), cor: document.createElement('canvas'), nev: document.createElement('canvas'), versao: -1, cena: null, ultimo: 0, ultComp: 0, ativo: false, temCor: false, escuro: false, nivel: new Map(), luzes: [], vista: [], anim: [], k: 1, cw: 0, ch: 0 };
     const tV = document.createElement('canvas'), tA = document.createElement('canvas'), tL = document.createElement('canvas');
     const tLuz = document.createElement('canvas'), tTmp = document.createElement('canvas');
     const tLuzS = document.createElement('canvas'), tCorS = document.createElement('canvas'), tCorXS = document.createElement('canvas');   // luzes paradas (já desfocadas)
@@ -1642,8 +1730,12 @@
     function tokensComVisao(c) {
         const lz = luzCena(c), todos = [...TOK.values()].filter(t => !t.oculto && t.dono);
         if (!EH_MESTRE && !lz.compartilhada) return todos.filter(t => t.dono === USER.uid);
+        if (EH_MESTRE && VER_JOG && VER_UID && !lz.compartilhada) return todos.filter(t => t.dono === VER_UID);
         return todos;
     }
+    // Mestre (fora da visão do jogador) vê todas as luzes, sem depender de alguém enxergar;
+    // na visão "todos os jogadores", se ninguém tem token, também mostra as luzes (senão fica tudo preto)
+    const semVisao = c => EH_MESTRE && (!VER_JOG || (!VER_UID && !tokensComVisao(c).length));
     function luzesDaCena(c) {
         const out = objsDe('luz').filter(o => !o.off).map(o => { const d = desl('o:' + o.id); return { x: o.x + (d ? d.dx : 0), y: o.y + (d ? d.dy : 0), forte: m2px(o.forte, c), fraca: m2px(o.fraca, c), cone: 360, tid: null, cor: o.cor || COR_LUZ, ef: o.efeito || '', id: 'o' + o.id }; });
         TOK.forEach(t => {
@@ -1770,12 +1862,12 @@
         ESC.ativo = !!(lz.ativa || nv.ativa); ESC.temCor = false; ESC.temCorX = false; ESC.temCorXS = false; ESC.anim = []; ESC.luzes = []; ESC.vista = [];
         if (!ESC.ativo) return;
         const { W, H } = dimCena(c), k = Math.min(1, 1800 / Math.max(W, H)), cw = Math.ceil(W * k), ch = Math.ceil(H * k);
-        [ESC.cv, ESC.cor, ESC.corX, ESC.nev, tV, tA, tL, tLuz, tTmp, tLuzS, tCorS, tCorXS].forEach(cn => { if (cn.width !== cw || cn.height !== ch) { cn.width = cw; cn.height = ch; } });
-        ESC.k = k; ESC.cw = cw; ESC.ch = ch; ESC.escuro = lz.ativa && lz.ambiente === 'escuro';
+        [ESC.cv, ESC.cor, ESC.corX, ESC.nev, ESC.nevD, tV, tA, tL, tLuz, tTmp, tLuzS, tCorS, tCorXS].forEach(cn => { if (cn.width !== cw || cn.height !== ch) { cn.width = cw; cn.height = ch; } });
+        ESC.k = k; ESC.cw = cw; ESC.ch = ch; ESC.escuro = lz.ativa && lz.ambiente === 'escuro'; ESC.semVisao = semVisao(c);
         if (lz.ativa) {
             const segs = segmentosParede(c);
             if (ESC.escuro) { mapaDeLuz(c, segs, k, cw, ch); ESC.temCor = true; }
-            tokensComVisao(c).forEach(t => {
+            if (!ESC.semVisao) tokensComVisao(c).forEach(t => {
                 const pos = posToken(t), vis = t.visao || {};
                 ESC.vista.push({ x: pos.x, y: pos.y, p: visibilidade(pos.x, pos.y, segs), alc: m2px(vis.alcance, c), ve: m2px(vis.escuro, c) });
             });
@@ -1827,6 +1919,7 @@
         }
         if (lz.ativa) {
             zera(gv, cw, ch);
+            if (ESC.semVisao) { if (ESC.escuro) gv.drawImage(tLuz, 0, 0); else { gv.fillStyle = '#fff'; gv.fillRect(0, 0, cw, ch); } }
             ESC.vista.forEach(v => {
                 zera(ga, cw, ch); ga.setTransform(k, 0, 0, k, 0, 0); ga.fillStyle = '#fff';
                 ga.save(); poli(ga, v.p); ga.clip();
@@ -1848,13 +1941,11 @@
             g.globalCompositeOperation = 'destination-out'; g.drawImage(tV, 0, 0); g.globalCompositeOperation = 'source-over';
         }
         if (nv.ativa) {
-            if (nv.sobTelhado) {
-                // névoa por baixo dos telhados: o telhado das casas fechadas aparece por cima dela
-                const fech = casasDe(c).filter(x => !x.aberto), gt = tTmp.getContext('2d');
-                zera(gt, cw, ch); gt.drawImage(ESC.nev, 0, 0);
-                if (fech.length) { gt.setTransform(k, 0, 0, k, 0, 0); gt.globalCompositeOperation = 'destination-out'; gt.fillStyle = '#000'; fech.forEach(x => { poli(gt, x.pts); gt.fill(); }); gt.setTransform(1, 0, 0, 1, 0, 0); gt.globalCompositeOperation = 'source-over'; }
-                g.drawImage(tTmp, 0, 0);
-            } else g.drawImage(ESC.nev, 0, 0);
+            // névoa por baixo dos telhados: o telhado das casas fechadas aparece por cima dela
+            const gd = ESC.nevD.getContext('2d'), fech = nv.sobTelhado ? casasDe(c).filter(x => !x.aberto) : [];
+            zera(gd, cw, ch); gd.drawImage(ESC.nev, 0, 0);
+            if (fech.length) { gd.setTransform(k, 0, 0, k, 0, 0); gd.globalCompositeOperation = 'destination-out'; gd.fillStyle = '#000'; fech.forEach(x => { poli(gd, x.pts); gd.fill(); }); gd.setTransform(1, 0, 0, 1, 0, 0); gd.globalCompositeOperation = 'source-over'; }
+            if (modoJog()) g.drawImage(ESC.nevD, 0, 0);     // para o Mestre ela é desenhada à parte
         }
         calcNiveis(c, lz, nv);
     }
@@ -1873,8 +1964,8 @@
             const p = posToken(t);
             let n = 1;
             if (lz.ativa) {
-                const vistos = ESC.vista.filter(v => dentro(v.p, p.x, p.y) && (!v.alc || Math.hypot(p.x - v.x, p.y - v.y) <= v.alc));
-                if (!vistos.length) n = 0;
+                const vistos = ESC.semVisao ? [] : ESC.vista.filter(v => dentro(v.p, p.x, p.y) && (!v.alc || Math.hypot(p.x - v.x, p.y - v.y) <= v.alc));
+                if (!vistos.length && !ESC.semVisao) n = 0;
                 else if (escuro) {
                     let L = 0;
                     ESC.luzes.forEach(({ l, p: lp }) => {
@@ -1900,7 +1991,7 @@
     // ======================================================================
     // FUMAÇA — nuvens animadas que a luz atravessa (fica visível onde é iluminada) e que escondem tokens
     // ======================================================================
-    const FUM = { cv: document.createElement('canvas'), tmp: document.createElement('canvas'), ruido: null, versao: -1, cena: null, tem: false, k: 1, cw: 0, ch: 0 };
+    const FUM = { acc: document.createElement('canvas'), grupos: [], cv: document.createElement('canvas'), tmp: document.createElement('canvas'), ruido: null, versao: -1, cena: null, tem: false, k: 1, cw: 0, ch: 0 };
     const tN = document.createElement('canvas'), tG = document.createElement('canvas');
     function texturaRuido() {
         if (FUM.ruido) return FUM.ruido;
@@ -1921,55 +2012,68 @@
         }
         x.putImageData(im, 0, 0); FUM.ruido = cn; return cn;
     }
+    // cada grupo (mesmo vento e direção) tem sua máscara; FUM.cv junta tudo (para ler a densidade e o brilho)
+    const GRUPOS_CV = [];
     function calcFumaca(c) {
-        const fs = objsDe('fumaca'); FUM.tem = fs.length > 0; FUM.versao = objV; FUM.cena = CENA_ID;
+        const fs = objsDe('fumaca'); FUM.tem = fs.length > 0; FUM.versao = objV; FUM.cena = CENA_ID; FUM.grupos = [];
         if (!FUM.tem) return;
         const { W, H } = dimCena(c), k = Math.min(.5, 900 / Math.max(W, H)), cw = Math.ceil(W * k), ch = Math.ceil(H * k), g = grade(c);
-        [FUM.cv, FUM.tmp, tN, tG].forEach(cn => { if (cn.width !== cw || cn.height !== ch) { cn.width = cw; cn.height = ch; } });
+        [FUM.cv, FUM.tmp, FUM.acc, tN, tG].forEach(cn => { if (cn.width !== cw || cn.height !== ch) { cn.width = cw; cn.height = ch; } });
         FUM.k = k; FUM.cw = cw; FUM.ch = ch;
-        const gt = FUM.tmp.getContext('2d'); zera(gt, cw, ch); gt.setTransform(k, 0, 0, k, 0, 0);
-        fs.sort((a, b) => num(a.ordem) - num(b.ordem)).forEach(o => {
-            const d = desl('o:' + o.id), dx = d ? d.dx : 0, dy = d ? d.dy : 0;
-            gt.globalAlpha = clamp(num(o.dens, .7), .05, 1); gt.fillStyle = gt.strokeStyle = o.cor || '#9aa0a6';
-            if (o.forma === 'circulo') { gt.beginPath(); gt.arc(num(o.x) + dx, num(o.y) + dy, Math.max(4, num(o.r, 60)), 0, Math.PI * 2); gt.fill(); }
-            else {
-                const p = o.pts || []; if (!p.length) return;
-                gt.lineWidth = num(o.raio, 60) * 2; gt.lineCap = 'round'; gt.lineJoin = 'round';
-                gt.beginPath(); gt.moveTo(p[0] + dx, p[1] + dy); for (let i = 2; i < p.length; i += 2) gt.lineTo(p[i] + dx, p[i + 1] + dy); if (p.length === 2) gt.lineTo(p[0] + dx + .01, p[1] + dy); gt.stroke();
-            }
+        const grupos = new Map();
+        fs.sort((a, b) => num(a.ordem) - num(b.ordem)).forEach(o => { const ch_ = num(o.vento, 1) + ':' + num(o.dir, 20); if (!grupos.has(ch_)) grupos.set(ch_, []); grupos.get(ch_).push(o); });
+        const gt = FUM.tmp.getContext('2d'), gf = FUM.cv.getContext('2d'); zera(gf, cw, ch);
+        [...grupos.entries()].forEach(([chave, lista], i) => {
+            zera(gt, cw, ch); gt.setTransform(k, 0, 0, k, 0, 0);
+            lista.forEach(o => {
+                const d = desl('o:' + o.id), dx = d ? d.dx : 0, dy = d ? d.dy : 0;
+                gt.globalAlpha = clamp(num(o.dens, .7), .05, 1); gt.fillStyle = gt.strokeStyle = o.cor || '#9aa0a6';
+                if (o.forma === 'circulo') { gt.beginPath(); gt.arc(num(o.x) + dx, num(o.y) + dy, Math.max(4, num(o.r, 60)), 0, Math.PI * 2); gt.fill(); }
+                else {
+                    const p = o.pts || []; if (!p.length) return;
+                    gt.lineWidth = num(o.raio, 60) * 2; gt.lineCap = 'round'; gt.lineJoin = 'round';
+                    gt.beginPath(); gt.moveTo(p[0] + dx, p[1] + dy); for (let j = 2; j < p.length; j += 2) gt.lineTo(p[j] + dx, p[j + 1] + dy); if (p.length === 2) gt.lineTo(p[0] + dx + .01, p[1] + dy); gt.stroke();
+                }
+            });
+            gt.globalAlpha = 1; gt.setTransform(1, 0, 0, 1, 0, 0);
+            if (!GRUPOS_CV[i]) GRUPOS_CV[i] = document.createElement('canvas');
+            const cn = GRUPOS_CV[i]; if (cn.width !== cw || cn.height !== ch) { cn.width = cw; cn.height = ch; }
+            const gc = cn.getContext('2d'); zera(gc, cw, ch);
+            if (FILTRO_OK) gc.filter = `blur(${Math.max(2, g.tam * k * .55).toFixed(1)}px)`;   // bordas bem macias
+            gc.drawImage(FUM.tmp, 0, 0); gc.filter = 'none';
+            gf.drawImage(cn, 0, 0);
+            const [vento, dir] = chave.split(':').map(Number);
+            FUM.grupos.push({ cv: cn, vento, dir });
         });
-        gt.globalAlpha = 1; gt.setTransform(1, 0, 0, 1, 0, 0);
-        // bordas bem macias
-        const gf = FUM.cv.getContext('2d'); zera(gf, cw, ch);
-        if (FILTRO_OK) gf.filter = `blur(${Math.max(2, g.tam * k * .55).toFixed(1)}px)`;
-        gf.drawImage(FUM.tmp, 0, 0); gf.filter = 'none';
     }
     function densFumaca(x, y) {
         if (!FUM.tem) return 0;
         try { return FUM.cv.getContext('2d').getImageData(Math.floor(x * FUM.k), Math.floor(y * FUM.k), 1, 1).data[3] / 255; } catch (e) { return 0; }
     }
-    // camada de ruído animada (duas camadas que andam em direções diferentes)
-    function ruidoAnimado(c, t) {
+    // camada de ruído animada (duas camadas que andam em direções parecidas, em velocidades diferentes)
+    function ruidoAnimado(c, t, vento, dir) {
         const g = grade(c), k = FUM.k, cw = FUM.cw, ch = FUM.ch, gn = tN.getContext('2d'), R = texturaRuido();
-        const vento = Math.max(...objsDe('fumaca').map(o => num(o.vento, 1)), 0);
         zera(gn, cw, ch);
         const camada = (tam, vx, vy, alfa) => {
             const ts = Math.max(24, g.tam * k * tam), ox = ((t * vx * g.tam * k) % ts + ts) % ts, oy = ((t * vy * g.tam * k) % ts + ts) % ts;
             gn.globalAlpha = alfa;
             for (let y = -ts + oy; y < ch; y += ts) for (let x = -ts + ox; x < cw; x += ts) gn.drawImage(R, x, y, ts, ts);
         };
-        const v = vento * .22;
-        camada(5.5, v, v * .35, .8); camada(3.2, -v * .6, v * .8, .55);
+        const v = vento * .22, a = dir * Math.PI / 180, b = a + .7;
+        camada(5.5, Math.cos(a) * v, Math.sin(a) * v, .8); camada(3.2, Math.cos(b) * v * .65, Math.sin(b) * v * .65, .55);
         gn.globalAlpha = 1;
     }
     // desenha a fumaça por cima de tudo (tokens inclusive), respeitando luz e névoa
     function desenharFumaca(c, jog) {
         if (!FUM.tem) return;
         const cw = FUM.cw, ch = FUM.ch, k = FUM.k, { W, H } = dimCena(c), t = ANIMQ === 'off' ? 0 : Date.now() / 1000, g = grade(c);
-        ruidoAnimado(c, t);
-        const gt = FUM.tmp.getContext('2d'); zera(gt, cw, ch);
-        gt.drawImage(FUM.cv, 0, 0);
-        gt.globalCompositeOperation = 'destination-in'; gt.drawImage(tN, 0, 0);
+        const gt = FUM.tmp.getContext('2d'), ga = FUM.acc.getContext('2d'); zera(gt, cw, ch);
+        FUM.grupos.forEach(G => {
+            ruidoAnimado(c, t, G.vento, G.dir);
+            zera(ga, cw, ch); ga.drawImage(G.cv, 0, 0);
+            ga.globalCompositeOperation = 'destination-in'; ga.drawImage(tN, 0, 0); ga.globalCompositeOperation = 'source-over';
+            gt.drawImage(FUM.acc, 0, 0);
+        });
         // os tokens abrem caminho na fumaça
         gt.globalCompositeOperation = 'destination-out'; gt.setTransform(k, 0, 0, k, 0, 0);
         TOK.forEach(tk => {
@@ -1996,9 +2100,10 @@
             if (glow) { const gg = tG.getContext('2d'); if (nv.ativa) { gg.globalCompositeOperation = 'destination-out'; gg.drawImage(ESC.nev, 0, 0, cw, ch); gg.globalCompositeOperation = 'source-over'; } }
         }
         ctx.save();
-        ctx.globalAlpha = (!jog && escuroAtivo) ? .75 : .92;
+        const dim = jog ? 1 : aCam('fundo');
+        ctx.globalAlpha = ((!jog && escuroAtivo) ? .75 : .92) * dim;
         ctx.drawImage(FUM.tmp, 0, 0, W, H);
-        if (glow) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .5; ctx.drawImage(tG, 0, 0, W, H); }
+        if (glow) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .5 * dim; ctx.drawImage(tG, 0, 0, W, H); }
         ctx.restore();
     }
 
@@ -2018,6 +2123,20 @@
         cam.ox = sx - (sx - cam.ox) * k; cam.oy = sy - (sy - cam.oy) * k; cam.z = nz; redesenhar();
     }
     function centrarEm(x, y) { cam.ox = cv.clientWidth / 2 - x * cam.z; cam.oy = cv.clientHeight / 2 - y * cam.z; redesenhar(); }
+    // câmera "puxada" suavemente até um ponto
+    let VOO = null;
+    function voarPara(x, y, dur) {
+        dur = dur || 650;
+        const ox1 = cv.clientWidth / 2 - x * cam.z, oy1 = cv.clientHeight / 2 - y * cam.z, ox0 = cam.ox, oy0 = cam.oy, t0 = performance.now(), id = {};
+        VOO = id;
+        const passo = () => {
+            if (VOO !== id) return;
+            const f = Math.min(1, (performance.now() - t0) / dur), e = f < .5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2;
+            cam.ox = ox0 + (ox1 - ox0) * e; cam.oy = oy0 + (oy1 - oy0) * e; redesenhar();
+            if (f < 1) requestAnimationFrame(passo); else VOO = null;
+        };
+        requestAnimationFrame(passo);
+    }
 
     function atualizarVazio(c) {
         let t = '', p = '', btn = false;
@@ -2038,7 +2157,7 @@
             const at = VTT.cenaAtiva && CENAS.get(VTT.cenaAtiva);
             h.push(`<span class="aviso">Os jogadores estão em: ${esc(at ? at.nome : 'nenhuma cena')}</span>`);
         }
-        if (EH_MESTRE && VER_JOG) h.push('<span class="aviso">Visão do jogador</span>');
+        if (EH_MESTRE && VER_JOG && !CAMERA) h.push(`<span class="aviso">Visão do jogador: ${VER_UID ? esc(nomeJogador(VER_UID)) : 'todos'}</span>`);
         else if (EH_MESTRE && FERR === 'mover') h.push(`<span>Camada ativa: ${NOME_CAM[CAM_ATIVA]}${['fundo', 'tokens', 'mestre'].filter(x => VER_CAM[x] === false).map(x => ' · ' + NOME_CAM[x] + ' escondida').join('')}</span>`);
         if (c && luzCena(c).ativa && !EH_MESTRE && !tokensComVisao(c).length) h.push('<span class="aviso">Você ainda não tem um token com visão nesta cena</span>');
         const dica = dicaFerramenta();
@@ -2103,7 +2222,8 @@
             if (c !== 'fundo') { const t = tokenEm(p, c); if (t) return t; }
             const l = luzEm(p); if (l) return l;
             const m = marcaEm(p, true); if (m) return m;
-            return VER_CAM[c] !== false ? propEm(p, c) : null;
+            const pr = VER_CAM[c] !== false ? propEm(p, c) : null; if (pr) return pr;
+            return c === 'fundo' ? fumacaEm(p) : null;
         }
         const t = tokenEm(p); if (t) return t;
         return marcaEm(p, true);
@@ -2114,8 +2234,11 @@
     // FERRAMENTAS
     // ======================================================================
     const FERRS_JOG = ['mover', 'regua', 'ping', 'desenho', 'area'];
+    // ferramentas que pertencem a uma camada (o Mestre só vê o botão estando nela; o atalho troca de camada sozinho)
+    const FERR_CAM = { casa: 'fundo', parede: 'fundo', luz: 'fundo', fumaca: 'fundo', nevoa: 'mestre' };
     function setFerr(f) {
         if (!EH_MESTRE && !FERRS_JOG.includes(f)) return;
+        if (EH_MESTRE && !VER_JOG && FERR_CAM[f] && CAM_ATIVA !== FERR_CAM[f]) { CAM_ATIVA = FERR_CAM[f]; localStorage.setItem('vtt_camada', CAM_ATIVA); SEL.clear(); atualizarBotoesCamada(); }
         if (VER_JOG && ['casa', 'nevoa', 'parede', 'luz', 'fumaca'].includes(f)) { toast('Saia da visão do jogador para usar essa ferramenta.'); return; }
         if ((f === 'desenho' || f === 'area') && !jogPodeDesenhar()) { toast('O Mestre desligou o desenho dos jogadores nesta cena.'); return; }
         FERR = f; RASC = null; RET = null; PREV = null; limparRegua();
@@ -2141,24 +2264,22 @@
         const desf = subBtn('desfazer', '↶') + subBtn('refazer', '↷');
         if (FERR === 'mover') {
             h = desf;
-            if (SEL.size) {
-                h += '<span class="sep"></span>' + `<span class="dica">${SEL.size} selecionado(s)</span>`;
-                const visuais = [...SEL].filter(k => podeEditar(k) && (k[0] === 'm' || (itemDe(k) || {}).tipo === 'prop'));
-                if (visuais.length) h += subBtn('girar:-90', '⟲ 90°') + subBtn('girar:90', '⟳ 90°') + subBtn('espelhar:h', '⇋ Espelhar') + subBtn('espelhar:v', '⇵ Virar');
-                const comLuz = [...SEL].filter(k => podeEditar(k) && ((k[0] === 'm' && (itemDe(k) || {}).luz) || (itemDe(k) || {}).tipo === 'luz'));
-                if (comLuz.length) { const off = comLuz.every(k => { const it = itemDe(k); return k[0] === 'm' ? it.luzOff : it.off; }); h += subBtn('luz-alt', off ? '🔦 Ligar luz <kbd>O</kbd>' : '🔦 Desligar luz <kbd>O</kbd>', !off); }
-                if (EH_MESTRE && visuais.length) h += '<span class="sep"></span><span class="dica">Mandar para:</span>' + subBtn('para:fundo', '🗺 Fundo') + subBtn('para:tokens', '♟ Tokens') + subBtn('para:mestre', '🙈 Mestre');
-                h += '<span class="sep"></span>';
-                if ([...SEL].some(podeApagar)) h += subBtn('apagar', '🗑 Apagar', false, 'perigo');
-                if (EH_MESTRE) h += subBtn('duplicar', '⧉ Duplicar');
-                if (EH_MESTRE && SEL.size === 1 && [...SEL][0][0] === 'm') h += subBtn('editar-tk', '✎ Editar');
-                if (SEL.size === 1 && [...SEL][0][0] === 'm' && podeEditar([...SEL][0])) {
-                    const t = itemDe([...SEL][0]), vs = Array.isArray(t.versoes) ? t.versoes : [];
-                    if (vs.length > 1) {
-                        const at = versaoAtual(t, t.ficha ? infoFicha(t.ficha) : null);
-                        h += '<span class="sep"></span><span class="dica">Versão:</span>' + vs.map((v, i) => subBtn('versao:' + v.id, (i < 9 ? (i + 1) + ' ' : '') + esc(v.nome || 'Versão') + (v.quando ? ' ⚙' : ''), at && at.id === v.id)).join('');
-                    }
+            const k1 = SEL.size === 1 ? [...SEL][0] : null, it1 = k1 ? itemDe(k1) : null;
+            if (k1 && k1[0] === 'm' && podeEditar(k1)) {
+                const vs = Array.isArray(it1.versoes) ? it1.versoes : [];
+                if (vs.length > 1) {
+                    const at = versaoAtual(it1, it1.ficha ? infoFicha(it1.ficha) : null);
+                    h += '<span class="sep"></span>' + vs.map((v, i) => subBtn('versao:' + v.id, (i < 9 ? `<kbd>${i + 1}</kbd> ` : '') + esc(v.nome || 'Versão') + (v.quando ? ' ⚙' : ''), at && at.id === v.id)).join('');
                 }
+            } else if (it1 && it1.tipo === 'fumaca' && EH_MESTRE) {
+                const o = it1, tamQ = o.forma === 'circulo' ? num(o.r, 60) * 2 / grade(c).tam : num(o.raio, 60) * 2 / grade(c).tam;
+                h += '<span class="sep"></span><span class="dica">Fumaça:</span>'
+                    + `<label title="Densidade">▒<input type="range" min="0.1" max="1" step="0.05" data-fo="dens" value="${num(o.dens, .7)}"></label>`
+                    + `<input type="color" data-fo="cor" value="${esc(o.cor || '#9aa0a6')}" title="Cor">`
+                    + `<label title="Velocidade">≋<select data-fo="vento">${[[0, 'Parada'], [.5, 'Bem lenta'], [1, 'Lenta'], [2, 'Rápida'], [4, 'Ventania']].map(([v, n]) => `<option value="${v}" ${num(o.vento, 1) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`
+                    + `<label title="Para onde ela anda">➚<select data-fo="dir">${[[0, '→'], [45, '↘'], [90, '↓'], [135, '↙'], [180, '←'], [225, '↖'], [270, '↑'], [315, '↗']].map(([v, n]) => `<option value="${v}" ${Math.round(num(o.dir, 20) / 45) * 45 % 360 === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`
+                    + `<label title="Tamanho em quadrados">⌀<input type="number" min="0.5" step="0.5" data-fo="tam" value="${Math.round(tamQ * 2) / 2}"></label>`
+                    + subBtn('apagar', '🗑', false, 'perigo');
             }
         } else if (FERR === 'desenho') {
             const o = OPC.desenho;
@@ -2191,6 +2312,7 @@
                 ? subBtn('pmodo:parede', '🧱 Parede', OPC.parede.modo === 'parede') + subBtn('pmodo:porta', '🚪 Porta', OPC.parede.modo === 'porta') + subBtn('pmodo:apagar', '⌫ Apagar', OPC.parede.modo === 'apagar')
                     + `<label><input type="checkbox" data-o="parede.encaixar" ${OPC.parede.encaixar !== false ? 'checked' : ''}> encaixar na grade</label>`
                 : `<label>Luz forte <input type="number" min="0" step="0.5" data-o="luz.forte" value="${num(OPC.luz.forte, 6)}"> m</label><label>fraca <input type="number" min="0" step="0.5" data-o="luz.fraca" value="${num(OPC.luz.fraca, 12)}"> m</label>`
+                    + `<select data-preset="" title="Luz pronta" style="max-width:150px">${opcoesPreset(true).replace('— escolher —', '💡 Pronta…')}</select>`
                     + `<input type="color" data-o="luz.cor" value="${esc(OPC.luz.cor || COR_LUZ)}" title="Cor das próximas luzes"><label title="Efeito das próximas luzes">~<select data-o="luz.efeito">${EFEITOS_LUZ.map(([v, n]) => `<option value="${v}" ${(OPC.luz.efeito || '') === v ? 'selected' : ''}>${n.split(' (')[0]}</option>`).join('')}</select></label>`)
                 + '<span class="sep"></span>' + subBtn('luz-on', lz.ativa ? '💡 Luz dinâmica ligada' : '💡 Luz dinâmica desligada', lz.ativa)
                 + subBtn('amb:claro', '☀ Claro', lz.ambiente !== 'escuro') + subBtn('amb:escuro', '☾ Escuro', lz.ambiente === 'escuro')
@@ -2234,7 +2356,19 @@
         else if (a === 'fechar-todas') todasCasas(false);
     });
     $('sub').addEventListener('change', e => {
-        const el = e.target, k = el.dataset.o; if (!k) return;
+        const el = e.target;
+        if (el.dataset.fo) {
+            const k1 = [...SEL][0], o = k1 && itemDe(k1); if (!o || o.tipo !== 'fumaca') return;
+            const f = el.dataset.fo, g = grade(cenaAtual()); let mud;
+            if (f === 'tam') { const v = Math.max(.5, num(el.value, 2)) * g.tam / 2; mud = o.forma === 'circulo' ? { r: Math.round(v) } : { raio: Math.round(v) }; }
+            else mud = { [f]: f === 'cor' ? el.value : num(el.value) };
+            salvarOps([opMudar(refDe(k1), o, mud)]); return;
+        }
+        if (el.dataset.preset !== undefined) {
+            const pr = PRESETS_LUZ.find(x => x[0] === el.value); if (!pr) return;
+            Object.assign(OPC.luz, { forte: pr[2].forte, fraca: pr[2].fraca, cor: pr[2].cor, efeito: pr[2].efeito }); salvarOpc(); renderSub(); return;
+        }
+        const k = el.dataset.o; if (!k) return;
         const [grupo, campo] = k.split('.');
         OPC[grupo][campo] = el.type === 'checkbox' ? el.checked : (el.type === 'color' || k === 'luz.efeito' ? el.value : num(el.value, OPC[grupo][campo]));
         salvarOpc(); redesenhar();
@@ -2286,7 +2420,9 @@
     function setCamada(c) {
         CAM_ATIVA = c; localStorage.setItem('vtt_camada', c);
         if (VER_CAM[c] === false) { VER_CAM[c] = true; localStorage.setItem('vtt_vercam', JSON.stringify(VER_CAM)); }
-        SEL.clear(); atualizarBotoesCamada(); renderSub(); redesenhar();
+        SEL.clear(); atualizarBotoesCamada();
+        if (FERR_CAM[FERR] && FERR_CAM[FERR] !== c) setFerr('mover');
+        renderSub(); redesenhar();
     }
     function alternarVerCamada(c) {
         VER_CAM[c] = VER_CAM[c] === false; localStorage.setItem('vtt_vercam', JSON.stringify(VER_CAM));
@@ -2295,8 +2431,10 @@
     }
     function atualizarBotoesCamada() {
         document.querySelectorAll('#ferr [data-camada]').forEach(b => { b.classList.toggle('ativa', b.dataset.camada === CAM_ATIVA); b.classList.toggle('escondida', VER_CAM[b.dataset.camada] === false); });
+        document.querySelectorAll('#ferr [data-f]').forEach(b => { const cm = FERR_CAM[b.dataset.f]; b.classList.toggle('fora-cam', !!cm && (VER_JOG || cm !== CAM_ATIVA)); });
     }
     // troca a arte do token selecionado entre as versões (por id, ou "+1"/"-1" para ciclar)
+    const temVersoesSel = () => { if (SEL.size !== 1) return false; const k = [...SEL][0], t = itemDe(k); return k[0] === 'm' && t && podeEditar(k) && Array.isArray(t.versoes) && t.versoes.length > 1; };
     async function trocarVersao(alvo) {
         if (SEL.size !== 1) return;
         const k = [...SEL][0], t = itemDe(k); if (k[0] !== 'm' || !t || !podeEditar(k)) return;
@@ -2401,6 +2539,7 @@
     function ping(p, puxar) {
         PINGS.push({ x: p.x, y: p.y, t0: performance.now(), cor: minhaCor() });
         enviarAoVivo({ ping: { x: Math.round(p.x), y: Math.round(p.y), cena: CENA_ID, id: rid(), puxar: !!(puxar && EH_MESTRE) } }, true);
+        if (puxar && EH_MESTRE) voarPara(p.x, p.y);
         redesenhar();
     }
     let aoVivoVistos = null; const docsVistos = new Map();
@@ -2427,33 +2566,59 @@
 
     // ---------- menu do botão direito (ou segurar o clique / o dedo) ----------
     let MENU = null;
+    // menu do botão direito: tudo o que se faz com o token/objeto fica aqui (a barra de cima fica limpa)
     function abrirMenu(sx, sy, p) {
-        const k = tokenEm(p), t = k ? itemDe(k) : null, fi = t && t.ficha ? infoFicha(t.ficha) : null;
+        let k = itemEm(p) || tokenEm(p);
+        if (k && !podeEditar(k) && k[0] !== 'm') k = null;
+        const t = k ? itemDe(k) : null;
+        if (k && podeEditar(k) && !SEL.has(k)) { SEL.clear(); SEL.add(k); renderSub(); redesenhar(); }
+        const fi = t && k[0] === 'm' && t.ficha ? infoFicha(t.ficha) : null, ed = k && podeEditar(k);
         const it = [['ping', '📍 Ping para todos']];
         if (EH_MESTRE) it.push(['foco', '🎯 Ping com foco (todos olham aqui)']);
         if (t) {
+            const visual = k[0] === 'm' || t.tipo === 'prop';
             it.push(['-']);
-            if (fi && (EH_MESTRE || t.dono === meu())) it.push(['ficha', '📄 Abrir a ficha de ' + esc(fi.nome)]);
-            if (EH_MESTRE) it.push(['editar', '✎ Editar token']);
-            if (!fi && !EH_MESTRE) it.pop();
+            if (visual) it.push(['zoom', '🔍 Ver a imagem grande <kbd>Shift+Z</kbd>']);
+            if (fi && (EH_MESTRE || ehMeuPersp(t.dono))) it.push(['ficha', '📄 Abrir a ficha de ' + esc(fi.nome)]);
+            if (ed && visual) it.push(['-'], ['girar:-90', '⟲ Girar 90° à esquerda'], ['girar:90', '⟳ Girar 90° à direita'], ['espelhar:h', '⇋ Espelhar'], ['espelhar:v', '⇵ Virar de cabeça para baixo']);
+            if (ed && ((k[0] === 'm' && t.luz) || t.tipo === 'luz')) it.push(['luz-alt', (k[0] === 'm' ? t.luzOff : t.off) ? '🔦 Ligar a luz <kbd>O</kbd>' : '🔦 Desligar a luz <kbd>O</kbd>']);
+            if (EH_MESTRE && visual) it.push(['-'], ['para:fundo', '🗺 Mandar para o Fundo'], ['para:tokens', '♟ Mandar para Tokens'], ['para:mestre', '🙈 Mandar para o Mestre (oculto)']);
+            if (EH_MESTRE || podeApagar(k)) it.push(['-']);
+            if (EH_MESTRE && k[0] === 'm') it.push(['editar', '✎ Editar token']);
+            if (EH_MESTRE && t.tipo === 'luz') it.push(['editar-luz', '✎ Editar luz']);
+            if (EH_MESTRE) it.push(['duplicar', '⧉ Duplicar <kbd>Ctrl+D</kbd>']);
+            if (podeApagar(k)) it.push(['apagar', '🗑 Apagar <kbd>Del</kbd>']);
         }
-        MENU = { p, k };
+        mostrarMenu(sx, sy, it, a => acaoMenu(a, p, k));
+    }
+    function mostrarMenu(sx, sy, itens, cb, tela) {
+        MENU = { cb };
         const m = $('menu');
-        m.innerHTML = it.map(([a, n]) => a === '-' ? '<hr>' : `<button type="button" data-m="${a}">${n}</button>`).join('');
+        m.innerHTML = itens.map(([a, n]) => a === '-' ? '<hr>' : `<button type="button" data-m="${a}">${n}</button>`).join('').replace(/(<hr>)+/g, '<hr>').replace(/^<hr>|<hr>$/g, '');
         m.classList.add('on');
-        const r = cv.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+        const r = tela ? { left: 0, top: 0 } : cv.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
         m.style.left = clamp(r.left + sx, 6, innerWidth - w - 6) + 'px';
         m.style.top = clamp(r.top + sy, 6, innerHeight - h - 6) + 'px';
+    }
+    function acaoMenu(a, p, k) {
+        const t = k ? itemDe(k) : null, [x, v] = a.split(':');
+        if (a === 'ping') ping(p, false);
+        else if (a === 'foco') { ping(p, true); toast('🎯 Todos foram levados para o ping.', 1800); }
+        else if (a === 'ficha' && t) abrirFicha(t.ficha);
+        else if (a === 'editar' && t) abrirEditorTk(t.id);
+        else if (a === 'editar-luz' && t) editarLuz(t.id);
+        else if (a === 'zoom' && k) zoomItem(k);
+        else if (x === 'girar') transformar(it => ({ rot: ((num(it.rot) + num(v)) % 360 + 360) % 360 }));
+        else if (x === 'espelhar') transformar(it => v === 'h' ? { espH: !it.espH } : { espV: !it.espV });
+        else if (x === 'para') mandarPara(v);
+        else if (a === 'luz-alt') alternarLuzes();
+        else if (a === 'duplicar') { copiar(); colar(true); }
+        else if (a === 'apagar') apagarSelecao();
     }
     function fecharMenu() { if (MENU) { MENU = null; $('menu').classList.remove('on'); } }
     $('menu').addEventListener('click', e => {
         const b = e.target.closest('[data-m]'); if (!b || !MENU) return;
-        const { p, k } = MENU; fecharMenu();
-        const t = k ? itemDe(k) : null;
-        if (b.dataset.m === 'ping') ping(p, false);
-        else if (b.dataset.m === 'foco') { ping(p, true); toast('🎯 Todos foram levados para o ping.', 1800); }
-        else if (b.dataset.m === 'ficha' && t) abrirFicha(t.ficha);
-        else if (b.dataset.m === 'editar' && t) abrirEditorTk(t.id);
+        const cb = MENU.cb; fecharMenu(); if (cb) cb(b.dataset.m);
     });
     document.addEventListener('pointerdown', e => { if (MENU && !e.target.closest('#menu')) fecharMenu(); }, true);
 
@@ -2773,7 +2938,10 @@
     $('lz-ef').innerHTML = EFEITOS_LUZ.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
     $('lz-cores').innerHTML = CORES_LUZ.map(c => `<button type="button" data-cor="${c}" style="background:${c}" title="${c}"></button>`).join('');
     $('lz-cores').addEventListener('click', e => { const b = e.target.closest('[data-cor]'); if (b) $('lz-cor').value = b.dataset.cor; });
+    $('lz-preset').innerHTML = opcoesPreset(true);
+    $('lz-preset').onchange = () => { const pr = PRESETS_LUZ.find(x => x[0] === $('lz-preset').value); if (!pr) return; $('lz-forte').value = pr[2].forte; $('lz-fraca').value = pr[2].fraca; $('lz-cor').value = pr[2].cor; $('lz-ef').value = pr[2].efeito; };
     function editarLuz(id) {
+        $('lz-preset').value = '';
         const o = OBJ.get(id); if (!o) return;
         LUZID = id;
         $('lz-forte').value = num(o.forte); $('lz-fraca').value = num(o.fraca); $('lz-cor').value = o.cor || COR_LUZ; $('lz-ef').value = o.efeito || ''; $('lz-off').checked = !!o.off;
@@ -2827,7 +2995,8 @@
         else if ((k === 'q' || k === 'e') && SEL.size) girarLanterna(k === 'q' ? -15 : 15);
         else if (k === 'o' && SEL.size) alternarLuzes();
         else if ((e.key === '[' || e.key === ']') && SEL.size) trocarVersao(e.key === ']' ? '+1' : '-1');
-        else if (e.shiftKey && /^Digit[1-9]$/.test(e.code) && SEL.size) trocarVersao(+e.code.slice(5) - 1);
+        else if (/^(Digit|Numpad)[1-9]$/.test(e.code) && temVersoesSel()) trocarVersao(+e.code.slice(-1) - 1);
+        else if (e.shiftKey && k === 'z') { e.preventDefault(); if (SEL.size === 1) zoomItem([...SEL][0]); else if (DOC_SEL) abrirDocv(DOC_SEL, null, false, document.querySelector('.doc-it.sel')); }
         else if (EH_MESTRE && /^[1-9]$/.test(e.key)) dispararEfeito(+e.key);
         else if ({ v: 'mover', r: 'regua', p: 'ping', d: 'desenho', a: 'area', n: 'nevoa', w: 'parede', l: 'luz', c: 'casa', m: 'fumaca' }[k]) setFerr({ v: 'mover', r: 'regua', p: 'ping', d: 'desenho', a: 'area', n: 'nevoa', w: 'parede', l: 'luz', c: 'casa', m: 'fumaca' }[k]);
         else if (k === 'f') enquadrar();
@@ -3173,13 +3342,13 @@
             s.audio.muted = MUDO;
             if (!s.chave) continue;
             if (f.tipo === 'efeito') {
-                s.audio.loop = false; s.audio.volume = clamp(num(f.vol, .8) * VOL_LOCAL, 0, 1);
+                s.audio.loop = false; s.audio.volume = clamp(num(f.vol, .8) * VOL_LOCAL * (CINE_ATIVO ? 0 : 1), 0, 1);
                 if (s.pendente) { s.pendente = false; try { s.audio.currentTime = 0; } catch (e) {} tocarAudio(s); }
                 if (num(f.parado) > s.visto && !s.audio.paused) s.audio.pause();
                 continue;
             }
             s.audio.loop = !!f.loop;
-            s.audio.volume = clamp(num(f.vol, .7) * VOL_LOCAL * fatorFade(f, agora), 0, 1);
+            s.audio.volume = clamp(num(f.vol, .7) * VOL_LOCAL * fatorFade(f, agora) * (CINE_ATIVO ? 0 : 1), 0, 1);
             const dur = s.audio.duration, ativo = f.tocando && !(f.pararEm && agora >= f.pararEm);
             if (ativo) {
                 let alvo = (agora - num(f.inicio)) / 1000;
@@ -3200,7 +3369,7 @@
         const agora = Date.now();
         trilhas().forEach(f => {
             const s = SONS.get(f.id); if (!s || !s.chave) return;
-            s.audio.volume = clamp(num(f.vol, .7) * VOL_LOCAL * fatorFade(f, agora), 0, 1);
+            s.audio.volume = clamp(num(f.vol, .7) * VOL_LOCAL * fatorFade(f, agora) * (CINE_ATIVO ? 0 : 1), 0, 1);
             if (f.pararEm && agora >= f.pararEm && !s.audio.paused) s.audio.pause();
             // o Mestre fecha a parada depois do fade
             if (EH_MESTRE && !CAMERA && f.tocando && f.pararEm && agora >= f.pararEm && !FINALIZANDO.has(f.id)) {
@@ -3361,6 +3530,7 @@
             <div class="grade2"><div><label class="rot">Ambiente</label><select class="campo" data-campo="luz.ambiente"><option value="claro"${lz.ambiente !== 'escuro' ? ' selected' : ''}>Claro (dia)</option><option value="escuro"${lz.ambiente === 'escuro' ? ' selected' : ''}>Escuro (só luzes)</option></select></div></div>
             <label class="chk"><input type="checkbox" data-campo="luz.compartilhada" ${lz.compartilhada ? 'checked' : ''}> Jogadores dividem a visão (todos veem o que o grupo vê)</label>
             <label class="chk"><input type="checkbox" data-campo="desenhoJog" ${c.desenhoJog !== false ? 'checked' : ''}> Jogadores podem desenhar e pôr áreas</label>`;
+        h += htmlCines();
         h += '<div class="sec-t">Este aparelho</div><label class="rot" for="animq">Fumaça e luzes que piscam</label><select class="campo" id="animq" data-animq="1">' + [['alta', 'Animadas (PC)'], ['eco', 'Econômicas (celular)'], ['off', 'Paradas (aparelho fraco)']].map(([v, n]) => `<option value="${v}" ${ANIMQ === v ? 'selected' : ''}>${n}</option>`).join('') + '</select><p class="dica">Vale só para este computador; cada jogador escolhe no painel dele.</p>';
         return h;
     }
@@ -3505,6 +3675,7 @@
         }
         const est = { conectado: 'conectado ao Mestre', negociando: 'conectando…', aguardando: 'aguardando o Mestre', off: 'parado' }[P2P.estado] || P2P.estado;
         h += `<p class="dica">Conexão direta: ${est}${P2P.falhou ? ' (bloqueada pela rede, usando o plano B)' : ''}.</p>`;
+        h += htmlCinesJog();
         h += htmlSomLocal();
         h += '<div class="sec-t">Este aparelho</div><label class="rot" for="animq">Fumaça e luzes que piscam</label><select class="campo" id="animq" data-animq="1">' + [['alta', 'Animadas (PC)'], ['eco', 'Econômicas (celular)'], ['off', 'Paradas (aparelho fraco)']].map(([v, n]) => `<option value="${v}" ${ANIMQ === v ? 'selected' : ''}>${n}</option>`).join('') + '</select>';
         h += `<div class="sec-t">Arquivos</div>
@@ -3520,6 +3691,11 @@
         const id = b.dataset.id, [a, v] = b.dataset.acao.split(':');
         const casa = () => casasDe(cenaAtual()).find(k => k.id === id);
         if (a === 'ver-cena') verCena(id);
+        else if (a === 'cine-arq') addCineArquivo();
+        else if (a === 'cine-url') addCineUrl();
+        else if (a === 'cine-play') passarCine(id);
+        else if (a === 'cine-ren') { const x = CINES.get(id); const n = x && (prompt('Nome da cinemática:', x.nome || '') || '').trim(); if (n) rCines().doc(id).update({ nome: n }); }
+        else if (a === 'cine-del') { const x = CINES.get(id); if (x && confirm(`Excluir a cinemática "${x.nome || ''}"?`)) rCines().doc(id).delete(); }
         else if (a === 'ren-cena') renomearCena(id);
         else if (a === 'del-cena') excluirCena(id);
         else if (a === 'nova-cena') novaCena();
@@ -3639,7 +3815,7 @@
         let t = null;
         if (!CAMERA && SEL.size === 1 && !ocupado) {
             const k = [...SEL][0], x = k[0] === 'm' ? itemDe(k) : null;
-            if (x && x.ficha && ((EH_MESTRE && !VER_JOG) || (x.dono && x.dono === meu()))) t = x;
+            if (x && x.ficha && ((EH_MESTRE && !VER_JOG) || (x.dono && ehMeuPersp(x.dono)))) t = x;
         }
         const fi = t ? infoFicha(t.ficha) : null, st = statsDe(fi);
         if (!t || !st.length) { el.classList.remove('on'); if (!BOLHA_ED || ocupado) { ed.classList.remove('on'); BOLHA_ED = null; } return; }
@@ -3734,7 +3910,7 @@
     }
     function focarEm(x, y) {
         if (CAMERA && ALVO_CAM) { ALVO_CAM = { ...ALVO_CAM, cx: x, cy: y }; animarCamera(); }
-        else centrarEm(x, y);
+        else voarPara(x, y);
     }
     if (CANAL) CANAL.onmessage = e => {
         const d = e.data || {};
@@ -3771,16 +3947,19 @@
             { a: '#ferr [data-camada=tokens]', t: '5. Camadas (como no Roll20)', x: '<b>🗺 Fundo</b> (cenário), <b>♟ Tokens</b> (personagens) e <b>🙈 Mestre</b> (só você vê). Você só seleciona o que está na camada ativa. <b>Botão direito</b> mostra ou esconde a camada para você. Imagens arrastadas do PC vão para a camada ativa.' },
             { a: F('regua'), t: '5. Régua e ping', x: '<b>📏</b> mede em metros e todos veem a sua régua. <b>📍</b> marca um ponto para todos; <b>Shift+clique</b> puxa a tela de todos para lá.' },
             { a: F('desenho'), t: '6. Desenho e áreas', x: '<b>✏️</b> pincel, linha, retângulo, círculo, texto e borracha. <b>💥</b> áreas de efeito (círculo, cone, linha, quadrado) com o tamanho em metros.' },
-            { a: F('nevoa'), t: '7. Névoa', x: 'Ligue a névoa e use <b>Revelar</b> para mostrar só o que os jogadores já descobriram (retângulo, polígono ou pincel). Você vê a névoa meio transparente.' },
-            { a: F('parede'), t: '8. Paredes e luz', x: 'Desenhe <b>paredes</b> e <b>portas</b> (clique na porta para abrir e fechar). Ligue a <b>luz dinâmica</b>: cada jogador só vê o que o token dele enxerga. No modo <b>Escuro</b>, só as luzes 💡 e quem enxerga no escuro. No token, a luz pode ser <b>lanterna</b>: gire pela alça 🔦 ou com <b>Q/E</b>, sem girar o token.' },
-            { a: F('casa'), t: '9. Casas com telhado', x: 'Desenhe a casa; dois cliques nela abrem e fecham o telhado. Na ferramenta 🌫 você escolhe, por cena, se a <b>névoa fica por cima ou por baixo dos telhados</b>.' },
-            { a: F('fumaca'), t: 'Fumaça', x: '<b>💨</b> pinta fumaça, névoa de verdade ou gás (escolha a cor, a densidade e o vento). Ela se mexe sozinha, <b>esconde quem está dentro</b> e, no escuro, só aparece onde a luz bate: o facho da lanterna fica visível no ar.' },
-            { a: F('luz'), t: 'Luzes com cor e efeito', x: 'Clique numa luz 💡 para mudar a <b>cor</b> e o <b>efeito</b>: tremulando (vela, tocha), <b>falhando</b>, pulsando ou estroboscópio. A lanterna do token também tem cor e efeito. <b>O</b> liga e desliga.' },
+            { a: F('nevoa'), antes: () => setCamada('mestre'), t: '7. Névoa', x: 'Ela fica na <b>camada do Mestre</b> (🙈). Ligue a névoa e use <b>Revelar</b> para mostrar só o que os jogadores já descobriram (retângulo, polígono ou pincel). Você vê a névoa meio transparente.' },
+            { a: F('parede'), antes: () => setCamada('fundo'), t: '8. Paredes e luz', x: 'Paredes, luzes, casas e fumaça ficam na <b>camada do Fundo</b> (🗺); fora dela os botões somem. Desenhe <b>paredes</b> e <b>portas</b> (clique na porta para abrir e fechar). Ligue a <b>luz dinâmica</b>: cada jogador só vê o que o token dele enxerga. No modo <b>Escuro</b>, só as luzes 💡 e quem enxerga no escuro. No token, a luz pode ser <b>lanterna</b>: gire pela alça 🔦 ou com <b>Q/E</b>, sem girar o token.' },
+            { a: F('casa'), antes: () => setCamada('fundo'), t: '9. Casas com telhado', x: 'Desenhe a casa; dois cliques nela abrem e fecham o telhado. Na ferramenta 🌫 você escolhe, por cena, se a <b>névoa fica por cima ou por baixo dos telhados</b>.' },
+            { a: F('fumaca'), antes: () => setCamada('fundo'), t: 'Fumaça', x: '<b>💨</b> pinta fumaça, névoa de verdade ou gás (escolha a cor, a densidade e o vento). Ela se mexe sozinha, <b>esconde quem está dentro</b> e, no escuro, só aparece onde a luz bate: o facho da lanterna fica visível no ar.' },
+            { a: F('luz'), antes: () => setCamada('fundo'), t: 'Luzes com cor e efeito', x: 'Clique numa luz 💡 para mudar a <b>cor</b> e o <b>efeito</b>: tremulando (vela, tocha), <b>falhando</b>, pulsando ou estroboscópio. A lanterna do token também tem cor e efeito. <b>O</b> liga e desliga.' },
             { a: '[data-aba=objetos]', antes: () => abrirLado('objetos'), t: '10. Objetos soltos', x: 'Imagens por cima do mapa (móveis, pistas). Na <b>camada do Mestre</b>, só você vê.' },
             { a: '[data-aba=som]', antes: () => abrirLado('som'), t: '11. Som', x: '<b>Trilhas</b> tocam em loop com fade e podem começar sozinhas ao levar a mesa para uma cena ou quando começa um combate. <b>Efeitos</b> são disparos curtos: clique ou aperte as teclas <b>1 a 9</b>.' },
             { a: '#palco', t: 'Clique com o botão direito', x: '<b>Segurar e arrastar</b> com o botão direito move o mapa. <b>Um clique</b> abre o menu: <b>📍 Ping</b> para todos, <b>🎯 Ping com foco</b> (leva a tela de todos até lá), abrir a ficha do token. No celular, segure o dedo.' },
             { a: '#b-camera', t: 'Câmera dos jogadores', x: '<b>🎥</b> abre uma janela para a outra tela (TV ou segundo monitor): visão de jogador, sem nada escondido, seguindo a sua câmera. <b>🔒</b> trava essa câmera para você mexer em outro lugar sem eles verem; um aviso vermelho lembra de destravar.' },
-            { a: '[data-aba=docs]', antes: () => abrirLado('docs'), t: 'Documentos', x: 'Cartas, recortes, fotos e PDFs. <b>📣</b> abre o documento na tela de todos. Entregue a uma persona: ele vai para o <b>inventário da ficha</b> e o jogador pode passar para outra pessoa (pelo VTT ou pela ficha).' },
+            { a: '[data-aba=docs]', antes: () => abrirLado('docs'), t: 'Documentos', x: 'Cartas, recortes, fotos e PDFs. Clique num e aperte <b>Shift+Z</b>: ele salta na tela e aparece <b>Mostrar a todos</b>. Entregue a uma persona: entra no <b>inventário da ficha</b> como “Documento 1, 2…” (o nome real fica só com você).' },
+            { a: '#mapa', t: 'Shift+Z e botão direito', x: 'Selecione um token ou objeto e aperte <b>Shift+Z</b> para ver a arte grande (com <b>Mostrar a todos</b>). Girar, espelhar, mudar de camada, duplicar e apagar ficam no <b>botão direito</b> em cima dele. Números <b>1–9</b> trocam a versão do token selecionado.' },
+            { a: '[data-aba=cenas]', antes: () => abrirLado('cenas'), t: 'Cinemáticas', x: 'Na aba Cenas, adicione vídeos do PC ou links do YouTube. <b>▶</b> passa em tela cheia para todos ao mesmo tempo e, no fim, leva a mesa para a cena que você escolher em “depois →”.' },
+            { a: '#b-vista', t: 'Visão do jogador', x: 'Escolha ver como <b>todos os jogadores somados</b> ou exatamente como <b>um</b> deles (só o token dele aparece inteiro e com as bolinhas).' },
             { a: '#b-aberto', t: 'Aberto ou fechado', x: 'Enquanto estiver <b>🔒 Fechado</b>, os jogadores veem só “mesa fechada”: você prepara tudo em segredo. Clique para <b>🟢 Abrir</b> na hora da sessão.' },
             { a: '#b-levar', t: '12. Leve os jogadores', x: 'Os jogadores só veem a cena que você mandar. Se este botão estiver <b>vermelho</b>, eles estão em outra cena. <b>👁 Visão do jogador</b> mostra o mapa como eles veem.' },
             { a: '[data-aba=conex]', antes: () => abrirLado('conex'), t: '13. Jogadores', x: 'Mostra quem está conectado. <b>Deixe o mapa aberto durante a sessão:</b> é do seu computador que os arquivos saem.' },
@@ -3794,7 +3973,7 @@
             { a: '#palco', t: 'Sua vida, lucidez e fôlego', x: 'Clique no seu token: aparecem <b>bolinhas</b> com os valores. Clique numa e digite o novo valor, ou <b>+3</b> / <b>-2</b>. Os outros jogadores veem só os anéis, sem os números.' },
             { a: F('desenho'), t: 'Desenho e áreas', x: '<b>✏️</b> para desenhar e escrever no mapa; <b>💥</b> para áreas de efeito. Você só apaga o que é seu.' },
             { a: '#b-lado', antes: () => abrirLado('mapa'), t: 'O painel', x: 'Mostra se os mapas chegaram, o volume do som e se este aparelho guarda os arquivos da campanha.' },
-            { a: '[data-aba=docs]', antes: () => abrirLado('docs'), t: 'Documentos', x: 'Os documentos que estão com a sua persona (também no inventário da ficha). <b>📣</b> mostra para a mesa e <b>⇄ Passar</b> entrega para outra pessoa.' },
+            { a: '[data-aba=docs]', antes: () => abrirLado('docs'), t: 'Documentos', x: 'Os documentos que estão com a sua persona (também no inventário da ficha). Clique e aperte <b>Shift+Z</b> para ver; <b>✎</b> dá um nome e <b>⇄ Passar</b> entrega para outra pessoa.' },
             { a: '#b-tut', t: 'Pronto!', x: 'Para ver este tutorial de novo, toque no <b>❓</b>.' }
         ];
     }
@@ -3805,7 +3984,7 @@
     }
     function fecharTut() {
         TUT.on = false; $('tut').classList.remove('on'); clearInterval(TUT.t);
-        localStorage.setItem(EH_MESTRE ? 'vtt_tut_mestre5' : 'vtt_tut_jog5', '1');
+        localStorage.setItem(EH_MESTRE ? 'vtt_tut_mestre6' : 'vtt_tut_jog6', '1');
     }
     function mostrarPasso() {
         const p = TUT.passos[TUT.i];
@@ -3860,14 +4039,89 @@
     };
 
     // ======================================================================
-    // DOCUMENTOS — cartas, recortes, fotos, PDFs. Mostrar a todos, entregar a uma persona (vai para o inventário da ficha) e passar adiante
+    // VISUALIZADOR (Shift+Z, como no Roll20): a imagem salta do token para o meio da tela
+    // ======================================================================
+    let ZV = null;       // o que está aberto: { de, fim, mostrar() }
+    function retTela(x, y, w, h) { const r = cv.getBoundingClientRect(); return { x: r.left + cam.ox + x * cam.z, y: r.top + cam.oy + y * cam.z, w: w * cam.z, h: h * cam.z }; }
+    function retItem(k) { const b = caixaItem(k); return b ? retTela(b[0], b[1], b[2] - b[0], b[3] - b[1]) : null; }
+    // abre: conteudo = { src } (imagem) | { pdf } | { texto }; de = retângulo de onde sai (tela); mostrar = função do botão "Mostrar a todos" (ou nada)
+    function abrirZoom(conteudo, de, mostrar) {
+        const el = $('docv'), obj = $('docv-obj'), btn = $('docv-mostrar');
+        el.classList.remove('aberto'); obj.innerHTML = ''; obj.style.transition = 'none';
+        const W = innerWidth, H = innerHeight;
+        const coloca = (w, h) => {
+            const fim = { w, h, x: (W - w) / 2, y: (H - h) / 2 };
+            const ini = de || { x: W / 2 - w * .15, y: H / 2 - h * .15, w: w * .3, h: h * .3 };
+            Object.assign(obj.style, { left: ini.x + 'px', top: ini.y + 'px', width: ini.w + 'px', height: ini.h + 'px', opacity: de ? 1 : 0 });
+            el.classList.add('on'); void obj.offsetWidth; obj.style.transition = '';
+            requestAnimationFrame(() => {
+                Object.assign(obj.style, { left: fim.x + 'px', top: fim.y + 'px', width: fim.w + 'px', height: fim.h + 'px', opacity: 1 });
+                el.classList.add('aberto');
+            });
+            btn.classList.toggle('on', !!mostrar && !CAMERA);
+            const bw = 150, dentro = fim.x + fim.w + 12 + bw > W;
+            btn.style.left = (dentro ? Math.max(8, fim.x + fim.w - bw) : fim.x + fim.w + 12) + 'px';
+            btn.style.top = (dentro ? Math.min(H - 44, fim.y + fim.h + 10) : fim.y + 4) + 'px';
+            ZV = { de, mostrar };
+        };
+        const maxW = W * .9, maxH = H * .88;
+        if (conteudo.src) {
+            const im = new Image(); im.alt = '';
+            im.onload = () => { const s = Math.min(maxW / im.naturalWidth, maxH / im.naturalHeight, 2); obj.appendChild(im); coloca(im.naturalWidth * s, im.naturalHeight * s); };
+            im.onerror = () => toast('Não foi possível abrir a imagem.');
+            im.src = conteudo.src;
+        } else if (conteudo.pdf) {
+            const fr = document.createElement('iframe'); fr.src = conteudo.pdf; fr.title = 'PDF'; obj.appendChild(fr); coloca(Math.min(maxW, 900), maxH);
+        } else {
+            const d = document.createElement('div'); d.className = 'papel'; d.textContent = conteudo.texto || ''; obj.appendChild(d);
+            coloca(Math.min(maxW, 640), Math.min(maxH, Math.max(220, 120 + (conteudo.texto || '').length * .9)));
+        }
+    }
+    function fecharDocv() {
+        const el = $('docv'), obj = $('docv-obj');
+        if (!el.classList.contains('on')) return;
+        el.classList.remove('aberto'); $('docv-mostrar').classList.remove('on');
+        if (ZV && ZV.de) Object.assign(obj.style, { left: ZV.de.x + 'px', top: ZV.de.y + 'px', width: ZV.de.w + 'px', height: ZV.de.h + 'px', opacity: 0 });
+        else obj.style.opacity = 0;
+        ZV = null; DOC_ABERTO = null;
+        setTimeout(() => { if (!ZV) { el.classList.remove('on'); obj.innerHTML = ''; } }, 300);
+    }
+    // fecha clicando em qualquer lugar (menos dentro de PDF/texto e no botão)
+    $('docv').addEventListener('pointerdown', e => {
+        if (e.target.closest('#docv-mostrar') || e.target.closest('.papel') || e.target.closest('iframe')) return;
+        e.preventDefault(); fecharDocv();
+    });
+    $('docv-mostrar').onclick = () => { if (ZV && ZV.mostrar) { ZV.mostrar(); toast('Mostrando para todos.', 1800); } };
+    async function srcDeMeta(m) {
+        if (!m) return null;
+        if (m.src) return m.src;
+        if (m.tipo === 'url') return m.url;
+        return URL.createObjectURL(await obterBlob(m));
+    }
+    // Shift+Z num token ou objeto do mapa
+    function zoomItem(k) {
+        const it = itemDe(k); if (!it) return;
+        let im = null, m = null;
+        if (k[0] === 'm') { const fi = it.ficha ? infoFicha(it.ficha) : null; im = imgToken(it, fi); m = metaToken(it, fi); if (m && m.tipo === 'retrato') m = im && /^https?:/.test(im.src) ? { src: im.src } : null; }
+        else if (it.tipo === 'prop') { im = img(it.img); m = it.img; }
+        if (!im) { toast('Esse item não tem imagem.', 1600); return; }
+        const p = k[0] === 'm' ? posToken(it) : { x: it.x, y: it.y }, T = k[0] === 'm' ? Math.max(.25, num(it.tam, 1)) * grade(cenaAtual()).tam : Math.max(num(it.w, 70), num(it.h, 70));
+        const de = retItem(k);
+        abrirZoom({ src: im.src }, de, EH_MESTRE && m ? () => enviarAoVivo({ mostrar: { id: rid(), ts: Date.now(), img: m, de: { x: p.x, y: p.y, T, cena: CENA_ID } } }, true) : null);
+    }
+
+    // ======================================================================
+    // DOCUMENTOS — cartas, recortes, fotos, PDFs. O nome real fica só com o Mestre;
+    // quem recebe vê "Documento 1, 2…" (e pode renomear). Vai para o inventário da ficha e pode ser passado adiante.
     // ======================================================================
     const DOCS = new Map();
-    let DOCID = null, DOCARQ = null, DOC_ABERTO = null;
+    let DOCID = null, DOCARQ = null, DOC_ABERTO = null, DOC_SEL = null;
     const docsOrd = () => [...DOCS.entries()].map(([id, v]) => ({ id, ...v })).sort((a, b) => num(a.ordem) - num(b.ordem));
     const personasCamp = () => [...FICHAS.entries()].filter(([, f]) => !f.isNpcAmeaca && f.dono).map(([id, f]) => ({ id, nome: f.nome || 'Persona', dono: f.dono })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
     const nomeFicha = fid => (FICHAS.get(fid) || {}).nome || 'persona';
     const tipoArq = a => !a ? '' : /pdf/i.test(a.mime || '') || /\.pdf$/i.test(a.nome || '') ? 'pdf' : 'img';
+    const proxNomeDoc = (fid, id) => 'Documento ' + ([...DOCS.entries()].filter(([i, d]) => i !== id && d.fichaId === fid).length + 1);
+    const nomeVisivel = d => EH_MESTRE ? (d.nome || 'Documento') : (d.dono === meu() ? (d.apelido || 'Documento') : 'Documento da mesa');
     function ouvirDocs() {
         rDocs().onSnapshot(snap => {
             DOCS.clear(); snap.forEach(d => DOCS.set(d.id, d.data()));
@@ -3879,17 +4133,18 @@
 
     // ---------- painel ----------
     function linhaDoc(x, botoes) {
-        const quem = x.fichaId ? '📎 com ' + esc(nomeFicha(x.fichaId)) : (EH_MESTRE ? 'só com o Mestre' : 'da mesa');
         const tipo = tipoArq(x.arq) === 'pdf' ? '📕' : x.arq ? '🖼' : '📄';
-        return `<div class="doc-it"><span class="nm">${tipo} ${esc(x.nome || 'Documento')}<small>${quem}${x.publico ? ' · todos veem' : ''}</small></span>${botoes}</div>`;
+        let sub = '';
+        if (EH_MESTRE) sub = (x.fichaId ? `com ${esc(nomeFicha(x.fichaId))}${x.apelido ? ' (“' + esc(x.apelido) + '”)' : ''}` : 'só com o Mestre') + (x.publico ? ' · todos veem' : '');
+        return `<div class="doc-it ${DOC_SEL === x.id ? 'sel' : ''}" data-dsel="${x.id}"><span class="nm">${tipo} ${esc(nomeVisivel(x))}${sub ? `<small>${sub}</small>` : ''}</span>${botoes}</div>`;
     }
     function htmlDocs() {
         const lista = docsOrd();
         if (EH_MESTRE) {
             let h = '<div class="sec-t">Documentos</div><button type="button" class="btn solido cheio" data-dac="novo">＋ Novo documento</button>';
-            h += '<p class="dica">Cartas, recortes, fotos e PDFs. <b>📣</b> abre na tela de todos (e na câmera). Entregue a uma persona e ele vai para o <b>inventário da ficha</b>; o jogador pode passar para outra pessoa.</p>';
+            h += '<p class="dica">Clique num documento e aperte <b>Shift+Z</b> (ou dois cliques) para abrir; ao lado aparece <b>Mostrar a todos</b>. Entregue a uma persona: ele entra no <b>inventário da ficha</b> como “Documento 1, 2…” (o jogador pode renomear).</p>';
             if (!lista.length) h += '<p class="dica">Nenhum documento ainda.</p>';
-            lista.forEach(x => { h += linhaDoc(x, `<button type="button" class="btn mini" data-dac="ver" data-id="${x.id}" title="Ver">👁</button><button type="button" class="btn mini" data-dac="mostrar" data-id="${x.id}" title="Mostrar na tela de todos">📣</button><button type="button" class="btn mini" data-dac="editar" data-id="${x.id}" title="Editar / entregar">✎</button>`); });
+            lista.forEach(x => { h += linhaDoc(x, `<button type="button" class="btn mini" data-dac="editar" data-id="${x.id}" title="Editar / entregar">✎</button>`); });
             return h;
         }
         const meus = lista.filter(x => x.dono === meu()), pub = lista.filter(x => x.dono !== meu() && x.publico);
@@ -3898,71 +4153,73 @@
         if (!meus.length) h += '<p class="dica">Nenhum documento com a sua persona.</p>';
         meus.forEach(x => {
             const sel = alvos.length ? `<select class="campo" data-dpassar="${x.id}" title="Passar para…" style="width:auto;max-width:96px;padding:3px"><option value="">⇄ Passar</option>${alvos.map(p => `<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</select>` : '';
-            h += linhaDoc(x, `<button type="button" class="btn mini" data-dac="ver" data-id="${x.id}" title="Ver">👁</button><button type="button" class="btn mini" data-dac="mostrar" data-id="${x.id}" title="Mostrar na tela de todos">📣</button>${sel}`);
+            h += linhaDoc(x, `<button type="button" class="btn mini" data-dac="renomear" data-id="${x.id}" title="Dar um nome">✎</button>${sel}`);
         });
-        if (pub.length) { h += '<div class="sec-t">Da mesa</div>'; pub.forEach(x => { h += linhaDoc(x, `<button type="button" class="btn mini" data-dac="ver" data-id="${x.id}">👁</button>`); }); }
-        h += '<p class="dica">Os documentos que estão com você também aparecem no <b>inventário da sua ficha</b>.</p>';
+        if (pub.length) { h += '<div class="sec-t">Da mesa</div>'; pub.forEach(x => { h += linhaDoc(x, ''); }); }
+        h += '<p class="dica">Clique e aperte <b>Shift+Z</b> (ou dois cliques) para ver. Eles também ficam no <b>inventário da sua ficha</b>.</p>';
         return h;
     }
     $('lado-corpo').addEventListener('click', e => {
-        const b = e.target.closest('[data-dac]'); if (!b) return;
-        const a = b.dataset.dac, id = b.dataset.id;
-        if (a === 'novo') abrirEditorDoc(null);
-        else if (a === 'editar') abrirEditorDoc(id);
-        else if (a === 'ver') abrirDocv(id);
-        else if (a === 'mostrar') mostrarDoc(id);
+        const b = e.target.closest('[data-dac]');
+        if (b) {
+            const a = b.dataset.dac, id = b.dataset.id;
+            if (a === 'novo') abrirEditorDoc(null);
+            else if (a === 'editar') abrirEditorDoc(id);
+            else if (a === 'renomear') renomearDoc(id);
+            return;
+        }
+        const l = e.target.closest('[data-dsel]');
+        if (l && !e.target.closest('select')) {
+            DOC_SEL = l.dataset.dsel;
+            document.querySelectorAll('.doc-it').forEach(x => x.classList.toggle('sel', x === l));
+        }
     });
+    $('lado-corpo').addEventListener('dblclick', e => { const l = e.target.closest('[data-dsel]'); if (l && !e.target.closest('select,button')) abrirDocv(l.dataset.dsel, null, false, l); });
     $('lado-corpo').addEventListener('change', e => {
         if (e.target.dataset && e.target.dataset.animq) { ANIMQ = e.target.value; localStorage.setItem('vtt_anim', ANIMQ); escSujo(); return; }
+        if (e.target.dataset && e.target.dataset.cdepois) { rCines().doc(e.target.dataset.cdepois).update({ depois: e.target.value || '' }).catch(() => toast('Não foi possível salvar.')); return; }
         const el = e.target.closest('[data-dpassar]'); if (!el || !el.value) return;
         const id = el.dataset.dpassar, alvo = el.value; el.value = '';
-        if (confirm(`Passar "${(DOCS.get(id) || {}).nome || 'documento'}" para ${nomeFicha(alvo)}?`)) passarDoc(id, alvo);
+        if (confirm(`Passar este documento para ${nomeFicha(alvo)}?`)) passarDoc(id, alvo);
     });
 
-    // ---------- mostrar e ver ----------
-    let MOSTRANDO = null;   // documento que EU estou mostrando para todos
-    function mostrarDoc(id) {
-        const d = DOCS.get(id); if (!d) return;
-        if (!EH_MESTRE && d.dono !== meu()) return;
-        MOSTRANDO = id;
-        enviarAoVivo({ mostrar: { doc: id, id: rid(), ts: Date.now() } }, true);
-        abrirDocv(id, null);
-        toast('📣 Mostrando para todos.', 2200);
-    }
-    function pararDeMostrar() { MOSTRANDO = null; enviarAoVivo({ mostrar: { doc: null, id: rid(), ts: Date.now() } }, true); }
-    async function abrirDocv(id, quem, apresentado) {
+    // ---------- ver e mostrar ----------
+    async function abrirDocv(id, quem, apresentado, deEl) {
         const d = DOCS.get(id); if (!d) return;
         if (!apresentado && !podeVerDoc(d)) return;
-        DOC_ABERTO = id; $('docv').dataset.apres = apresentado ? '1' : '';
-        $('docv-t').textContent = d.nome || 'Documento';
-        const meu_ = MOSTRANDO === id;
-        $('docv-mostrar').style.display = !CAMERA && (EH_MESTRE || d.dono === meu()) ? '' : 'none';
-        $('docv-mostrar').textContent = meu_ ? '✕ Fechar para todos' : '📣 Mostrar a todos';
-        const corpo = $('docv-corpo');
-        corpo.innerHTML = (quem ? `<div class="docv-quem">${esc(quem)} está mostrando</div>` : '') + (d.arq ? '<div class="docv-quem" id="docv-carr">Carregando o arquivo…</div>' : '') + (d.texto ? `<div class="txt">${esc(d.texto)}</div>` : (d.arq ? '' : '<div class="docv-quem">(documento vazio)</div>'));
-        $('docv').classList.add('on');
-        if (d.arq) {
-            try {
-                const blob = await obterBlob(d.arq);
-                if (DOC_ABERTO !== id) return;
-                const url = URL.createObjectURL(blob), car = $('docv-carr');
-                const el = tipoArq(d.arq) === 'pdf' ? Object.assign(document.createElement('iframe'), { src: url, title: d.nome || 'PDF' }) : Object.assign(document.createElement('img'), { src: url, alt: d.nome || '' });
-                if (car) car.replaceWith(el); else corpo.prepend(el);
-            } catch (e) { const car = $('docv-carr'); if (car) car.textContent = e && e.falta ? '⚠ O arquivo não está neste computador.' : '⚠ Não foi possível abrir o arquivo (o Mestre precisa estar com o VTT aberto).'; }
-        }
+        DOC_ABERTO = id;
+        const r = deEl && deEl.getBoundingClientRect ? deEl.getBoundingClientRect() : null;
+        const de = r ? { x: r.left, y: r.top, w: Math.min(r.width, 60), h: r.height } : null;
+        const mostrar = !apresentado && (EH_MESTRE || d.dono === meu()) ? () => enviarAoVivo({ mostrar: { doc: id, id: rid(), ts: Date.now() } }, true) : null;
+        if (!d.arq) { abrirZoom({ texto: d.texto || '' }, de, mostrar); return; }
+        try {
+            const url = URL.createObjectURL(await obterBlob(d.arq));
+            if (DOC_ABERTO !== id) return;
+            abrirZoom(tipoArq(d.arq) === 'pdf' ? { pdf: url } : { src: url }, de, mostrar);
+        } catch (e) { toast(e && e.falta ? 'O arquivo desse documento não está neste PC.' : 'Não foi possível abrir (o Mestre precisa estar com o VTT aberto).', 3200); }
     }
-    function fecharDocv() { $('docv').classList.remove('on'); $('docv-corpo').innerHTML = ''; DOC_ABERTO = null; }
-    $('docv-x').onclick = fecharDocv;
-    $('docv').addEventListener('click', e => { if (e.target === $('docv')) fecharDocv(); });
-    $('docv-mostrar').onclick = () => { const id = DOC_ABERTO; if (!id) return; if (MOSTRANDO === id) { pararDeMostrar(); fecharDocv(); } else mostrarDoc(id); };
-    // chamado pelo "ao vivo" quando alguém mostra (ou fecha) um documento
-    function aoMostrarDoc(uid, d, m) {
+    // chamado pelo "ao vivo" quando alguém mostra um documento ou uma imagem
+    async function aoMostrarDoc(uid, d, m) {
         if (!m) return;
         if (!EH_MESTRE && FECHADO) return;
         if (uid === meu() && !CAMERA) return;
-        if (!m.doc) { if (DOC_ABERTO && $('docv').dataset.apres === '1') fecharDocv(); return; }
         if (Date.now() - num(m.ts) > 120000) return;
-        abrirDocv(m.doc, d.mestre ? 'O Mestre' : (d.nome || 'Um jogador'), true);
+        if (m.doc) { abrirDocv(m.doc, null, true); return; }
+        if (m.img) {
+            try {
+                const src = await srcDeMeta(m.img);
+                const de = m.de && m.de.cena === CENA_ID ? retTela(m.de.x - m.de.T / 2, m.de.y - m.de.T / 2, m.de.T, m.de.T) : null;
+                abrirZoom({ src }, de, null);
+            } catch (e) { console.warn(e); }
+        }
+    }
+    async function renomearDoc(id) {
+        const d = DOCS.get(id); if (!d || d.dono !== meu()) return;
+        const n = (prompt('Nome para este documento (só você vê):', d.apelido || '') || '').trim(); if (!n) return;
+        try {
+            await rDocs().doc(id).update({ apelido: n.slice(0, 60) });
+            if (d.fichaId) { const refs = await itensDoc(d.fichaId, id); await Promise.all(refs.map(r => r.set({ nome: n.slice(0, 60) }, { merge: true }))); }
+        } catch (e) { console.warn(e); toast('Não foi possível renomear.'); }
     }
 
     // ---------- editor (Mestre) ----------
@@ -3987,13 +4244,14 @@
     $('doc-semarq').onclick = () => { DOCARQ = null; $('doc-arq-nome').textContent = '—'; };
     $('doc-ok').onclick = async () => {
         const id = DOCID || rDocs().doc().id, antes = DOCS.get(id) || null, fid = $('doc-dono').value || null;
-        const dados = { nome: $('doc-nome').value.trim() || 'Documento', texto: $('doc-txt').value, arq: DOCARQ || null, fichaId: fid, dono: fid ? ((FICHAS.get(fid) || {}).dono || null) : null, publico: $('doc-pub').checked, ordem: antes ? num(antes.ordem, Date.now()) : Date.now(), ts: Date.now() };
+        const novoDono = fid && (!antes || antes.fichaId !== fid);
+        const dados = { nome: $('doc-nome').value.trim() || 'Documento', texto: $('doc-txt').value, arq: DOCARQ || null, fichaId: fid, dono: fid ? ((FICHAS.get(fid) || {}).dono || null) : null, apelido: fid ? (novoDono ? proxNomeDoc(fid, id) : (antes.apelido || proxNomeDoc(fid, id))) : null, publico: $('doc-pub').checked, ordem: antes ? num(antes.ordem, Date.now()) : Date.now(), ts: Date.now() };
         fecharEditorDoc();
         try {
             await rDocs().doc(id).set(dados);
             if (antes && antes.fichaId && antes.fichaId !== fid) await removerItemDoc(antes.fichaId, id);
             if (fid) await gravarItemDoc(fid, id, dados);
-            toast(fid ? `Salvo e entregue a ${esc(nomeFicha(fid))} (está no inventário da ficha).` : 'Documento salvo.', 2600);
+            toast(fid ? `Salvo e entregue a ${esc(nomeFicha(fid))} como “${esc(dados.apelido)}”.` : 'Documento salvo.', 2800);
         } catch (e) { console.warn(e); toast('Não foi possível salvar o documento.'); }
     };
     $('doc-del').onclick = async () => {
@@ -4015,10 +4273,10 @@
     }
     function textoItem(d) {
         const t = String(d.texto || '').trim(), arq = tipoArq(d.arq);
-        return (t ? t + '\n\n' : '') + '— Documento da mesa' + (arq ? ` (tem ${arq === 'pdf' ? 'um PDF' : 'uma imagem'}: veja no VTT, aba Docs)` : '') + '.';
+        return (t ? t + '\n\n' : '') + '— Documento da mesa' + (arq ? ` (tem ${arq === 'pdf' ? 'um PDF' : 'uma imagem'}: veja no VTT, aba Documentos)` : '') + '.';
     }
     async function gravarItemDoc(fid, id, d) {
-        const item = { nome: '📄 ' + (d.nome || 'Documento'), categoria: 'Geral', descricao: textoItem(d), quantidade: 1, pressao: 0, concluido: true, vttDoc: id, vttCampanha: CODIGO };
+        const item = { nome: d.apelido || 'Documento', categoria: 'Geral', descricao: textoItem(d), quantidade: 1, pressao: 0, concluido: true, vttDoc: id, vttCampanha: CODIGO };
         const refs = await itensDoc(fid, id);
         if (refs.length) await refs[0].set(item, { merge: true });
         else await db.collection('fichas').doc(fid).collection(colInv(fid)).doc('vttdoc_' + id).set(item);
@@ -4026,33 +4284,166 @@
     async function removerItemDoc(fid, id) { const refs = await itensDoc(fid, id); await Promise.all(refs.map(r => r.delete())); }
     async function passarDoc(id, alvo) {
         const d = DOCS.get(id), f = FICHAS.get(alvo); if (!d || !f) return;
+        const apelido = proxNomeDoc(alvo, id);
         try {
-            await gravarItemDoc(alvo, id, d);
+            await gravarItemDoc(alvo, id, { ...d, apelido });
             if (d.fichaId) await removerItemDoc(d.fichaId, id);
-            await rDocs().doc(id).update({ fichaId: alvo, dono: f.dono || null });
+            await rDocs().doc(id).update({ fichaId: alvo, dono: f.dono || null, apelido });
             toast(`📄 Passado para ${esc(f.nome || 'a persona')}.`, 2400);
         } catch (e) { console.warn(e); toast('Não foi possível passar o documento.'); }
     }
-    // o Mestre acompanha os inventários: se o item foi passado ou descartado pela ficha, o documento acompanha
+    // o Mestre acompanha os inventários: se o item foi passado, renomeado ou descartado pela ficha, o documento acompanha
     const INV = new Map(), INV_OUV = new Set(); let reconcT = null;
     function ouvirInventarios() {
         if (!EH_MESTRE || CAMERA) return;
         FICHAS.forEach((f, fid) => {
             if (INV_OUV.has(fid) || f.isNpcAmeaca) return; INV_OUV.add(fid);
             ['inventario', 'hexa_inventario'].forEach(col => db.collection('fichas').doc(fid).collection(col).where('vttCampanha', '==', CODIGO).onSnapshot(snap => {
-                const m = INV.get(fid) || {}; m[col] = new Set(snap.docs.map(d => d.data().vttDoc).filter(Boolean)); INV.set(fid, m);
+                const m = INV.get(fid) || {}; m[col] = new Map(snap.docs.map(d => [d.data().vttDoc, d.data().nome || '']).filter(x => x[0])); INV.set(fid, m);
                 clearTimeout(reconcT); reconcT = setTimeout(reconciliarDocs, 2500);
             }, e => console.warn('inventario', e)));
         });
     }
     function reconciliarDocs() {
         const onde = new Map();
-        for (const fid of INV_OUV) { const m = INV.get(fid); if (!m || !m.inventario || !m.hexa_inventario) return; [...m.inventario, ...m.hexa_inventario].forEach(id => onde.set(id, fid)); }
+        for (const fid of INV_OUV) { const m = INV.get(fid); if (!m || !m.inventario || !m.hexa_inventario) return; [...m.inventario, ...m.hexa_inventario].forEach(([id, nome]) => onde.set(id, { fid, nome })); }
         DOCS.forEach((d, id) => {
-            const f = onde.get(id) || null;
+            const o = onde.get(id) || null, f = o ? o.fid : null;
             if (d.fichaId && !INV_OUV.has(d.fichaId)) return;
-            if ((d.fichaId || null) !== f) rDocs().doc(id).update({ fichaId: f, dono: f ? ((FICHAS.get(f) || {}).dono || null) : null }).catch(e => console.warn(e));
+            const upd = {};
+            if ((d.fichaId || null) !== f) Object.assign(upd, { fichaId: f, dono: f ? ((FICHAS.get(f) || {}).dono || null) : null });
+            if (o && o.nome && o.nome !== d.apelido) upd.apelido = o.nome;
+            if (!f && d.apelido) upd.apelido = null;
+            if (Object.keys(upd).length) rDocs().doc(id).update(upd).catch(e => console.warn(e));
         });
+    }
+
+    // ======================================================================
+    // CINEMÁTICAS — vídeo em tela cheia para todos, saindo do mapa (e, se quiser, voltando em outra cena)
+    // ======================================================================
+    const CINES = new Map();
+    let CINE_ATUAL = null, CINE_EL = null, CINE_T = null, CINE_PRE = false;
+    const ytId = u => { const m = String(u || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{6,})/); return m ? m[1] : null; };
+    const cinesOrd = () => [...CINES.entries()].map(([id, v]) => ({ id, ...v })).sort((a, b) => num(a.ordem) - num(b.ordem));
+    function ouvirCines() {
+        rCines().onSnapshot(snap => {
+            CINES.clear(); snap.forEach(d => CINES.set(d.id, d.data()));
+            if (VTT.cine && $('cine-msg').textContent === 'Carregando…') { CINE_ATUAL = null; sincronizarCine(); }
+            if (ABA === 'cenas' || ABA === 'mapa') renderPainel();
+            preBaixarCines();
+        }, e => console.warn('cines', e));
+    }
+    function htmlCines() {
+        const cenas = cenasOrdenadas();
+        let h = '<div class="sec-t">Cinemáticas</div><div class="linha"><button type="button" class="btn" data-acao="cine-arq">＋ Vídeo do PC</button><button type="button" class="btn" data-acao="cine-url">＋ Link (YouTube / .mp4)</button></div>';
+        const lista = cinesOrd();
+        if (!lista.length) h += '<p class="dica">Os vídeos do PC vão para os jogadores antes da sessão (enquanto o VTT está aberto) e tocam em tela cheia para todos, ao mesmo tempo.</p>';
+        h += lista.map(x => `<div class="doc-it" style="flex-wrap:wrap"><span class="nm">${x.url ? (ytId(x.url) ? '▶️' : '🔗') : '🎬'} ${esc(x.nome || 'Cinemática')}<small>${x.arq ? mb(x.arq.tam || 0) : 'link'}</small></span>
+            <button type="button" class="btn mini solido" data-acao="cine-play" data-id="${x.id}" title="Passar para todos agora">▶</button><button type="button" class="btn mini" data-acao="cine-ren" data-id="${x.id}" title="Renomear">✎</button><button type="button" class="btn mini" data-acao="cine-del" data-id="${x.id}" title="Excluir">🗑</button>
+            <label class="dica" style="flex-basis:100%;margin:2px 0 0;display:flex;gap:6px;align-items:center">depois →<select class="campo" data-cdepois="${x.id}" style="padding:3px;flex:1"><option value="">voltar para a mesma cena</option>${cenas.map(c => `<option value="${c.id}" ${x.depois === c.id ? 'selected' : ''}>${esc(c.nome || 'Cena')}</option>`).join('')}</select></label></div>`).join('');
+        return h;
+    }
+    async function addCineArquivo() {
+        const [file] = await escolherArquivo('video/*'); if (!file) return;
+        toast('Preparando ' + esc(file.name) + '… (vídeo grande demora um pouco)', 60000);
+        try {
+            const { meta } = await guardarArquivo(file, file.type || 'video/mp4');
+            await rCines().add({ nome: nomeArquivo(file), arq: meta, url: null, depois: '', ordem: Date.now() });
+            toast('🎬 Cinemática pronta. Os jogadores conectados já começam a baixar.', 4000);
+        } catch (e) { console.warn(e); toast('Não foi possível usar esse vídeo.'); }
+    }
+    async function addCineUrl() {
+        const url = (prompt('Link do vídeo (YouTube ou endereço direto de um .mp4/.webm):') || '').trim(); if (!url) return;
+        if (!ytId(url) && !/^https?:\/\//.test(url)) { toast('Link inválido.'); return; }
+        const nome = (prompt('Nome da cinemática:', 'Cinemática') || 'Cinemática').trim();
+        await rCines().add({ nome, arq: null, url, depois: '', ordem: Date.now() }).catch(() => toast('Não foi possível salvar.'));
+    }
+    async function passarCine(id) {
+        const x = CINES.get(id); if (!x) return;
+        if (!VTT.aberto && !confirm('O VTT está fechado para os jogadores; só você (e a câmera) vão ver. Passar mesmo assim?')) return;
+        await rVtt().set({ cine: { id, inicio: Date.now() + 1800, depois: x.depois || '' } }, { merge: true }).catch(() => toast('Não foi possível iniciar.'));
+    }
+    async function encerrarCine() {
+        const c = VTT.cine; if (!c) return;
+        const upd = { cine: null };
+        if (c.depois && CENAS.has(c.depois)) upd.cenaAtiva = c.depois;
+        await rVtt().update(upd).catch(() => {});
+        if (upd.cenaAtiva) { verCena(c.depois); gatilhoCena(c.depois); }
+    }
+    // todos: acompanha VTT.cine
+    function sincronizarCine() {
+        const c = (!EH_MESTRE && FECHADO) ? null : (VTT.cine || null), chave = c ? c.id + ':' + c.inicio : null;
+        if (chave === CINE_ATUAL) return;
+        CINE_ATUAL = chave;
+        if (!c) { pararCine(); return; }
+        tocarCine(c);
+    }
+    async function tocarCine(c) {
+        const x = CINES.get(c.id), el = $('cine'), tela = $('cine-tela'), msg = $('cine-msg'), chave = CINE_ATUAL;
+        clearTimeout(CINE_T); tela.innerHTML = ''; msg.textContent = '';
+        el.classList.add('on'); void el.offsetWidth; el.classList.add('visivel');
+        CINE_ATIVO = true; sincronizarSom(); fecharDocv();
+        if (!CAMERA && !EH_MESTRE && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+        $('cine-ctl').classList.add('mostra'); setTimeout(() => $('cine-ctl').classList.remove('mostra'), 4000);
+        $('cine-som').hidden = true;
+        if (!x) { msg.textContent = 'Carregando…'; return; }
+        const offset = () => Math.max(0, (Date.now() - num(c.inicio)) / 1000);
+        const yt = x.url && ytId(x.url);
+        if (yt) {
+            const comeca = () => {
+                if (CINE_ATUAL !== chave) return;
+                const fr = document.createElement('iframe');
+                fr.allow = 'autoplay; fullscreen; encrypted-media'; fr.src = `https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&start=${Math.floor(offset())}&controls=0&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3${MUDO ? '&mute=1' : ''}`;
+                tela.appendChild(fr);
+            };
+            const falta = num(c.inicio) - Date.now(); if (falta > 0) CINE_T = setTimeout(comeca, falta); else comeca();
+            return;
+        }
+        let src = x.url || null;
+        if (!src && x.arq) {
+            msg.textContent = EH_MESTRE ? '' : 'Recebendo a cinemática do Mestre…';
+            try { src = URL.createObjectURL(await obterBlob(x.arq)); } catch (e) { msg.textContent = e && e.falta ? 'O vídeo não está neste PC.' : 'Não foi possível receber o vídeo.'; return; }
+            if (CINE_ATUAL !== chave) return;
+        }
+        msg.textContent = '';
+        const v = document.createElement('video'); v.src = src; v.playsInline = true; v.preload = 'auto'; v.muted = MUDO; CINE_EL = v; tela.appendChild(v);
+        v.addEventListener('ended', () => { if (EH_MESTRE && !CAMERA && CINE_ATUAL === chave) encerrarCine(); });
+        const toca = () => {
+            if (CINE_ATUAL !== chave) return;
+            try { v.currentTime = offset(); } catch (e) {}
+            v.play().catch(() => { v.muted = true; v.play().catch(() => {}); if (!MUDO) $('cine-som').hidden = false; });
+        };
+        const falta = num(c.inicio) - Date.now();
+        if (falta > 0) CINE_T = setTimeout(toca, falta); else if (v.readyState >= 1) toca(); else v.addEventListener('loadedmetadata', toca, { once: true });
+    }
+    function pararCine() {
+        clearTimeout(CINE_T);
+        const el = $('cine'); el.classList.remove('visivel');
+        CINE_ATIVO = false; sincronizarSom();
+        setTimeout(() => { if (!CINE_ATUAL) { el.classList.remove('on'); if (CINE_EL) { CINE_EL.pause(); CINE_EL = null; } $('cine-tela').innerHTML = ''; } }, 750);
+    }
+    $('cine-cheia').onclick = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {}); };
+    $('cine-som').onclick = () => { if (CINE_EL) { CINE_EL.muted = false; CINE_EL.play().catch(() => {}); } $('cine-som').hidden = true; };
+    $('cine-parar').onclick = () => encerrarCine();
+    $('cine').addEventListener('mousemove', () => { $('cine-ctl').classList.add('mostra'); clearTimeout($('cine-ctl').t); $('cine-ctl').t = setTimeout(() => $('cine-ctl').classList.remove('mostra'), 2500); });
+    // jogadores baixam as cinemáticas do PC do Mestre com antecedência (pelo canal dos arquivos grandes)
+    async function preBaixarCines() {
+        if (EH_MESTRE || CAMERA || FECHADO || CINE_PRE) return;
+        CINE_PRE = true;
+        try {
+            for (const x of cinesOrd()) {
+                if (!x.arq || MEM.has(x.arq.hash)) continue;
+                try { await obterBlob(x.arq); } catch (e) { console.warn('cine', e); }
+                if (ABA === 'mapa') renderPainel();
+            }
+        } finally { CINE_PRE = false; }
+    }
+    function htmlCinesJog() {
+        const vs = cinesOrd().filter(x => x.arq); if (!vs.length) return '';
+        const prontos = vs.filter(x => MEM.has(x.arq.hash)).length;
+        const p = vs.map(x => PEND.get(x.arq.hash)).find(Boolean);
+        const pct = p && p.tam ? Math.floor((p.recebido || 0) / p.tam * 100) : 0;
+        return `<div class="sec-t">Cinemáticas</div><p class="dica">${prontos}/${vs.length} prontas${p ? ` · recebendo ${pct}%` : ''}${prontos < vs.length && !p ? ' · aguardando o Mestre' : ''}</p>`;
     }
 
     // ======================================================================
@@ -4077,6 +4468,7 @@
             cs.forEach(d => { const c = d.data(); if (c.codigo) itens.set(c.codigo, { cod: c.codigo, nome: c.nome || c.codigo, papel: 'MESTRE' }); });
         } catch (e) { console.warn(e); }
         bloquear(itens.size ? 'Escolha a campanha:' : 'Você ainda não está em nenhuma campanha. Vincule uma persona pelo Hub.');
+        const h2 = document.querySelector('#bloqueio h2'); if (h2) h2.textContent = 'VTT - Tabletop';
         $('sel-lista').innerHTML = [...itens.values()].map(x => `<a href="vtt.html?campanha=${encodeURIComponent(x.cod)}">${esc(x.nome)}<small>${x.papel}</small></a>`).join('');
     }
 
@@ -4109,13 +4501,13 @@
         document.body.classList.toggle('mestre', EH_MESTRE);
         if (CAMERA) iniciarModoCamera();
         if (EH_MESTRE) await iniciarMestre(); else await iniciarJogador();
-        ouvirFichas(); ouvirAoVivo(); ouvirDocs();
+        ouvirFichas(); ouvirAoVivo(); ouvirDocs(); ouvirCines();
         document.body.classList.remove('carregando');
         if (CAMERA) { redesenhar(); [600, 2000].forEach(ms => setTimeout(() => { if (CANAL) CANAL.postMessage({ tipo: 'ola' }); }, ms)); return; }
         if (localStorage.getItem('vtt_lado') !== '0' && innerWidth > 760) abrirLado(); else { ABA = EH_MESTRE ? 'cenas' : 'mapa'; }
         setFerr('mover'); atualizarBotoesCamada(); atualizarTrava();
         redesenhar();
-        if (!localStorage.getItem(EH_MESTRE ? 'vtt_tut_mestre5' : 'vtt_tut_jog5')) setTimeout(abrirTut, 700);
+        if (!localStorage.getItem(EH_MESTRE ? 'vtt_tut_mestre6' : 'vtt_tut_jog6')) setTimeout(abrirTut, 700);
     }
 
     async function iniciarMestre() {
@@ -4131,7 +4523,7 @@
 
         let primeiraCena = true;
         rVtt().onSnapshot(s => {
-            VTT = s.exists ? s.data() : {}; VTT_OK = true; atualizarAberto();
+            VTT = s.exists ? s.data() : {}; VTT_OK = true; atualizarAberto(); sincronizarCine();
             if (!primeiraCena) aoMudarCena();
             sincronizarSom();
         }, e => console.warn(e));
@@ -4161,7 +4553,8 @@
             VTT = s.exists ? s.data() : {}; VTT_OK = s.exists;
             // fechado: o jogador não recebe cena, som nem documentos até o Mestre abrir
             FECHADO = !VTT.aberto; $('fechado-jog').classList.toggle('on', FECHADO);
-            if (FECHADO) { VTT = Object.assign({}, VTT, { cenaAtiva: null, som: {} }); if (DOC_ABERTO) fecharDocv(); }
+            if (FECHADO) { VTT = Object.assign({}, VTT, { cenaAtiva: null, som: {}, cine: null }); fecharDocv(); }
+            sincronizarCine(); if (!FECHADO) preBaixarCines();
             if ((VTT.cenaAtiva || null) !== CENA_ID) verCena(VTT.cenaAtiva || null); else aoMudarCena();
             sincronizarSom();
         }, e => { console.warn(e); VTT_OK = false; redesenhar(); setTimeout(ouvir, 15000); });
@@ -4171,10 +4564,22 @@
     // ======================================================================
     // BOTÕES DO TOPO
     // ======================================================================
+    // visão do jogador: todos somados, ou exatamente um jogador
+    function nomeJogador(uid) {
+        const ps = [...FICHAS.values()].filter(f => f.dono === uid && !f.isNpcAmeaca).map(f => String(f.nome || '').split(/\s+/)[0]).filter(Boolean);
+        return ps.length ? ps.join(', ') : ((AOVIVO.get(uid) || {}).nome || 'Jogador');
+    }
+    function aplicarVista() {
+        $('b-vista').classList.toggle('on', VER_JOG);
+        $('b-vista').querySelector('.txt').textContent = VER_JOG ? (VER_UID ? ' Visão: ' + nomeJogador(VER_UID) : ' Visão: todos') : ' Visão do jogador';
+        if (VER_JOG && FERR_CAM[FERR]) setFerr('mover');
+        SEL.clear(); atualizarBotoesCamada(); renderSub(); escSujo();
+    }
     $('b-vista').onclick = () => {
-        VER_JOG = !VER_JOG; $('b-vista').classList.toggle('on', VER_JOG);
-        if (VER_JOG && ['casa', 'nevoa', 'parede', 'luz'].includes(FERR)) setFerr('mover');
-        SEL.clear(); renderSub(); escSujo();
+        if (VER_JOG) { VER_JOG = false; VER_UID = null; aplicarVista(); return; }
+        const r = $('b-vista').getBoundingClientRect();
+        const itens = [['todos', '👥 Todos os jogadores (visão somada)']].concat((VTT.jogadores || []).map(uid => ['u:' + uid, '👤 ' + esc(nomeJogador(uid))]));
+        mostrarMenu(r.left, r.bottom + 4, itens, a => { VER_JOG = true; VER_UID = a.startsWith('u:') ? a.slice(2) : null; aplicarVista(); }, true);
     };
     $('b-levar').onclick = levarJogadores;
     $('b-enq').onclick = () => enquadrar();
