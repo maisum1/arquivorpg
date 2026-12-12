@@ -2696,9 +2696,9 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
             <span style="font-size: 13px; font-weight: bold; color: var(--op-ink);">PERÍCIAS:</span>
-            <span style="font-size: 14px; font-weight: bold; color: var(--op-ink);">PONTOS: <span id="pts-restantes">0</span> / <span id="pts-total">0</span></span>
+            <span style="font-size: 14px; font-weight: bold; color: var(--op-ink);">PONTOS: <span id="pts-restantes">0</span> / <span id="pts-total">0</span><span id="pts-hiper" class="pts-hiper" style="display:none" title="Traço Hiperfoco: 4 pontos de criação a menos, e a perícia principal da origem sobe até o Grau V sem gastar pontos a mais."></span><span id="pts-perda" class="pts-perda" title="Pontos de criação perdidos pelo − dos Aumentos de Perícia (com o saldo de Aumentos zerado). O + devolve estes primeiro."></span></span>
             <button type="button" id="btn-acertar-excesso" class="pt-acertar" onclick="window.acertarExcessoPericias()" title="Ficha que evoluiu antes deste contador: transforma o que passou do orçamento de criação em Aumentos de Perícia já usados">ACERTAR</button>
-            <span class="pt-ctl" title="Aumentos de Perícia: cada um sobe 1 Grau numa perícia. +1 quando ganha um (idade, Mestre ou 1 PT), −1 quando perde. Depois que os pontos de criação zeram, cada Grau que você sobe numa perícia gasta 1 daqui."><span class="pt-lbl">AUMENTOS DE PERÍCIA</span><b id="gt-restantes" class="gt-rest">0</b><span class="pt-sep">/</span><button type="button" class="pt-b" onclick="window.ajustarGT(-1)">−</button><b id="gt-total">0</b><button type="button" class="pt-b" onclick="window.ajustarGT(1)">+</button></span>
+            <span class="pt-ctl" title="Aumentos de Perícia: cada um sobe 1 Grau numa perícia. +1 quando ganha um (idade, Mestre ou 1 PT), −1 quando perde (com o saldo zerado, o − sai dos pontos de criação). Depois que os pontos de criação zeram, cada Grau que você sobe numa perícia gasta 1 daqui."><span class="pt-lbl">AUMENTOS DE PERÍCIA</span><b id="gt-restantes" class="gt-rest">0</b><span class="pt-sep">/</span><button type="button" class="pt-b" onclick="window.ajustarGT(-1)">−</button><b id="gt-total">0</b><button type="button" class="pt-b" onclick="window.ajustarGT(1)">+</button></span>
             <span style="font-size: 10px; color: var(--cor-geral); font-family: 'Inter', sans-serif;">(Grau I = 1 pt · Grau II = 3 pts · acima: +1 por grau)</span>
         </div>
         <div style="display: flex; gap: 8px;">
@@ -4906,6 +4906,7 @@ let filtroSubAtualAtaques = 'Todos';
         unsubHab = db.collection("fichas").doc(atual).collection(p).onSnapshot(snap => { 
             const c = document.getElementById('lista-habilidades'); window.__habFq = []; c.innerHTML = ehMestreFicha() ? subBtnColar('habilidades') : ""; 
             const cMarcas = document.getElementById('lista-marcas-idade'); if (cMarcas) cMarcas.innerHTML = ""; window.__marcasIdade = [];
+            setTimeout(() => { try { window.sincronizarHiperfoco && window.sincronizarHiperfoco(); } catch (e) {} try { if (window.isModoCriacaoAtivo) window.calcularPontosPericias(); } catch (e) {} }, 0);   // Hiperfoco muda os pontos e a perícia principal
             const isSuperAdmin = (firebase.auth().currentUser && firebase.auth().currentUser.email === "pedroacpr@gmail.com");
 
             snap.forEach(doc => { 
@@ -5207,7 +5208,8 @@ let filtroSubAtualAtaques = 'Todos';
                 const inputBase = document.getElementById('base-treino-' + nomePericia);
                 if (inputBase) { inputBase.value = "true"; atualizarTreinoBase(nomePericia, true); }
             };
-            if (origem.p1) { if (origem.s1) aplicarTreinoSub(origem.p1, origem.s1, "3"); else aplicarTreino(origem.p1, "3"); }
+            const grauPrincipal = (window.ehHiperfoco && window.ehHiperfoco()) ? "5" : "3";   // Hiperfoco: a principal já começa no Grau V
+            if (origem.p1) { if (origem.s1) aplicarTreinoSub(origem.p1, origem.s1, grauPrincipal); else aplicarTreino(origem.p1, grauPrincipal); }
             if (origem.p2) { if (origem.s2) aplicarTreinoSub(origem.p2, origem.s2, "1"); else aplicarTreino(origem.p2, "1"); }
 
             // Atualiza a nova base financeira realista
@@ -6333,9 +6335,14 @@ let filtroSubAtualAtaques = 'Todos';
             totalDisponivel += 5;
         }
 
+        // Hiperfoco (Traço): −4 pontos para as perícias iniciais; a perícia principal da origem começa no Grau V (os 2 graus a mais já vêm de graça)
+        const temHiperfoco = (window.__habFq || []).some(h => /^(hiperfoco|foco determinado)$/i.test(String(h.nome || '').trim()));
+        window.__temHiperfoco = temHiperfoco;
+        if (temHiperfoco) totalDisponivel -= 4;
+        { const ph = document.getElementById('pts-hiper'); if (ph) { ph.textContent = temHiperfoco ? ' · Hiperfoco: −4, principal até V' : ''; ph.style.display = temHiperfoco ? '' : 'none'; } }
         let totalGasto = 0;
         const elementosTreino = document.querySelectorAll('select[id^="treino-"], select[id^="sub-treino-"], select[id^="base-treino-"]');
-        let orcamentoOrigem3 = modoSobrev ? 2 : 4;
+        let orcamentoOrigem3 = (modoSobrev ? 2 : 4) + (temHiperfoco ? 2 : 0);
         let orcamentoOrigem1 = 1;
 
         elementosTreino.forEach(inp => {
@@ -6350,7 +6357,7 @@ let filtroSubAtualAtaques = 'Todos';
             else if (val > 2) custo = 3 + (val - 2);
             
             if (periciaOrigem3 && inp.id === 'treino-' + periciaOrigem3) {
-                custo = Math.max(0, custo - (modoSobrev ? 2 : 4)); 
+                custo = Math.max(0, custo - (modoSobrev ? 2 : 4) - (temHiperfoco ? 2 : 0)); 
             }
             // ... O RESTO DO SEU CÓDIGO CONTINUA IGUAL ABAIXO DISSO ...
             else if (periciaOrigem1 && inp.id === 'treino-' + periciaOrigem1) {
@@ -11513,6 +11520,8 @@ body:not(.ficha-editando) .nome-view{ display:block; }
 #banner-criacao-pericias .pt-ctl button.pt-b{ width:20px !important; height:20px !important; font:900 13px/1 'Inter',sans-serif !important; color:var(--op-ink) !important; border:1px solid var(--card-border) !important; }
 #banner-criacao-pericias .pt-ctl button.pt-b::before{ content:none !important; }
 #banner-criacao-pericias.excedeu{ border-color:var(--op-red) !important; }
+#banner-criacao-pericias .pts-hiper{ font:700 11px 'Inter',sans-serif; color:var(--cor-geral); margin-left:4px; }
+#banner-criacao-pericias .pts-perda{ font:700 11px 'Inter',sans-serif; color:var(--op-red); margin-left:4px; }
 #banner-criacao-pericias .pt-ctl .pt-sep{ opacity:.5; margin:0 1px; }
 #banner-criacao-pericias button.pt-acertar{ width:auto !important; height:auto !important; padding:3px 7px !important; font:700 9px 'Inter',sans-serif !important; letter-spacing:.1em; color:var(--op-red) !important; border:1px dashed var(--op-red) !important; }
 #banner-criacao-pericias button.pt-acertar::before{ content:none !important; }
@@ -11684,7 +11693,7 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
   // ------------------------------------------------------------------ GRAUS DE TREINAMENTO (só perícias; podem ser + ou −)
   // Depois que os pontos de criação zeram, cada grau mexido numa perícia conta como Grau de Treinamento (custa 1 por grau, de I→II igual a 0→I).
   // Os Pontos de Treinamento (PT) ficam separados, na aba Traços e Talentos.
-  var GT_TOTAL = 0, GT_MAP = {}, CRIACAO_OK = false;
+  var GT_TOTAL = 0, GT_MAP = {}, CRIACAO_OK = false, PERDA = 0;   // PERDA: pontos de criação perdidos pelo − dos Aumentos
   var calcOrig = window.calcularPontosPericias;
   var ehTreino = function(s){ return s && s.tagName === 'SELECT' && /^(sub-)?treino-/.test(s.id || ''); };
   var selsTreino = function(){ return Array.prototype.slice.call(document.querySelectorAll('select[id^="treino-"], select[id^="sub-treino-"]')); };
@@ -11697,7 +11706,7 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
     calcOrig();
     var r = parseInt(($('pts-restantes') || {}).innerText) || 0, t = parseInt(($('pts-total') || {}).innerText) || 0;
     mex.forEach(function(m){ m[0].value = m[1]; });
-    return { rest: r, tot: t };
+    return { rest: r - PERDA, tot: t - PERDA };
   }
   function pintarGTnasPericias(){
     selsTreino().forEach(function(s){
@@ -11715,6 +11724,7 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
       var gr = GT_TOTAL - somaGT(), gR = $('gt-restantes'), gT = $('gt-total');
       if (gR) { gR.innerText = fmtGT(gr); gR.style.color = gr < 0 ? 'var(--op-red)' : 'inherit'; gR.style.fontWeight = gr < 0 ? 'bold' : 'normal'; }
       if (gT) gT.innerText = fmtGT(GT_TOTAL);
+      var pp = $('pts-perda'); if (pp) { pp.textContent = PERDA ? ' (−' + PERDA + ' pelos Aumentos)' : ''; pp.style.display = PERDA ? '' : 'none'; }
       var ac = $('btn-acertar-excesso'); if (ac) ac.classList.toggle('on', x.rest < 0 && CRIACAO_OK);
       var ban = $('banner-criacao-pericias');
       if (ban) { ban.classList.toggle('excedeu', x.rest < 0 || gr < 0); ban.title = x.rest < 0 ? 'Gastou ' + (-x.rest) + ' ponto(s) de criação a mais' : gr < 0 ? 'Usou ' + (-gr) + ' Aumento(s) de Perícia a mais do que tem' : ''; }
@@ -11722,10 +11732,22 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
     };
   }
   function salvarGT(){ var m = {}; for (var k in GT_MAP) if (parseInt(GT_MAP[k])) m[k] = parseInt(GT_MAP[k]); GT_MAP = m; gravar({ grausTreinoPericias: m, grausTreino: GT_TOTAL }); }
-  window.ajustarGT = function(d){ if (RO) return; GT_TOTAL += d; salvarGT(); window.calcularPontosPericias && window.calcularPontosPericias(); };
+  window.ajustarGT = function(d){
+    if (RO) return;
+    if (d < 0) { if (GT_TOTAL - somaGT() > 0) GT_TOTAL -= 1; else PERDA += 1; }   // tira do saldo de Aumentos; zerado → tira dos pontos de criação
+    else { if (PERDA > 0) PERDA -= 1; else GT_TOTAL += 1; }                         // o + devolve primeiro o que saiu da criação
+    gravar({ ptsPerdaGT: PERDA }); salvarGT(); window.calcularPontosPericias && window.calcularPontosPericias();
+  };
   // Maduro/Idoso: escolher as Marcas da Idade dá +1 Grau de Treinamento (livro, pág. 9). gtIdade guarda se ele já foi somado.
   var GT_IDADE = 0;
   window.sincronizarGTIdade = function(ganho){ if (RO) return; ganho = ganho ? 1 : 0; if (ganho === GT_IDADE) return; GT_TOTAL += ganho - GT_IDADE; GT_IDADE = ganho; gravar({ grausTreino: GT_TOTAL, gtIdade: GT_IDADE }); window.calcularPontosPericias && window.calcularPontosPericias(); };
+  // limite de grau na criação: 2 em geral; a principal da origem vai a 3 (2 na sobrevivência), ou 5 com Hiperfoco
+  function limiteCriacao(s){
+    var nome = (($('origem-personagem') || {}).value) || '', p1 = null;
+    if (typeof templatesOrigens !== 'undefined') for (var k in templatesOrigens) if (templatesOrigens[k].nome === nome) { p1 = templatesOrigens[k].p1; break; }
+    if (!p1 || s.id !== 'treino-' + p1) return 2;
+    return window.__temHiperfoco ? 5 : (window.isModoSobrevivencia ? 2 : 3);
+  }
   // perícia alterada: decide, grau a grau, se sai dos pontos de criação ou vira Grau de Treinamento
   function rotear(s, a, b){
     var g = parseInt(GT_MAP[s.id]) || 0, passo = b > a ? 1 : -1, v = a;
@@ -11740,7 +11762,7 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
       else if (passo > 0) {   // criação ainda aberta: usa um Aumento de Perícia disponível se o grau não cabe nos pontos ou passa do II
         GT_MAP[s.id] = g; var livres = GT_TOTAL - somaGT();
         s.value = String(v + passo); var depois2 = criacao().rest;
-        if (livres > 0 && (depois2 < 0 || v + passo > 2)) g += passo;
+        if (livres > 0 && (depois2 < 0 || v + passo > limiteCriacao(s))) g += passo;
       }
       v += passo;
     }
@@ -11950,6 +11972,7 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
     if (d.grausTreino === undefined && parseInt(d.ptTreino)) { GT_TOTAL = parseInt(d.ptTreino) || 0; gravar({ grausTreino: GT_TOTAL }); }   // o "+PT" antigo era isto
     else GT_TOTAL = parseInt(d.grausTreino) || 0;
     GT_IDADE = parseInt(d.gtIdade) || 0;
+    PERDA = parseInt(d.ptsPerdaGT) || 0;
     if (window.isModoCriacaoAtivo && window.calcularPontosPericias) window.calcularPontosPericias();
     var rd = $('rd-personagem'); if (rd && document.activeElement !== rd) rd.value = d.resistenciaDano || '';
     if (Array.isArray(d.lembretes)) { LEMB = d.lembretes.filter(function(x){ return x && x.nome; }).map(function(x){ return { tipo: x.tipo || 'Outro', nome: String(x.nome) }; }); renderLemb(); }
@@ -12185,6 +12208,35 @@ body.tema-hexatombe .zero-state{background:rgba(18,3,3,.95)}
         </div>`;
         document.body.appendChild(ov);
         ov.querySelector('.principal').onclick = () => { ov.classList.add('saindo'); setTimeout(() => { ov.remove(); aberto = false; }, 350); };
+    };
+})();
+</script>
+
+<script>
+(function () {
+    // Hiperfoco (Traço): a perícia principal da origem começa no Grau V em vez de III.
+    // Ao ganhar o Traço com a origem já escolhida, a principal que estava em III sobe sozinha para V; ao perder, volta de V para III.
+    window.ehHiperfoco = () => (window.__habFq || []).some(h => /^(hiperfoco|foco determinado)$/i.test(String(h.nome || '').trim()));
+    let antes = null;
+    function selPrincipal() {
+        const nome = (document.getElementById('origem-personagem') || {}).value || '';
+        const o = Object.values(typeof templatesOrigens !== 'undefined' ? templatesOrigens : {}).find(t => t.nome === nome);
+        if (!o || !o.p1) return null;
+        if (o.s1) { const subs = (bancoPericias[o.p1] || {}).subs || [], i = subs.indexOf(o.s1); const sel = i >= 0 ? document.getElementById(`sub-treino-${o.p1}-${i}`) : null; if (sel) return { sel, p: o.p1, i }; }
+        const sel = document.getElementById('treino-' + o.p1); return sel ? { sel, p: o.p1 } : null;
+    }
+    window.sincronizarHiperfoco = function () {
+        const agora = window.ehHiperfoco();
+        if (antes === null) { antes = agora; return; }          // primeira carga: só anota
+        if (agora === antes) return; antes = agora;
+        if (new URLSearchParams(location.search).get('view') === 'true') return;
+        const x = selPrincipal(); if (!x) return;
+        const de = agora ? '3' : '5', para = agora ? '5' : '3';
+        if (String(x.sel.value) !== de) return;                 // só mexe se a principal está no grau padrão
+        x.sel.value = para;
+        try { if (x.i !== undefined) atualizarCorSub(x.p, x.i, para); else atualizarCorPericia(x.p, para); } catch (e) {}
+        try { salvarFicha(); } catch (e) {}
+        try { window.calcularPontosPericias && window.calcularPontosPericias(); } catch (e) {}
     };
 })();
 </script>
