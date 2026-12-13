@@ -1291,7 +1291,7 @@ if (campanhaParam) {
         return `
         <div class="dynamic-item-highlight">
             <button class="btn-del" onclick="removerSub('${id}', '${path}')">[x]</button>
-            <button class="btn-del btn-copy-hab" title="Copiar esta habilidade (cole em outra ameaça ou na ficha de personagem)" onclick="copiarHabilidadeClipboard('${id}', '${path}')">[📋]</button>
+            <button class="btn-del btn-copy-hab" title="Copiar esta habilidade (cole em outra ameaça ou na ficha de personagem)" onclick="copiarHabilidadeClipboard('${id}', '${path}')">[📋]</button>${window.bibBtnA ? window.bibBtnA(path, id, 80) : ''}
             <input class="book-input hab-nome" placeholder="NOME DO TRAÇO" value="${data.nome || ''}" onchange="updateSub('${id}','${path}','nome',this.value)" style="font-family: 'Crimson Text', serif; font-size: 1.4rem; font-weight: bold; color: var(--op-ink); width: 85%; display:block; margin-bottom: 5px; letter-spacing: 1px;">
             <div class="hab-custos">
                 <label>${tipoAtual === 'criatura' ? 'CUSTO PE' : 'CUSTO PF'} <input class="book-input" placeholder="Ex: 2" value="${(data.custoPf || '').toString().replace(/"/g, '&quot;')}" onchange="updateSub('${id}','${path}','custoPf',this.value)"></label>
@@ -2077,7 +2077,7 @@ if (campanhaParam) {
     async function recalcAcao(id,path){ const r=db.collection('ameacas').doc(atual).collection(path).doc(id), s=await r.get(); if(s.exists) r.update({teste:calcTeste(s.data())}); }
     function renderAcao(id,d,path){
         const u=c=>`onchange="updateSub('${id}','${path}','${c}',this.value)"`;
-        return `<div class="dynamic-item-highlight"><button class="btn-del" onclick="removerSub('${id}','${path}')">[x]</button>
+        return `<div class="dynamic-item-highlight"><button class="btn-del" onclick="removerSub('${id}','${path}')">[x]</button>${window.bibBtnA ? window.bibBtnA(path, id, 44) : ''}
         <input class="book-input" list="dl-tipo" placeholder="Padrão" value="${esc(d.tipo)}" ${u('tipo')} style="width:80px;font-size:11px;text-transform:uppercase;font-weight:bold">
         <input class="book-input" placeholder="NOME DO ATAQUE" value="${esc(d.nome)}" ${u('nome')} style="font-family:'Crimson Text',serif;font-size:1.4rem;font-weight:bold;color:var(--op-red);width:70%;display:block;margin:6px 0">
         <div class="mini-grid" style="grid-template-columns:repeat(3,1fr);margin:8px 0">
@@ -2359,6 +2359,7 @@ if (campanhaParam) {
             h += ritCardHTML({ id, r, v, buf, cor, aberto, afin, toggleJs: `toggleRit('${id}')`, symbolJs: `abrirSimbolo('${id}')`,
                 btns: (mestre ? `<button type="button" class="rit-btn mestre" onclick="copiarRitualClipboard('${id}')" title="Copiar ritual para colar em outra ficha">[ 📋 COPIAR ]</button>` : '')
                     + (superAdm ? `<button type="button" class="rit-btn mestre" onclick="copiarRitualParaSite('${id}')" title="Exportar código para o GitHub">[ 📋 GITHUB ]</button>` : '')
+                    + (window.bibBtnA ? window.bibBtnA(pathRit(), id, 'rit') : '')
                     + `<button type="button" class="rit-btn perigo" onclick="removerRitual('${id}')">APAGAR REGISTRO</button>` });
         });
         c.innerHTML = h;
@@ -2740,6 +2741,7 @@ if (campanhaParam) {
                 toggleJs: `toggleRit('${id}')`, symbolJs: `abrirSimbolo('${id}')`,
                 btns: (mestre ? `<button type="button" class="rit-btn mestre" onclick="copiarRitualClipboard('${id}')" title="Copiar ritual para colar em outra ficha">[ 📋 COPIAR ]</button>` : '')
                     + (superAdm ? `<button type="button" class="rit-btn mestre" onclick="copiarRitualParaSite('${id}')" title="Exportar código para o GitHub">[ 📋 GITHUB ]</button>` : '')
+                    + (window.bibBtnA ? window.bibBtnA(pathRit(), id, 'rit') : '')
                     + `<button type="button" class="rit-btn perigo" onclick="removerRitual('${id}')">APAGAR REGISTRO</button>`
             });
         });
@@ -2871,6 +2873,58 @@ html.embed .btn-config{ top:6px; right:6px; }
                 <li><b>Membro arrancado:</b> ${f.membro}.</li>
                 <li><b>RD mental ${f.rd}:</b> cadáveres, sangue e morte não abalam.</li>
             </ul>`;
+    };
+})();
+</script>
+
+<script id="biblioteca-ameaca">
+/* Biblioteca do Mestre também a partir das fichas de Ameaça: 📚 nas ações, habilidades e anomalias (só super admin, fora das visões simuladas) */
+(function () {
+    const MAPA = { acoes: 'ataques', hexa_acoes: 'ataques', habilidades_ameaca: 'habilidades', hexa_habilidades_ameaca: 'habilidades', rituais: 'rituais', hexa_rituais: 'rituais' };
+    const INTERNOS = ['concluido', 'primeiraExecucao', 'primeiraConjuracao', 'aprendido', 'incompleto', 'bibId', 'menusAbertos'];
+    function pode() {
+        try {
+            const ps = localStorage.getItem('arquivo_perspectiva_sim') || 'padrao';
+            if (ps === 'admin' || ps === 'jogador' || new URLSearchParams(location.search).get('view') === 'true') return false;
+            const u = firebase.auth().currentUser; return !!u && u.email === 'pedroacpr@gmail.com';
+        } catch (e) { return false; }
+    }
+    function toast(m) { const t = document.createElement('div'); t.textContent = m; t.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20000;background:var(--op-ink,#1a1a1a);color:var(--bg-paper,#dcd7cb);padding:9px 14px;font:700 12px 'Inter',sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.3)"; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+    function tipoDe(col, d) {
+        if (col === 'habilidades') return d.tipoHab === 'talento' ? 'talento' : 'traco';
+        return col === 'rituais' ? 'anomalia' : 'arma';
+    }
+    // ação da ameaça -> formato de ataque da ficha (mantém o resto)
+    function comoAtaque(d) {
+        const o = Object.assign({}, d);
+        if (o.efeitos && !o.efeito) o.efeito = o.efeitos;
+        delete o.efeitos;
+        if (o.tipo && /^(padr|movim|livre|rea|complet)/i.test(o.tipo)) { o.acao = o.tipo; delete o.tipo; }   // "Padrão/Movimento…" é o tipo de ação, não de dano
+        return o;
+    }
+    window.bibBtnA = function (path, id, estilo) {
+        if (!pode() || !MAPA[path]) return '';
+        if (estilo === 'rit') return `<button type="button" class="rit-btn mestre" onclick="window.enviarBibliotecaA('${path}','${id}')" title="Guardar na Biblioteca (entra oculto)">📚 BIBLIOTECA</button>`;
+        return `<button class="btn-del" style="right:${estilo || 64}px" title="Guardar na Biblioteca do Mestre (entra oculto)" onclick="window.enviarBibliotecaA('${path}','${id}')">[📚]</button>`;
+    };
+    window.enviarBibliotecaA = async function (path, id) {
+        const u = firebase.auth().currentUser, col = MAPA[path]; if (!u || !pode() || !col) return;
+        try {
+            const s = await db.collection('ameacas').doc(atual).collection(path).doc(id).get(); if (!s.exists) return;
+            let dados = {}; Object.entries(s.data()).forEach(([k, v]) => { if (!INTERNOS.includes(k) && v !== undefined) dados[k] = v; });
+            if (col === 'ataques') dados = comoAtaque(dados);
+            const chave = 'ameaca:' + atual + '/' + path + '/' + id;
+            const nomeAmeaca = (document.getElementById('nome') || {}).value || '';
+            const ja = await db.collection('biblioteca').where('dono', '==', u.uid).where('origemChave', '==', chave).get();
+            if (!ja.empty) {
+                if (!confirm(`"${dados.nome || 'Isto'}" já está na Biblioteca.\n\nAtualizar a entrada de lá com esta versão?`)) return;
+                await ja.docs[0].ref.update({ dados, nome: dados.nome || '', tipo: tipoDe(col, dados), atualizadoEm: Date.now() });
+                toast('📚 Atualizado na Biblioteca.'); return;
+            }
+            await db.collection('biblioteca').add({ tipo: tipoDe(col, dados), col, nome: dados.nome || '', dados, notaMestre: '', dono: u.uid, donoEmail: u.email || '',
+                paraTodos: false, todasCampanhas: false, campanhas: [], personas: [], origem: { ameacaId: atual, fichaNome: nomeAmeaca ? 'Ameaça: ' + nomeAmeaca : 'Ameaça' }, origemChave: chave, criadoEm: Date.now(), atualizadoEm: Date.now() });
+            toast('📚 Guardado na Biblioteca (oculto).');
+        } catch (e) { console.error(e); toast('Não foi possível guardar na Biblioteca.'); }
     };
 })();
 </script>
