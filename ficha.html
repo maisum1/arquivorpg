@@ -2835,7 +2835,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
             <div style="display:flex; justify-content:space-between; margin-bottom:30px; align-items:center; border-bottom: 1px dotted var(--card-border); padding-bottom: 15px; flex-wrap: wrap; gap: 10px;">
                 <div style="display:flex; gap:10px;"><button class="cris-btn" onclick="toggleElem('modal-tpl-anomalia')">+ LISTA</button><button class="cris-btn btn-criar" onclick="novoRitual()">+ CRIAR REGISTRO MANUAL</button></div>
                 <div style="font-family:'Inter', sans-serif; display:flex; align-items:center; font-size: 11px; font-weight: bold; color: var(--cor-geral); background: var(--card-bg); padding: 8px 15px; border-radius: 2px; border: 1px solid var(--card-border);">
-                    DT DAS ANOMALIAS (10 + SAG + ESOTERISMO) <span style="margin: 0 10px;">+</span> <input type="number" id="bonus-dt" placeholder="+0" onchange="recalcularBases(true); salvarFicha();" style="width:45px; background: transparent; border:1px dotted var(--card-border); color:var(--op-ink); font-size:14px; text-align:center; outline:none; font-family:'Special Elite', monospace; padding: 4px;"> <span style="margin: 0 10px;">=</span> <span id="dt-val" style="color:var(--op-ink); font-family: 'Special Elite', monospace; font-size: 24px; font-weight: bold;">10</span>
+                    DT DAS ANOMALIAS<span class="dt-form"> (10 + SAG + ESOTERISMO)</span> <span class="dt-form" style="margin: 0 10px;">+</span> <input class="dt-form" type="number" id="bonus-dt" placeholder="0" onchange="recalcularBases(true); salvarFicha();" style="width:45px; background: transparent; border:1px dotted var(--card-border); color:var(--op-ink); font-size:14px; text-align:center; outline:none; font-family:'Special Elite', monospace; padding: 4px;"> <span class="dt-form" style="margin: 0 10px;">=</span> <span id="dt-val" style="color:var(--op-ink); font-family: 'Special Elite', monospace; font-size: 24px; font-weight: bold;">10</span>
                 </div>
             </div>
             <div id="lista-rituais"></div>
@@ -4611,7 +4611,7 @@ let filtroSubAtualAtaques = 'Todos';
         const badges = (comp ? `<span class="rit-badge" title="${comp.nome}">${v.complexidade}</span>` : '')
             + `<span class="rit-badge" title="${MODALIDADES[mod].nome}">${MODALIDADES[mod].curto}</span>`
             + (r.aprendido ? '<span class="rit-badge alerta">Verdadeiro</span>' : '')
-            + (inc ? '<span class="rit-badge alerta">Incompleto</span>' : '')
+            + (inc ? '<span class="rit-badge alerta">Alterado</span>' : '')
             + (pend ? '<span class="rit-badge alerta">1ª exec.</span>' : '')
             + (esp ? '<span class="rit-badge">Espontâneo</span>' : '')
             + ((tem && afin && r.aprendido) ? '<span class="rit-badge">Afinidade</span>' : '');
@@ -8704,7 +8704,7 @@ let filtroSubAtualAtaques = 'Todos';
         const badges = (comp ? `<span class="rit-badge" title="${comp.nome}">${v.complexidade}</span>` : '')
             + `<span class="rit-badge" title="${MODALIDADES[mod].nome}">${MODALIDADES[mod].curto}</span>`
             + (ver ? '<span class="rit-badge alerta">Verdadeiro</span>' : '')
-            + (inc ? '<span class="rit-badge alerta">Incompleto</span>' : '')
+            + (inc ? '<span class="rit-badge alerta">Alterado</span>' : '')
             + ((pend && !esp) ? '<span class="rit-badge alerta">Não dominado</span>' : '')
             + ((ver && pura) ? '<span class="rit-badge">Pura</span>' : '')
             + (esp ? '<span class="rit-badge">Espontâneo</span>' : '');
@@ -8722,7 +8722,7 @@ let filtroSubAtualAtaques = 'Todos';
         <div class="rit-info">${info}${inc ? '<div>Editando a versão Incompleta (salva à parte).</div>' : ''}</div>
         <div class="rit-chips">
             ${npc ? '' : `<label class="rit-chip${!pend ? ' on' : ''}" title="Já conjurou com sucesso: só paga o custo"><input type="checkbox" ${!pend ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','primeiraExecucao',!this.checked,'normal')">Dominado</label>`}
-            <label class="rit-chip${inc ? ' on' : ''}" title="Sabe só pedaços: versão mais fraca ou alterada (salva à parte)"><input type="checkbox" ${inc ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.ritIncompleto('${id}',this.checked)">Incompleto</label>
+            <label class="rit-chip${inc ? ' on' : ''}" title="Sabe só pedaços: versão mais fraca ou alterada (salva à parte)"><input type="checkbox" ${inc ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.ritIncompleto('${id}',this.checked)">Alterado</label>
             <label class="rit-chip${ver ? ' on' : ''}" title="Estudo Profundo: sabe modificar e pode tentar a Pura (salvo à parte)"><input type="checkbox" ${ver ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.ritAprendido('${id}',this.checked)">Verdadeiro</label>
             ${(ver && !npc) ? marca('puraDominada', pura, 'Pura dominada', 'Já fez sem encantamento: sai como Ação Livre') : ''}
             ${marca('espontanea', esp, 'Manifestação espontânea', 'Fenômeno sem conhecimento ou execução deliberada')}
@@ -8771,12 +8771,12 @@ let filtroSubAtualAtaques = 'Todos';
         let corpo = (v.simbolo ? `<img src="${v.simbolo}" alt="">` : '')
             + enc + pura
             + kv('Pré-requisitos', E(v.preRequisitos))
-            + (v.incompleto ? kv('Incompleto', ritFmt(v.efeitoIncompleto)) : '')
+            + (v.incompleto ? kv('Versão incompleta (alterada)', ritFmt(v.efeitoIncompleto)) : '')
             + kv('Tempo de execução', E(v.tempoConjuracao)) + kv('Alcance', E(v.alcance)) + kv('Alvo / área', E(v.alvo)) + kv('Duração', E(v.duracao))
             + kv('Resistência', E(v.resistencia))
             + (desc ? `<p class="d-desc">${ritFmt(desc)}</p>` : '');
         if (falhou) corpo = `<div class="d-falhou"><div>Falhou na primeira conjuração</div><small>Nova tentativa depois de ${comp ? comp.falha : 'estudar de novo'} de estudo.</small><button type="button" onclick="event.stopPropagation(); window.ritTempoPassou('${id}')">Tentar de novo</button></div><div class="d-apagado">${corpo}</div>`;
-        const tagModo = v.aprendido ? '<small>[VERDADEIRO]</small>' : (v.incompleto ? '<small>[INCOMPLETO]</small>' : '');
+        const tagModo = v.aprendido ? '<small>[VERDADEIRO]</small>' : (v.incompleto ? '<small>[ALTERADO]</small>' : '');
         const badges = (comp ? `<span class="rit-badge" title="${comp.nome}">${v.complexidade}</span>` : '') + `<span class="rit-badge" title="${mod.nome}">${mod.curto}</span>`
             + ((pend && !esp) ? '<span class="rit-badge alerta">Não dominado</span>' : '') + ((!npc && v.aprendido && v.puraDominada) ? '<span class="rit-badge">Pura</span>' : '');
         return `<div class="d-rit d-rit-anomalia${aberto ? ' aberto' : ''}" id="rv-${id}" style="border-left-color:${cor}"><div class="d-rit-h" onclick="ritToggleV('${id}')"><span style="color:${cor}">❖ ${E(v.nome) || 'Nova Anomalia'}${tagModo}${custo ? `<span class="d-custo">${E(custo)}</span>` : ''}</span><span class="d-rit-dir"><span class="rit-badges">${badges}</span><i>▸</i></span></div><div class="d-rit-b" id="rvb-${id}" style="display:${aberto ? 'block' : 'none'}">${corpo || '<em>Sem detalhes.</em>'}${extra ? `<div class="rit-botoes">${extra}</div>` : ''}</div></div>`;
@@ -12862,5 +12862,6 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
 })();
 </script>
 
+<style>body:not(.ficha-editando) .dt-form{display:none !important}</style>
 </body>
 </html>
