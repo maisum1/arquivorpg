@@ -2645,6 +2645,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
                     <div class="ex-round" id="ex-2" onclick="marcarExaustao(2)" title="Grau II: + Desvantagem em ataques"></div>
                     <div class="ex-round" id="ex-3" onclick="marcarExaustao(3)" title="Grau III: + −3 em todos os testes e na Defesa Base (além dele: Inconsciente)"></div>
                 </div>
+                <button id="btn-respirar" class="btn-status-action" type="button" onclick="window.abrirRespirar(event)" title="Recobrar o Fôlego (Ação Completa): +1 PF, ou 1d3 se repetiu na rodada anterior; no combate, só até a metade do máximo. Fica Desprevenido até o próximo turno.">RESPIRAR</button><div id="menu-respirar"></div>
                 <button id="btn-exaustao" class="btn-status-action" onclick="toggleExaustao()" title="Graus de Exaustão (I a III). Cada descanso cura até um Grau: Curto/Precário I · Normal II · Luxo III">EXAUSTÃO</button>
             </div>
             <div class="bar-bg">
@@ -4818,6 +4819,7 @@ let filtroSubAtualAtaques = 'Todos';
         
         
         
+        ${ehVinc ? window.vincSeloHTML(id, po, cor) : ''}
         <div style="text-align:right; margin-top:10px;">
             ${btnConcluir}${btnCopiar}${btnAdminCopy}
             <button class="cris-btn" style="border-color:var(--op-red); color:var(--op-red);" onclick="event.stopPropagation(); removerSub('${id}', 'poderes')">APAGAR REGISTRO</button>
@@ -11248,7 +11250,8 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
                 <dt>Ação de Movimento</dt><dd>Deslocamento 6 + 2×AGI metros; sacar, recarregar, levantar.</dd>
                 <dt>Ação Completa</dt><dd>Padrão + Movimento (Mirar, Estancar).</dd>
                 <dt>Reação</dt><dd>Ilimitadas; cada uma após a primeira na rodada dá −2 cumulativo na Defesa Base.</dd>
-                <dt>Disparada</dt><dd>Usa a Ação Padrão para mover o deslocamento outra vez.</dd>
+                <dt>Disparada</dt><dd>Usa a Ação Padrão para mover o deslocamento outra vez. Custa 1 PF.</dd>
+                <dt>Recobrar o Fôlego</dt><dd>Ação Completa: +1 PF (1d3 se repetiu na rodada anterior), até a metade do máximo. Fica Desprevenido até o próximo turno.</dd>
                 <dt>Preparar ação</dt><dd>Gasta a Padrão declarando gatilho; executa como Reação até seu próximo turno, interrompendo quem disparou. Ação coordenada: todos no mesmo gatilho agem juntos.</dd>
             </dl>
             <h4>Ações táticas</h4>
@@ -11385,7 +11388,7 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
             <p>Duas colunas: o grupo precisa juntar os sucessos antes das falhas. <b>O Mestre define o tamanho:</b> 2 para situações rápidas, 3 para o padrão, 4 ou mais para as longas. Cada jogador descreve e rola por rodada. Sucesso +1 · Falha +1 · <b>20 natural +2 sucessos</b> · <b>1 natural +2 falhas</b> (ou dano letal direto em quem rolou). O Preço do Desespero também vale aqui.</p>
             <h4>Ações de perseguição</h4>
             <dl>
-                <dt>Disparada (Padrão)</dt><dd>Atletismo DT 12. Sucesso avança a fuga; falha atrasa o grupo.</dd>
+                <dt>Disparada (Padrão)</dt><dd>Atletismo DT 12 e 1 PF. Sucesso avança a fuga; falha atrasa o grupo.</dd>
                 <dt>Cortar caminho</dt><dd>Perícia variável DT 16. Sucesso: +2 sucessos. Falha: +1 falha e 1d4 de dano.</dd>
                 <dt>Forçar obstáculo</dt><dd>Perícia variável DT 16. Sucesso: +1 e reduz a próxima DT do grupo. Falha: +1 falha.</dd>
                 <dt>Chamar atenção</dt><dd>Persuasão ou Intimidação vs Vontade do caçador. Sucesso: não pontua, fica com Desvantagem na próxima rodada e o grupo ganha 1 sucesso automático.</dd>
@@ -12095,7 +12098,6 @@ body.tema-hexatombe .zero-state{background:rgba(18,3,3,.95)}
         { ate: 999, nome: 'Calamidade', rd: 10, fome: 'ano', dado: '4d6', torpor: '1d6 minutos', estaca: '1d6 minutos (o corpo expulsa a madeira)', membro: 'renasce em algumas rodadas' }
     ];
     const faseDe = nex => FASES.find(f => nex < f.ate);
-    const rolar = expr => { const [q, f] = expr.split('d').map(Number); let t = 0; for (let i = 0; i < q; i++) t += 1 + Math.floor(Math.random() * f); return t; };
     let ultimo = {};
 
     window.renderVampiro = function (d) {
@@ -12189,19 +12191,18 @@ body.tema-hexatombe .zero-state{background:rgba(18,3,3,.95)}
         const pend = NIVEIS_EXP.filter(l => l > d.chamadoUltimo && l <= nex && l < 100);
         if (!pend.length) return;
         aberto = true;
-        const up = { chamadoUltimo: nex }; let total = 0;
+        const up = { chamadoUltimo: nex };   // o jogador rola o dado na mesa: nada é rolado pela ficha
         const linhas = pend.map(l => {
-            const p = 1 + Math.floor(Math.random() * 3); total += p;
-            up['chamados.' + l] = 'atendido'; up['chamadosLucidez.' + l] = p;
-            return `${l}%: ${l % 10 === 0 ? 'Ganho Grande' : 'Ganho Pequeno'} · −${p} de Lucidez Máxima`;
+            up['chamados.' + l] = 'atendido';
+            return `${l}%: ${l % 10 === 0 ? 'Ganho Grande' : 'Ganho Pequeno'} · −1d3 de Lucidez Máxima`;
         });
         db.collection('fichas').doc(atual).update(up).catch(e => console.warn(e));
         const ov = document.createElement('div'); ov.id = 'chamado-overlay'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
         ov.innerHTML = `<div class="chamado-card">
             <div class="chamado-anel">🦇</div>
             <div class="chamado-tit">O sangue transcende por você</div>
-            <div class="chamado-nivel"><small>LUCIDEZ MÁXIMA</small>−${total}</div>
-            <p class="chamado-texto">Você não escolhe. O que corre nas suas veias sempre aceita.<br>${linhas.join('<br>')}<br>Diminua a sua Lucidez Máxima na ficha e escolha os ganhos com o Mestre.</p>
+            <div class="chamado-nivel"><small>LUCIDEZ MÁXIMA</small>−${pend.length > 1 ? pend.length : ''}d3</div>
+            <p class="chamado-texto">Você não escolhe. O que corre nas suas veias sempre aceita.<br>${linhas.join('<br>')}<br>Role ${pend.length > 1 ? pend.length + 'd3 (1d3 por marco)' : '1d3'}, diminua a sua Lucidez Máxima na ficha e escolha os ganhos com o Mestre.</p>
             <button class="chamado-op principal" data-r="ok">ENTENDIDO<small>a humanidade vai embora aos poucos</small></button>
         </div>`;
         document.body.appendChild(ov);
@@ -12567,5 +12568,93 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
 })();
 </script>
 
+<style>
+#btn-respirar{ position:absolute; left:0 !important; right:auto !important; width:auto !important; top:-2.5px; }
+#menu-respirar{ display:none; position:absolute; left:0; top:24px; z-index:60; background:var(--bg-paper); border:1px solid var(--op-ink); box-shadow:0 6px 18px rgba(0,0,0,.25); min-width:230px; padding:4px; }
+#menu-respirar.on{ display:block; }
+#menu-respirar button{ display:block; width:100%; text-align:left; background:transparent; border:none; border-bottom:1px dashed var(--card-border); padding:7px 8px; cursor:pointer; color:var(--op-ink); font:700 11px 'Inter',sans-serif; letter-spacing:.04em; }
+#menu-respirar button:last-of-type{ border-bottom:none; }
+#menu-respirar button small{ display:block; font:400 10px 'Inter',sans-serif; letter-spacing:0; opacity:.75; margin-top:2px; }
+#menu-respirar .resp-msg{ font:11px/1.4 'Courier Prime',monospace; padding:6px 8px; color:var(--op-ink); border-top:1px dashed var(--card-border); }
+body.view-only #btn-respirar{ display:none; }
+</style>
+<script id="recobrar-folego">
+(function(){
+  var RO = new URLSearchParams(location.search).get('view') === 'true';
+  var $ = function(i){ return document.getElementById(i); };
+  if (RO) { var b0 = $('btn-respirar'); if (b0) b0.style.display = 'none'; }
+  function num(id){ var e = $(id); var v = e ? parseInt(e.value) : 0; return isNaN(v) ? 0 : v; }
+  function fechar(){ var m = $('menu-respirar'); if (m) m.classList.remove('on'); }
+  window.abrirRespirar = function(ev){
+    if (ev) ev.stopPropagation();
+    var m = $('menu-respirar'); if (!m || RO) return;
+    if (m.classList.contains('on')) { fechar(); return; }
+    var mx = num('pe-max'), at = num('pe-atual'), teto = Math.floor(mx / 2);
+    m.innerHTML = '<button type="button" data-r="1">1ª rodada parado: +1 PF<small>Ação Completa · Desprevenido até o próximo turno</small></button>'
+      + '<div class="resp-msg"><b>Rodada seguida:</b> role 1d3 e some na barra de Fôlego.</div>'
+      + '<div class="resp-msg">' + (at >= teto ? 'Fôlego ' + at + '/' + mx + ': no combate só volta até a metade (' + teto + ').' : 'Teto no combate: ' + teto + ' PF (metade do máximo).') + '</div>';
+    m.classList.add('on');
+  };
+  document.addEventListener('click', function(ev){
+    var m = $('menu-respirar'); if (!m || !m.classList.contains('on')) return;
+    var b = ev.target.closest('#menu-respirar button[data-r]');
+    if (!b) { if (!ev.target.closest('#menu-respirar')) fechar(); return; }
+    ev.stopPropagation();
+    var mx = num('pe-max'), at = num('pe-atual'), teto = Math.floor(mx / 2);
+    var d = 1;
+    var ganho = Math.max(0, Math.min(d, teto - at));
+    if (ganho > 0 && typeof window.ajustar === 'function') window.ajustar('pe', ganho);
+    var msg = m.querySelector('.resp-msg:last-child');
+    if (msg) msg.innerHTML = (ganho > 0 ? '<b>+' + ganho + ' PF</b>' + (ganho < d ? ' (parou na metade: ' + teto + ')' : '') : 'Nada: já está na metade do máximo (' + teto + ').') + '<br>Desprevenido até o seu próximo turno.';
+  }, true);
+})();
+</script>
+<style>
+.vinc-selo{ margin-top:12px; padding:9px 10px; border:1px dashed var(--san-purple); color:var(--op-ink); font:12px/1.45 'Courier Prime',monospace; }
+.vinc-selo b.t{ display:block; font:900 10px 'Inter',sans-serif; letter-spacing:.12em; text-transform:uppercase; color:var(--san-purple); margin-bottom:4px; }
+.vinc-selo .bts{ display:flex; gap:8px; flex-wrap:wrap; margin-top:7px; }
+.vinc-selo .bts button{ font:700 10px 'Inter',sans-serif; letter-spacing:.08em; text-transform:uppercase; padding:5px 9px; background:transparent; border:1px solid var(--san-purple); color:var(--san-purple); cursor:pointer; }
+.vinc-selo .bts button.f{ border-color:var(--op-red); color:var(--op-red); }
+.vinc-selo .bts button.u{ border-style:dotted; border-color:var(--card-border); color:var(--cor-geral); }
+.vinc-selo.feito{ border-style:solid; border-color:var(--card-border); }
+</style>
+<script id="vinculo-selo">
+(function(){
+  var GR = { I:1, II:2, III:3, IV:4, V:5 };
+  function resso(){ var r = document.getElementById('grau-ressonancia'); var n = r ? parseInt(r.value) : 0; return isNaN(n) ? 0 : n; }
+  function perdas(g){ return { falha: 5 * g, sucesso: Math.floor(5 * g / 2) }; }
+  window.vincSeloHTML = function(id, po, cor){
+    var g = GR[po.complexidade];
+    if (!g) return '<div class="vinc-selo"><b class="t">Selar o Vínculo</b>Escolha a Complexidade (I a V) para ver a DT e o preço.</div>';
+    var p = perdas(g);
+    return '<div class="vinc-selo"><b class="t">Selar o Vínculo</b>Teste de <b>Resiliência</b> · DT ' + (12 + 3 * g) + '.<br>Falha: −' + p.falha + ' de Lucidez máxima · Sucesso: −' + p.sucesso + ' (marque na barra de Lucidez). O Vínculo se forma de qualquer jeito.</div>';
+  };
+  function mudarMax(delta){
+    var m = document.getElementById('san-max'), a = document.getElementById('san-atual'); if (!m) return;
+    var mx = Math.max(0, (parseInt(m.value) || 0) + delta); m.value = mx;
+    if (a && (parseInt(a.value) || 0) > mx) a.value = mx;   // a atual nunca passa da máxima
+    try { typeof atualizarStatusVisual === 'function' && atualizarStatusVisual('san'); } catch(e){}
+    try { typeof salvarFicha === 'function' && salvarFicha(); } catch(e){}
+  }
+  window.selarVinculo = async function(id, res){
+    if (new URLSearchParams(location.search).get('view') === 'true') return;
+    var col = ((typeof isHexatombe !== 'undefined' && isHexatombe) || (typeof globalHexatombe !== 'undefined' && globalHexatombe)) ? 'hexa_poderes' : 'poderes';
+    var ref = firebase.firestore().collection('fichas').doc(atual).collection(col).doc(id);
+    var snap = await ref.get(); var po = snap.exists ? snap.data() : {};
+    try { menusAbertos.add('pod-' + id); } catch(e){}
+    if (res === null) {   // desfazer
+      if (!confirm('Desfazer o selo e devolver ' + (parseInt(po.seloPerda) || 0) + ' de Lucidez máxima?')) return;
+      mudarMax(parseInt(po.seloPerda) || 0);
+      await ref.update({ selado: firebase.firestore.FieldValue.delete(), seloPerda: firebase.firestore.FieldValue.delete() });
+      return;
+    }
+    var g = GR[po.complexidade]; if (!g) return;
+    var perda = perdas(g)[res];
+    if (!confirm((res === 'falha' ? 'Falhou' : 'Passou') + ' no teste: perder ' + perda + ' de Lucidez máxima?')) return;
+    mudarMax(-perda);
+    await ref.update({ selado: res, seloPerda: perda });
+  };
+})();
+</script>
 </body>
 </html>
