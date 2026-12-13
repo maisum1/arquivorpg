@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A.R.Q.U.I.V.O. — Biblioteca do Mestre</title>
+    <meta name="theme-color" content="#dcd7cb">
+    <script>
+        if (localStorage.getItem('temaFichaAmeaca') === 'escuro') document.documentElement.classList.add('pre-escuro');
+    </script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;700;900&family=Special+Elite&family=Crimson+Text:ital,wght@0,400;0,600;0,700&display=swap');
+        :root {
+            --op-red: #9e0b0f; --op-ink: #1a1a1a; --bg-paper: #dcd7cb;
+            --card-bg: rgba(0,0,0,0.03); --card-border: rgba(0,0,0,0.15); --card-hover: rgba(0,0,0,0.07);
+            --san-purple: #2b3a4a; --pe-orange: #665235; --cor-geral: #666; --accent-gold: #a68a64; --ok: #2f6b3a;
+        }
+        html.pre-escuro body, body.tema-escuro {
+            --bg-paper: #161616; --op-ink: #d4d4d4; --op-red: #cc2929;
+            --card-bg: rgba(255,255,255,0.02); --card-border: rgba(255,255,255,0.09); --card-hover: rgba(255,255,255,0.05);
+            --san-purple: #8fa6c2; --pe-orange: #c2a478; --cor-geral: #9a9a9a; --ok: #6fbf7e;
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: var(--bg-paper); color: var(--op-ink); font-family: 'Courier Prime', monospace; }
+        .topo { position: sticky; top: 0; z-index: 50; background: var(--bg-paper); border-bottom: 2px solid var(--op-ink); padding: 10px 14px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .topo h1 { margin: 0; font: 700 22px 'Crimson Text', serif; letter-spacing: 3px; text-transform: uppercase; }
+        .topo .sub { font: 700 10px 'Inter', sans-serif; letter-spacing: 1.5px; color: var(--cor-geral); text-transform: uppercase; }
+        .topo a, .btn { font: 700 11px 'Inter', sans-serif; letter-spacing: 1px; text-transform: uppercase; color: var(--op-ink); background: transparent; border: 1px solid var(--op-ink); padding: 6px 10px; cursor: pointer; text-decoration: none; }
+        .btn:hover, .topo a:hover { background: var(--op-ink); color: var(--bg-paper); }
+        .btn.vermelho { border-color: var(--op-red); color: var(--op-red); }
+        .btn.vermelho:hover { background: var(--op-red); color: #fff; }
+        .btn.ouro { border-color: var(--accent-gold); color: var(--accent-gold); }
+        .btn.ouro:hover { background: var(--accent-gold); color: #fff; }
+        .esp { margin-left: auto; }
+        main { max-width: 980px; margin: 0 auto; padding: 14px; }
+        .barra { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+        .barra input[type=search] { flex: 1 1 220px; min-width: 0; font: 15px 'Courier Prime', monospace; padding: 8px 10px; background: var(--card-bg); color: var(--op-ink); border: 1px solid var(--card-border); }
+        .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+        .chip { font: 700 10px 'Inter', sans-serif; letter-spacing: 1px; text-transform: uppercase; padding: 5px 9px; border: 1px dashed var(--card-border); background: transparent; color: var(--cor-geral); cursor: pointer; }
+        .chip.on { border-style: solid; border-color: var(--op-ink); color: var(--op-ink); background: var(--card-hover); }
+        .chip small { opacity: .7; margin-left: 3px; }
+        .menu-nova { position: relative; }
+        .menu-nova .op { display: none; position: absolute; right: 0; top: calc(100% + 4px); z-index: 60; background: var(--bg-paper); border: 1px solid var(--op-ink); box-shadow: 0 6px 18px rgba(0,0,0,.25); min-width: 190px; }
+        .menu-nova .op.on { display: block; }
+        .menu-nova .op button { display: block; width: 100%; text-align: left; background: transparent; border: none; border-bottom: 1px dotted var(--card-border); padding: 8px 10px; font: 700 11px 'Inter', sans-serif; letter-spacing: .5px; color: var(--op-ink); cursor: pointer; }
+        .menu-nova .op button:hover { background: var(--op-ink); color: var(--bg-paper); }
+        .vazio { border: 1px dashed var(--card-border); padding: 22px; text-align: center; color: var(--cor-geral); font-size: 14px; line-height: 1.6; }
+        .item { border: 1px solid var(--card-border); background: var(--card-bg); margin-bottom: 8px; }
+        .item.aberto { border-color: var(--op-ink); }
+        .cab { display: flex; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; }
+        .cab:hover { background: var(--card-hover); }
+        .cab .nome { font: 700 15px 'Special Elite', monospace; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .badge { font: 900 9px 'Inter', sans-serif; letter-spacing: 1.5px; text-transform: uppercase; border: 1px solid currentColor; padding: 2px 6px; white-space: nowrap; }
+        .badge.tipo { color: var(--san-purple); }
+        .st { font: 700 10px 'Inter', sans-serif; letter-spacing: .5px; white-space: nowrap; color: var(--cor-geral); }
+        .st.lib { color: var(--ok); }
+        .prev { padding: 0 12px 9px; font-size: 13px; color: var(--cor-geral); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .item.aberto .prev { display: none; }
+        .corpo { display: none; padding: 4px 12px 12px; border-top: 1px dashed var(--card-border); }
+        .item.aberto .corpo { display: block; }
+        .sec { font: 900 10px 'Inter', sans-serif; letter-spacing: 2px; text-transform: uppercase; color: var(--cor-geral); margin: 14px 0 6px; }
+        .grade { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+        .grade .larga { grid-column: 1 / -1; }
+        .campo { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+        .campo span { font: 700 9.5px 'Inter', sans-serif; letter-spacing: 1px; text-transform: uppercase; color: var(--cor-geral); }
+        .campo input, .campo textarea, .campo select { font: 14px 'Courier Prime', monospace; padding: 6px 8px; background: transparent; color: var(--op-ink); border: 1px solid var(--card-border); min-width: 0; width: 100%; }
+        .campo textarea { min-height: 64px; resize: vertical; line-height: 1.4; }
+        .campo select option { background: var(--bg-paper); color: var(--op-ink); }
+        .nota textarea { border-style: dashed; border-color: var(--accent-gold); }
+        .quem { display: flex; flex-wrap: wrap; gap: 6px; }
+        .quem .chip { text-transform: none; letter-spacing: .3px; font-size: 11px; }
+        .quem .chip.on { border-color: var(--ok); color: var(--ok); }
+        .dica { font: 12px 'Courier Prime', monospace; color: var(--cor-geral); margin-top: 4px; }
+        .acoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--card-border); }
+        .acoes select { font: 13px 'Courier Prime', monospace; padding: 5px 6px; background: transparent; color: var(--op-ink); border: 1px solid var(--card-border); max-width: 220px; }
+        .acoes select option { background: var(--bg-paper); color: var(--op-ink); }
+        .salvo { font: 700 10px 'Inter', sans-serif; color: var(--ok); opacity: 0; transition: opacity .3s; margin-left: auto; }
+        .salvo.on { opacity: 1; }
+        .bloqueio { max-width: 520px; margin: 80px auto; text-align: center; font-size: 16px; line-height: 1.6; border: 1px dashed var(--card-border); padding: 24px; }
+        .aviso-topo { font: 12px 'Courier Prime', monospace; color: var(--cor-geral); margin: 0 0 12px; line-height: 1.5; }
+        .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 999; background: var(--op-ink); color: var(--bg-paper); padding: 9px 14px; font: 700 12px 'Inter', sans-serif; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+        @media (max-width: 640px) {
+            .grade { grid-template-columns: 1fr; }
+            .cab { flex-wrap: wrap; }
+            .cab .nome { flex-basis: 100%; white-space: normal; }
+            .topo h1 { font-size: 18px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="topo">
+        <div>
+            <h1>Biblioteca</h1>
+            <div class="sub">Só o Mestre vê · você escolhe o que liberar</div>
+        </div>
+        <a class="esp" href="index.html">← Hub</a>
+    </div>
+    <main id="app">
+        <div class="bloqueio" id="bloqueio">Carregando…</div>
+    </main>
+
+<script>
+(function () {
+    const firebaseConfig = {
+        apiKey: "AIzaSyAzOGimCx5mgObg1ulI0SdnbyS0zlU-DkI",
+        authDomain: "fichasrpg-7fc69.firebaseapp.com",
+        projectId: "fichasrpg-7fc69",
+        storageBucket: "fichasrpg-7fc69.firebasestorage.app",
+        messagingSenderId: "758802032764",
+        appId: "1:758802032764:web:40467e15fdc24c570081f9"
+    };
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth(), db = firebase.firestore();
+    const SUPER_ADMIN = 'pedroacpr@gmail.com';
+    if (localStorage.getItem('temaFichaAmeaca') === 'escuro') document.body.classList.add('tema-escuro');
+
+    // ---------- tipos (cada um cai numa aba da ficha) ----------
+    const TIPOS = {
+        traco:          { nome: 'Traço',          col: 'habilidades', esqueleto: { nome: 'Novo Traço', tipoHab: 'traco', preRequisito: '', custoPf: '', custoPl: '', custoAdicional: '', descricao: '' } },
+        talento:        { nome: 'Talento',        col: 'habilidades', esqueleto: { nome: 'Novo Talento', tipoHab: 'talento', preRequisito: '', custoPf: '', custoPl: '', custoAdicional: '', descricao: '' } },
+        especializacao: { nome: 'Especialização', col: 'poderes',     esqueleto: { nome: 'Nova Especialização', tipoPoder: 'especializacao', complexidade: '', elemento: 'Nenhum', custoPf: '', custoPl: '', custoAdicional: '', condicao: '', efeito: '', descricao: '' } },
+        vinculo:        { nome: 'Vínculo',        col: 'poderes',     esqueleto: { nome: 'Novo Vínculo', tipoPoder: 'vinculo', complexidade: '', elemento: 'Nenhum', custoPf: '', custoPl: '', custoAdicional: '', condicao: '', efeito: '', descricao: '' } },
+        anomalia:       { nome: 'Anomalia',       col: 'rituais',     esqueleto: { nome: 'Nova Anomalia', modalidade: 'ritual', complexidade: '', elemento: 'Nenhum', preRequisitos: '', tempoConjuracao: '', alcance: '', alvo: '', duracao: '', custoPe: '', custoSanidade: '', custoAdicional: '', efeito: '', descricao: '', simbolo: '' } },
+        item:           { nome: 'Item',           col: 'inventario',  esqueleto: { nome: 'Novo Item', categoria: 'Geral', pressao: 0, quantidade: 1, descricao: '' } },
+        arma:           { nome: 'Arma',           col: 'ataques',     esqueleto: { nome: 'Nova Arma', dano: '1d6', tipo: 'Corte', alcance: 'Corpo a corpo', municao: '-', bonus: 0, pericia: 'Combate', atributo: 'FOR', pressao: 0, categoria: 'Corpo a Corpo', classificacao: 'Leve', efeito: '' } }
+    };
+    const ROTULOS = {
+        nome: 'Nome', descricao: 'Descrição', efeito: 'Efeito', condicao: 'Condição', preRequisito: 'Pré-requisito', preRequisitos: 'Pré-requisitos',
+        custoPf: 'Custo em Fôlego (PF)', custoPl: 'Custo em Lucidez (PL)', custoPe: 'Custo em Fôlego', custoSanidade: 'Custo em Lucidez', custoAdicional: 'Custo adicional',
+        tipoHab: 'Tipo', tipoPoder: 'Tipo', modalidade: 'Modalidade', complexidade: 'Complexidade', elemento: 'Elemento', afinidade: 'Afinidade',
+        tempoConjuracao: 'Tempo de conjuração', tempoAprendizado: 'Tempo de aprendizado', alcance: 'Alcance', alvo: 'Alvo', duracao: 'Duração', resistencia: 'Resistência', simbolo: 'Símbolo (link da imagem)',
+        categoria: 'Categoria', pressao: 'Pressão', quantidade: 'Quantidade', dano: 'Dano', tipo: 'Tipo de dano', municao: 'Munição', bonus: 'Bônus', pericia: 'Perícia', atributo: 'Atributo', classificacao: 'Classificação'
+    };
+    const SELECTS = {
+        tipoHab: [['traco', 'Traço'], ['talento', 'Talento']],
+        tipoPoder: [['especializacao', 'Especialização'], ['vinculo', 'Vínculo']],
+        modalidade: [['ritual', 'Ritual'], ['conjuracao', 'Conjuração Direta']],
+        complexidade: [['', '—'], ['I', 'I'], ['II', 'II'], ['III', 'III'], ['IV', 'IV'], ['V', 'V']],
+        atributo: [['AGI', 'AGI'], ['FOR', 'FOR'], ['SAG', 'SAG'], ['VON', 'VON'], ['VIG', 'VIG']]
+    };
+    const LONGOS = ['descricao', 'efeito', 'condicao', 'custoAdicional', 'preRequisito', 'preRequisitos'];
+    const INTERNOS = ['concluido', 'primeiraExecucao', 'primeiraConjuracao', 'aprendido', 'incompleto', 'espontanea', 'bibId', 'amplificadores', 'menusAbertos'];
+    const ORDEM = ['nome', 'tipoHab', 'tipoPoder', 'modalidade', 'complexidade', 'elemento', 'categoria', 'classificacao', 'dano', 'tipo', 'alcance', 'alvo', 'duracao', 'tempoConjuracao', 'tempoAprendizado', 'municao', 'pericia', 'atributo', 'bonus', 'pressao', 'quantidade', 'custoPf', 'custoPl', 'custoPe', 'custoSanidade', 'preRequisito', 'preRequisitos', 'condicao', 'efeito', 'descricao', 'custoAdicional', 'simbolo'];
+
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+    function tipoDe(e) {
+        const d = e.dados || {};
+        if (e.col === 'habilidades') return d.tipoHab === 'talento' ? 'talento' : 'traco';
+        if (e.col === 'poderes') return d.tipoPoder === 'vinculo' ? 'vinculo' : 'especializacao';
+        return e.tipo || ({ rituais: 'anomalia', inventario: 'item', ataques: 'arma' })[e.col] || 'item';
+    }
+
+    let USER = null, ENTRADAS = [], CAMPS = [], PERSONAS = [], ABERTO = null;
+    const FILTRO = { tipo: 'todos', status: 'todos', busca: '' };
+
+    function bloquear(msg) { $('app').innerHTML = `<div class="bloqueio">${msg}</div>`; }
+
+    auth.onAuthStateChanged(async user => {
+        if (!user) { bloquear('Faça login pelo Hub para abrir a Biblioteca.'); return; }
+        const email = (user.email || '').toLowerCase(), ps = localStorage.getItem('arquivo_perspectiva_sim') || 'padrao';
+        if (ps === 'admin' || ps === 'jogador') { bloquear('A Biblioteca é só do Mestre (você está numa visão simulada de ' + ps + ').'); return; }
+        let mestre = email === SUPER_ADMIN;
+        if (!mestre) { try { const m = await db.collection('mestres').doc(email).get(); mestre = m.exists && !!m.data().ativo; } catch (e) {} }
+        if (!mestre) { bloquear('A Biblioteca é exclusiva dos mestres.'); return; }
+        USER = user; iniciar();
+    });
+
+    function iniciar() {
+        $('app').innerHTML = `
+            <p class="aviso-topo">Guarde aqui traços, talentos, anomalias, vínculos, itens e armas. Tudo nasce <b>oculto</b>; o que você liberar aparece no <b>+ LISTA</b> da ficha de quem você escolher. Para trazer algo de uma ficha, abra o card no modo de edição e toque em <b>📚 BIBLIOTECA</b>.</p>
+            <div class="barra">
+                <input type="search" id="busca" placeholder="Buscar por nome, efeito, nota…">
+                <div class="menu-nova"><button class="btn ouro" id="btn-nova" type="button">+ Nova</button><div class="op" id="op-nova">${Object.entries(TIPOS).map(([k, t]) => `<button type="button" data-nova="${k}">${t.nome}</button>`).join('')}</div></div>
+            </div>
+            <div class="chips" id="chips-tipo"></div>
+            <div class="chips" id="chips-status"></div>
+            <div id="lista"></div>`;
+        $('busca').addEventListener('input', e => { FILTRO.busca = e.target.value; renderLista(); });
+        $('btn-nova').onclick = ev => { ev.stopPropagation(); $('op-nova').classList.toggle('on'); };
+        document.addEventListener('click', ev => { if (!ev.target.closest('.menu-nova')) $('op-nova') && $('op-nova').classList.remove('on'); });
+        $('op-nova').onclick = ev => { const b = ev.target.closest('[data-nova]'); if (b) { $('op-nova').classList.remove('on'); nova(b.dataset.nova); } };
+        $('lista').addEventListener('click', cliqueLista);
+        $('lista').addEventListener('input', editarCampo);
+        $('lista').addEventListener('change', editarCampo);
+
+        db.collection('biblioteca').where('dono', '==', USER.uid).onSnapshot(snap => {
+            ENTRADAS = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            const ae = document.activeElement, editando = ae && ae.matches && ae.matches('.corpo input, .corpo textarea, .corpo select');
+            if (!editando) renderTudo(); else { renderChips(); atualizarSemRedesenhar(); }   // não redesenha embaixo de quem está digitando
+        }, err => { console.error(err); bloquear('Não foi possível abrir a Biblioteca agora. Tente recarregar.'); });
+
+        db.collection('campanhas').where('dono', '==', USER.uid).onSnapshot(async snap => {
+            CAMPS = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(c => c.codigo);
+            const cods = CAMPS.map(c => c.codigo); PERSONAS = [];
+            for (let i = 0; i < cods.length; i += 10) {
+                try {
+                    const s = await db.collection('fichas').where('campanhaId', 'in', cods.slice(i, i + 10)).get();
+                    s.docs.forEach(f => { const d = f.data(); if (!d.isNpcAmeaca) PERSONAS.push({ id: f.id, nome: d.nome || 'Sem nome', camp: d.campanhaId }); });
+                } catch (e) { console.warn(e); }
+            }
+            PERSONAS.sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
+            renderTudo();
+        });
+    }
+
+    function statusTxt(e) {
+        const c = (e.campanhas || []).length, p = (e.personas || []).length;
+        if (e.todasCampanhas) return '✦ Liberado: todas as campanhas';
+        if (!c && !p) return '🔒 Oculto';
+        const partes = []; if (c) partes.push(c + (c === 1 ? ' campanha' : ' campanhas')); if (p) partes.push(p + (p === 1 ? ' persona' : ' personas'));
+        return '✦ Liberado: ' + partes.join(' + ');
+    }
+    const liberado = e => !!(e.todasCampanhas || (e.campanhas || []).length || (e.personas || []).length);
+
+    function filtradas() {
+        const b = norm(FILTRO.busca);
+        return ENTRADAS.filter(e => {
+            if (FILTRO.tipo !== 'todos' && tipoDe(e) !== FILTRO.tipo) return false;
+            if (FILTRO.status === 'ocultos' && liberado(e)) return false;
+            if (FILTRO.status === 'liberados' && !liberado(e)) return false;
+            if (b) { const txt = norm([e.nome, e.notaMestre, ...Object.values(e.dados || {}).filter(v => typeof v !== 'object')].join(' ')); if (!txt.includes(b)) return false; }
+            return true;
+        }).sort((a, b2) => Object.keys(TIPOS).indexOf(tipoDe(a)) - Object.keys(TIPOS).indexOf(tipoDe(b2)) || String(a.nome || '').localeCompare(String(b2.nome || '')));
+    }
+
+    function renderChips() {
+        const cont = {}; ENTRADAS.forEach(e => { const t = tipoDe(e); cont[t] = (cont[t] || 0) + 1; });
+        $('chips-tipo').innerHTML = `<button class="chip${FILTRO.tipo === 'todos' ? ' on' : ''}" data-ft="todos">Todos<small>${ENTRADAS.length}</small></button>` +
+            Object.entries(TIPOS).map(([k, t]) => `<button class="chip${FILTRO.tipo === k ? ' on' : ''}" data-ft="${k}">${t.nome}<small>${cont[k] || 0}</small></button>`).join('');
+        $('chips-status').innerHTML = [['todos', 'Todos'], ['ocultos', '🔒 Ocultos'], ['liberados', '✦ Liberados']].map(([k, n]) => `<button class="chip${FILTRO.status === k ? ' on' : ''}" data-fs="${k}">${n}</button>`).join('');
+        $('chips-tipo').onclick = ev => { const b = ev.target.closest('[data-ft]'); if (b) { FILTRO.tipo = b.dataset.ft; renderTudo(); } };
+        $('chips-status').onclick = ev => { const b = ev.target.closest('[data-fs]'); if (b) { FILTRO.status = b.dataset.fs; renderTudo(); } };
+    }
+    function renderTudo() { renderChips(); renderLista(); }
+    function atualizarSemRedesenhar() {   // só cabeçalhos e chips de liberação; os campos ficam como estão
+        document.querySelectorAll('#lista .item').forEach(card => {
+            const e = ENTRADAS.find(x => x.id === card.dataset.id); if (!e) return;
+            const n = card.querySelector('.cab .nome'); if (n) n.textContent = e.nome || (e.dados || {}).nome || 'Sem nome';
+            const st = card.querySelector('.cab .st'); if (st) { st.textContent = statusTxt(e); st.classList.toggle('lib', liberado(e)); }
+            card.querySelectorAll('[data-lib]').forEach(b => {
+                const l = b.dataset.lib, v = b.dataset.v;
+                b.classList.toggle('on', l === 'todas' ? !!e.todasCampanhas : (e[l === 'camp' ? 'campanhas' : 'personas'] || []).includes(v));
+            });
+        });
+    }
+
+    function campoHTML(id, k, v) {
+        const r = ROTULOS[k] || k, larga = LONGOS.includes(k) || k === 'nome' || k === 'simbolo';
+        let ctrl;
+        if (SELECTS[k]) ctrl = `<select data-k="${k}">${SELECTS[k].map(([val, n]) => `<option value="${val}"${String(v) === val ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
+        else if (LONGOS.includes(k)) ctrl = `<textarea data-k="${k}" rows="3">${esc(v)}</textarea>`;
+        else ctrl = `<input data-k="${k}" ${typeof v === 'number' ? 'type="number"' : ''} value="${esc(v)}">`;
+        return `<label class="campo${larga ? ' larga' : ''}"><span>${esc(r)}</span>${ctrl}</label>`;
+    }
+
+    function corpoHTML(e) {
+        const d = e.dados || {};
+        const chaves = Object.keys(d).filter(k => !INTERNOS.includes(k) && (d[k] === null || typeof d[k] !== 'object'));
+        chaves.sort((a, b) => { const ia = ORDEM.indexOf(a), ib = ORDEM.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
+        const nomeCamp = cod => { const c = CAMPS.find(c => c.codigo === cod); return c ? c.nome || cod : cod; };
+        const campsSet = new Set(e.campanhas || []), persSet = new Set(e.personas || []);
+        const porCamp = {}; PERSONAS.forEach(p => { (porCamp[p.camp] = porCamp[p.camp] || []).push(p); });
+        return `
+            <div class="sec">Conteúdo (é isto que vai para a ficha)</div>
+            <div class="grade">${chaves.map(k => campoHTML(e.id, k, d[k])).join('')}</div>
+            <div class="sec">Nota do Mestre (nunca vai para a ficha)</div>
+            <label class="campo nota larga"><textarea data-nota="1" rows="2" placeholder="Balanceamento, de onde veio a ideia, para quem pode servir…">${esc(e.notaMestre)}</textarea></label>
+            <div class="sec">Quem vê no + LISTA</div>
+            <div class="quem">
+                <button class="chip${e.todasCampanhas ? ' on' : ''}" data-lib="todas">Todas as minhas campanhas</button>
+                ${CAMPS.map(c => `<button class="chip${campsSet.has(c.codigo) ? ' on' : ''}" data-lib="camp" data-v="${esc(c.codigo)}">${esc(c.nome || c.codigo)}</button>`).join('')}
+            </div>
+            ${PERSONAS.length ? `<div class="dica">Ou só para personas específicas:</div>
+            ${Object.keys(porCamp).map(cod => `<div class="dica" style="margin-top:8px">${esc(nomeCamp(cod))}</div><div class="quem">${porCamp[cod].map(p => `<button class="chip${persSet.has(p.id) ? ' on' : ''}" data-lib="pers" data-v="${esc(p.id)}">${esc(p.nome)}</button>`).join('')}</div>`).join('')}` : '<div class="dica">Nenhuma persona nas suas campanhas ainda.</div>'}
+            <div class="acoes">
+                <button class="btn" data-acao="duplicar" type="button">Duplicar</button>
+                <select data-destino="1"><option value="">Copiar direto para a ficha de…</option>${PERSONAS.map(p => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('')}</select>
+                <button class="btn" data-acao="copiar" type="button">Copiar</button>
+                <button class="btn vermelho" data-acao="apagar" type="button">Apagar</button>
+                <span class="salvo" data-salvo="1">salvo</span>
+            </div>
+            ${e.origem && e.origem.fichaNome ? `<div class="dica">Veio da ficha: ${esc(e.origem.fichaNome)}</div>` : ''}`;
+    }
+
+    function renderLista() {
+        const L = filtradas(), el = $('lista'); if (!el) return;
+        if (!ENTRADAS.length) { el.innerHTML = `<div class="vazio">A Biblioteca está vazia.<br>Use <b>+ Nova</b> aqui em cima, ou abra o card de uma ficha no modo de edição e toque em <b>📚 BIBLIOTECA</b>.</div>`; return; }
+        if (!L.length) { el.innerHTML = '<div class="vazio">Nada com esse filtro.</div>'; return; }
+        el.innerHTML = L.map(e => {
+            const d = e.dados || {}, t = TIPOS[tipoDe(e)] || { nome: '?' };
+            const prev = d.efeito || d.descricao || d.condicao || '';
+            const extra = d.complexidade ? ' · ' + d.complexidade : (d.modalidade === 'conjuracao' ? ' · Direta' : '');
+            return `<div class="item${ABERTO === e.id ? ' aberto' : ''}" data-id="${e.id}">
+                <div class="cab" data-abrir="1"><span class="badge tipo">${t.nome}${esc(extra)}</span><span class="nome">${esc(e.nome || d.nome || 'Sem nome')}</span><span class="st${liberado(e) ? ' lib' : ''}">${statusTxt(e)}</span></div>
+                ${prev ? `<div class="prev">${esc(prev)}</div>` : ''}
+                <div class="corpo">${ABERTO === e.id ? corpoHTML(e) : ''}</div>
+            </div>`;
+        }).join('');
+    }
+
+    const timers = {};
+    function marcarSalvo(card) { const s = card && card.querySelector('[data-salvo]'); if (s) { s.classList.add('on'); clearTimeout(s._t); s._t = setTimeout(() => s.classList.remove('on'), 1200); } }
+    function editarCampo(ev) {
+        const card = ev.target.closest('.item'); if (!card) return;
+        const id = card.dataset.id, e = ENTRADAS.find(x => x.id === id); if (!e) return;
+        const k = ev.target.dataset.k, nota = ev.target.dataset.nota;
+        if (!k && !nota) return;
+        if (ev.type === 'input' && ev.target.tagName === 'SELECT') return;
+        let up;
+        if (nota) up = { notaMestre: ev.target.value };
+        else {
+            let v = ev.target.value; if (ev.target.type === 'number') v = v === '' ? 0 : Number(v);
+            e.dados = e.dados || {}; e.dados[k] = v;
+            up = { ['dados.' + k]: v };
+            if (k === 'nome') up.nome = v;
+            if (k === 'tipoHab' || k === 'tipoPoder') up.tipo = tipoDe(e);
+        }
+        up.atualizadoEm = Date.now();
+        const chave = id + '|' + (k || 'nota');
+        clearTimeout(timers[chave]);
+        timers[chave] = setTimeout(async () => { try { await db.collection('biblioteca').doc(id).update(up); marcarSalvo(card); } catch (er) { console.error(er); toast('Não salvou. Verifique a conexão.'); } }, ev.type === 'change' ? 0 : 600);
+    }
+
+    async function cliqueLista(ev) {
+        const card = ev.target.closest('.item'); if (!card) return;
+        const id = card.dataset.id, e = ENTRADAS.find(x => x.id === id); if (!e) return;
+        if (ev.target.closest('[data-abrir]')) { ABERTO = ABERTO === id ? null : id; renderLista(); return; }
+        const lib = ev.target.closest('[data-lib]');
+        if (lib) {
+            let up;
+            if (lib.dataset.lib === 'todas') up = { todasCampanhas: !e.todasCampanhas };
+            else {
+                const campo = lib.dataset.lib === 'camp' ? 'campanhas' : 'personas', v = lib.dataset.v, arr = new Set(e[campo] || []);
+                arr.has(v) ? arr.delete(v) : arr.add(v); up = { [campo]: [...arr] };
+            }
+            up.atualizadoEm = Date.now();
+            try { await db.collection('biblioteca').doc(id).update(up); } catch (er) { console.error(er); toast('Não salvou. Verifique a conexão.'); }
+            return;
+        }
+        const ac = ev.target.closest('[data-acao]'); if (!ac) return;
+        const a = ac.dataset.acao;
+        if (a === 'apagar') {
+            if (!confirm(`Apagar "${e.nome || 'sem nome'}" da Biblioteca?\n\nO que já foi copiado para fichas continua lá.`)) return;
+            await db.collection('biblioteca').doc(id).delete(); ABERTO = null; toast('Apagado.');
+        } else if (a === 'duplicar') {
+            const novo = { tipo: tipoDe(e), col: e.col, nome: (e.nome || '') + ' (cópia)', dados: Object.assign({}, e.dados, { nome: (e.dados && e.dados.nome || e.nome || '') + ' (cópia)' }), notaMestre: e.notaMestre || '', dono: USER.uid, donoEmail: USER.email || '', todasCampanhas: false, campanhas: [], personas: [], criadoEm: Date.now(), atualizadoEm: Date.now() };
+            const r = await db.collection('biblioteca').add(novo); ABERTO = r.id; toast('Duplicado (oculto).');
+        } else if (a === 'copiar') {
+            const fid = card.querySelector('[data-destino]').value; if (!fid) { toast('Escolha a persona primeiro.'); return; }
+            const p = PERSONAS.find(x => x.id === fid);
+            const d = Object.assign({}, e.dados, { concluido: true, bibId: id });
+            if (e.col === 'rituais' && d.primeiraExecucao === undefined) d.primeiraExecucao = true;
+            try { await db.collection('fichas').doc(fid).collection(e.col).add(d); toast(`Copiado para ${p ? p.nome : 'a ficha'}.`); } catch (er) { console.error(er); toast('Não foi possível copiar.'); }
+        }
+    }
+
+    async function nova(tipo) {
+        const t = TIPOS[tipo]; if (!t) return;
+        const r = await db.collection('biblioteca').add({ tipo, col: t.col, nome: t.esqueleto.nome, dados: Object.assign({}, t.esqueleto), notaMestre: '', dono: USER.uid, donoEmail: USER.email || '', todasCampanhas: false, campanhas: [], personas: [], criadoEm: Date.now(), atualizadoEm: Date.now() });
+        ABERTO = r.id; FILTRO.tipo = 'todos'; FILTRO.status = 'todos'; FILTRO.busca = ''; if ($('busca')) $('busca').value = '';
+        renderTudo();
+        setTimeout(() => { const c = document.querySelector(`.item[data-id="${r.id}"]`); if (c) { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); const i = c.querySelector('[data-k="nome"]'); if (i) { i.focus(); i.select(); } } }, 200);
+    }
+})();
+</script>
+</body>
+</html>
