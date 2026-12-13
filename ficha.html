@@ -12094,6 +12094,8 @@ body.tema-hexatombe .zero-state{background:rgba(18,3,3,.95)}
 .marc-vit .mv-b{background:transparent;border:1px solid var(--vamp-red);color:var(--vamp-red);width:20px;height:20px;line-height:16px;padding:0;font:700 14px 'Inter',sans-serif;cursor:pointer}
 .marc-vit .mv-b:hover{background:var(--vamp-red);color:var(--bg-paper)}
 body:not(.ficha-editando) #painel-rastreadores-cena:has(#marc-vitimas){display:block !important}
+.marc-vit .mv-in{width:52px;text-align:center;font:700 14px 'Special Elite',monospace;background:transparent;color:var(--op-ink);border:none;border-bottom:1px dashed var(--vamp-red);padding:0 2px}
+body.ficha-editando .marc-vit .mv-n, body:not(.ficha-editando) .marc-vit .mv-in{display:none}
 </style>
 <script>
 (function () {
@@ -12168,8 +12170,13 @@ body:not(.ficha-editando) #painel-rastreadores-cena:has(#marc-vitimas){display:b
         if (!m) { m = document.createElement('div'); m.id = 'marc-vitimas'; m.className = 'marc-vit'; box.appendChild(m); }
         const ro = new URLSearchParams(location.search).get('view') === 'true';
         const n = parseInt(d.vampVitimas) || 0;
-        m.innerHTML = `<span class="mv-nome">VÍTIMAS</span>${ro ? '' : '<button type="button" class="mv-b" title="Tirar uma" onclick="window.vampVitimas(-1)">−</button>'}<b class="mv-n">${n}</b>${ro ? '' : '<button type="button" class="mv-b" title="Marcar uma" onclick="window.vampVitimas(1)">+</button>'}`;
+        m.innerHTML = `<span class="mv-nome">VÍTIMAS</span>${ro ? '' : '<button type="button" class="mv-b" title="Tirar uma" onclick="window.vampVitimas(-1)">−</button>'}<b class="mv-n">${n}</b>${ro ? '' : `<input type="number" min="0" class="mv-in" value="${n}" title="Digite o total (só a contagem; não mexe no EXP)" onchange="window.vampVitimasDefinir(this.value)">`}${ro ? '' : '<button type="button" class="mv-b" title="Marcar uma" onclick="window.vampVitimas(1)">+</button>'}`;
     }
+    window.vampVitimasDefinir = async function (v) {   // modo de edição: digita o total (montar NPC/ameaça); não mexe no EXP
+        const novo = Math.max(0, parseInt(v, 10) || 0);
+        ultimo.vampVitimas = novo; marcadorVitimas(ultimo);
+        try { await db.collection('fichas').doc(atual).update({ vampVitimas: novo }); } catch (e) { console.warn(e); }
+    };
     window.vampVitimas = async function (delta) {   // mesmo efeito do "± Vítima" do Mestre: conta e avança o EXP real (oculto)
         const up = window.VampVit ? window.VampVit.update(ultimo, delta) : { vampVitimas: Math.max(0, (parseInt(ultimo.vampVitimas) || 0) + delta) };
         if (!up) return;
