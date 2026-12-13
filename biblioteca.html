@@ -112,7 +112,7 @@
     <div class="topo">
         <div class="tt">
             <h1>Biblioteca</h1>
-            <div class="sub">Só o Mestre vê · você escolhe o que liberar</div>
+            <div class="sub">Só você vê · você escolhe o que liberar</div>
         </div>
         <a class="esp" href="index.html">← Hub</a>
         <div class="barra" id="barra" style="display:none">
@@ -187,9 +187,7 @@
         if (!user) { bloquear('Faça login pelo Hub para abrir a Biblioteca.'); return; }
         const email = (user.email || '').toLowerCase(), ps = localStorage.getItem('arquivo_perspectiva_sim') || 'padrao';
         if (ps === 'admin' || ps === 'jogador') { bloquear('A Biblioteca é só do Mestre (você está numa visão simulada de ' + ps + ').'); return; }
-        let mestre = email === SUPER_ADMIN;
-        if (!mestre) { try { const m = await db.collection('mestres').doc(email).get(); mestre = m.exists && !!m.data().ativo; } catch (e) {} }
-        if (!mestre) { bloquear('A Biblioteca é exclusiva dos mestres.'); return; }
+        if (email !== SUPER_ADMIN) { bloquear('A Biblioteca é exclusiva do super admin.'); return; }
         USER = user; iniciar();
     });
 
@@ -200,11 +198,11 @@
             <div class="chips" id="chips-status"></div>
             <div id="lista"></div>`;
         $('barra').style.display = '';
-        $('op-nova').innerHTML = Object.entries(TIPOS).map(([k, t]) => `<button type="button" data-nova="${k}">${t.nome}</button>`).join('');
+        $('op-nova').innerHTML = Object.entries(TIPOS).map(([k, t]) => `<button type="button" data-nova="${k}">${t.nome}</button>`).join('') + '<button type="button" data-importar="1">⤓ Importar sugestões</button>';
         $('busca').addEventListener('input', e => { FILTRO.busca = e.target.value; renderLista(); });
         $('btn-nova').onclick = ev => { ev.stopPropagation(); $('op-nova').classList.toggle('on'); };
         document.addEventListener('click', ev => { if (!ev.target.closest('.menu-nova')) $('op-nova') && $('op-nova').classList.remove('on'); });
-        $('op-nova').onclick = ev => { const b = ev.target.closest('[data-nova]'); if (b) { $('op-nova').classList.remove('on'); nova(b.dataset.nova); } };
+        $('op-nova').onclick = ev => { if (ev.target.closest('[data-importar]')) { $('op-nova').classList.remove('on'); importarSugestoes(); return; } const b = ev.target.closest('[data-nova]'); if (b) { $('op-nova').classList.remove('on'); nova(b.dataset.nova); } };
         $('lista').addEventListener('click', cliqueLista);
         $('lista').addEventListener('input', editarCampo);
         $('lista').addEventListener('change', editarCampo);
@@ -231,12 +229,13 @@
 
     function statusTxt(e) {
         const c = (e.campanhas || []).length, p = (e.personas || []).length;
+        if (e.paraTodos) return '✦ Liberado: todo mundo';
         if (e.todasCampanhas) return '✦ Liberado: todas as campanhas';
         if (!c && !p) return '🔒 Oculto';
         const partes = []; if (c) partes.push(c + (c === 1 ? ' campanha' : ' campanhas')); if (p) partes.push(p + (p === 1 ? ' persona' : ' personas'));
         return '✦ Liberado: ' + partes.join(' + ');
     }
-    const liberado = e => !!(e.todasCampanhas || (e.campanhas || []).length || (e.personas || []).length);
+    const liberado = e => !!(e.paraTodos || e.todasCampanhas || (e.campanhas || []).length || (e.personas || []).length);
 
     function filtradas() {
         const b = norm(FILTRO.busca);
@@ -265,7 +264,7 @@
             const st = card.querySelector('.cab .st'); if (st) { st.textContent = statusTxt(e); st.classList.toggle('lib', liberado(e)); }
             card.querySelectorAll('[data-lib]').forEach(b => {
                 const l = b.dataset.lib, v = b.dataset.v;
-                b.classList.toggle('on', l === 'todas' ? !!e.todasCampanhas : (e[l === 'camp' ? 'campanhas' : 'personas'] || []).includes(v));
+                b.classList.toggle('on', l === 'todos' ? !!e.paraTodos : l === 'todas' ? !!e.todasCampanhas : (e[l === 'camp' ? 'campanhas' : 'personas'] || []).includes(v));
             });
         });
     }
@@ -293,6 +292,7 @@
             <label class="campo nota larga"><textarea data-nota="1" rows="2" placeholder="Balanceamento, de onde veio a ideia, para quem pode servir…">${esc(e.notaMestre)}</textarea></label>
             <div class="sec">Quem vê no + LISTA</div>
             <div class="quem">
+                <button class="chip${e.paraTodos ? ' on' : ''}" data-lib="todos">Todo mundo (todas as fichas do site)</button>
                 <button class="chip${e.todasCampanhas ? ' on' : ''}" data-lib="todas">Todas as minhas campanhas</button>
                 ${CAMPS.map(c => `<button class="chip${campsSet.has(c.codigo) ? ' on' : ''}" data-lib="camp" data-v="${esc(c.codigo)}">${esc(c.nome || c.codigo)}</button>`).join('')}
             </div>
@@ -353,7 +353,8 @@
         const lib = ev.target.closest('[data-lib]');
         if (lib) {
             let up;
-            if (lib.dataset.lib === 'todas') up = { todasCampanhas: !e.todasCampanhas };
+            if (lib.dataset.lib === 'todos') up = { paraTodos: !e.paraTodos };
+            else if (lib.dataset.lib === 'todas') up = { todasCampanhas: !e.todasCampanhas };
             else {
                 const campo = lib.dataset.lib === 'camp' ? 'campanhas' : 'personas', v = lib.dataset.v, arr = new Set(e[campo] || []);
                 arr.has(v) ? arr.delete(v) : arr.add(v); up = { [campo]: [...arr] };
@@ -368,7 +369,7 @@
             if (!confirm(`Apagar "${e.nome || 'sem nome'}" da Biblioteca?\n\nO que já foi copiado para fichas continua lá.`)) return;
             await db.collection('biblioteca').doc(id).delete(); ABERTO = null; toast('Apagado.');
         } else if (a === 'duplicar') {
-            const novo = { tipo: tipoDe(e), col: e.col, nome: (e.nome || '') + ' (cópia)', dados: Object.assign({}, e.dados, { nome: (e.dados && e.dados.nome || e.nome || '') + ' (cópia)' }), notaMestre: e.notaMestre || '', dono: USER.uid, donoEmail: USER.email || '', todasCampanhas: false, campanhas: [], personas: [], criadoEm: Date.now(), atualizadoEm: Date.now() };
+            const novo = { tipo: tipoDe(e), col: e.col, nome: (e.nome || '') + ' (cópia)', dados: Object.assign({}, e.dados, { nome: (e.dados && e.dados.nome || e.nome || '') + ' (cópia)' }), notaMestre: e.notaMestre || '', dono: USER.uid, donoEmail: USER.email || '', paraTodos: false, todasCampanhas: false, campanhas: [], personas: [], criadoEm: Date.now(), atualizadoEm: Date.now() };
             const r = await db.collection('biblioteca').add(novo); ABERTO = r.id; toast('Duplicado (oculto).');
         } else if (a === 'copiar') {
             const fid = card.querySelector('[data-destino]').value; if (!fid) { toast('Escolha a persona primeiro.'); return; }
@@ -379,9 +380,39 @@
         }
     }
 
+
+    // ---------- sugestões (o que já conversamos): entram ocultas, cada uma com uma nota do que falta ----------
+    const POSTURA = 'Ação Livre no início do seu turno; dura até o início do próximo, quando você mantém, troca ou volta à respiração normal. Manter ou trocar custa 1 PF por rodada.';
+    const SUGESTOES = [
+        { s: 'visao-espectral', tipo: 'especializacao', d: { nome: 'Visão Espectral', descricao: 'A alteração do nervo óptico. A Persona passa a enxergar rastros de Ressonância e criaturas invisíveis de forma natural. O custo é que ela também nunca mais para de ver os horrores periféricos.' }, n: 'Do livro (Parte 2). Numa ficha já existe o "Terceiro Olho" (versão incompleta): esta seria a completa, mais difícil; alguns nascem com ela (lore, fora do livro).' },
+        { s: 'corpo-anomalo', tipo: 'especializacao', d: { nome: 'Corpo Anômalo', descricao: 'Os ossos e a musculatura da Persona são reforçados constantemente pelo Akasha: Redução de Dano (RD) permanente contra impactos físicos e golpes corporais mais fortes.' }, n: 'Do livro (Parte 2), antigo "Densidade Anômala". Falta: quanto de RD e quanto de dano.' },
+        { s: 'resp-cinetica', tipo: 'especializacao', d: { nome: 'Respiração Cinética (Postura Agressiva)', custoPf: '1 por rodada', descricao: POSTURA + '\nBenefício: Vantagem em todas as rolagens de Ataque neste turno, OU +1 dado de dano do mesmo tipo da arma.\nSacrifício: Defesa Base −5 e não pode usar a Reação de Esquiva até o próximo turno.' }, n: 'Parte 3 (exemplo de Distorção, régua de custo e efeito). Números dependem de playtest.' },
+        { s: 'resp-fluida', tipo: 'especializacao', d: { nome: 'Respiração Fluida (Postura Evasiva)', custoPf: '1 por rodada', descricao: POSTURA + '\nBenefício: +5 na Defesa Base, e o Deslocamento ignora terreno difícil.\nSacrifício: todos os seus ataques sofrem Desvantagem, e você não pode Agarrar nem Empurrar.' }, n: 'Parte 3 (exemplo de Distorção). Números dependem de playtest.' },
+        { s: 'resp-perceptiva', tipo: 'especializacao', d: { nome: 'Respiração Perceptiva (Postura Analítica)', custoPf: '1 por rodada', descricao: POSTURA + '\nBenefício: pode usar a ação Mirar como Ação Livre neste turno.\nSacrifício: Deslocamento zero, e você não soma o seu Grau em nenhuma Reação defensiva.' }, n: 'Parte 3 (exemplo de Distorção). Números dependem de playtest.' },
+        { s: 'resp-estrutural', tipo: 'especializacao', d: { nome: 'Respiração Estrutural (Postura Enraizada)', custoPf: '1 por rodada', descricao: POSTURA + '\nBenefício: pode usar o Bloqueio sem gastar Reação, contra todos os ataques até o próximo turno.\nSacrifício: enquanto mantiver a postura, sofre os efeitos do 1º Grau de Exaustão.' }, n: 'Parte 3 (exemplo de Distorção). Números dependem de playtest.' },
+        { s: 'perspicaz', tipo: 'traco', d: { nome: 'Perspicaz', descricao: 'Você pode usar a ação Investigar com a perícia Intuição ao invés de Investigação, porém…' }, n: 'Falta completar o "porém" (a desvantagem).' },
+        { s: 'mente-perturbada', tipo: 'talento', d: { nome: 'Mente Perturbada', preRequisito: '50% de EXP', descricao: 'Sua mente já foi abalada vezes demais. Todo dano de Lucidez que você sofre desce um passo.' }, n: 'Antigo "Aprender a Lidar". Falta definir o que é "descer um passo" (dado menor? −1 em dano fixo?).' },
+        { s: 'feiticeiro-nato', tipo: 'talento', d: { nome: 'Feiticeiro Nato', descricao: 'Você usa Vontade (VON) no lugar de Sagacidade (SAG) para conjurar Anomalias.' }, n: 'Falta decidir: vale para conjurar, para a DT de resistência às suas Anomalias, ou para os dois?' },
+        { s: 'imparavel', tipo: 'talento', d: { nome: 'Imparável', descricao: 'Você pode ignorar a Desvantagem de um membro Lesionado. Ao forçá-lo, role um dado para ver se toma dano.' }, n: 'Falta definir o dado (1d4 ou 1d6) e quanto de dano.' },
+        { s: 'sensitivo', tipo: 'especializacao', d: { nome: 'Sensitivo', descricao: 'Passiva. Você sempre sabe quando um ataque está mirando um ponto específico do seu corpo (Ataque Localizado).' }, n: 'Falta: tem custo? Vem de Chamado (Especialização) ou de PT (Talento)?' },
+        { s: 'absorver-intencao', tipo: 'especializacao', d: { nome: 'Absorver Intenção', descricao: 'Consumir anomalias derrotadas para estocar poder.' }, n: 'NOME PROVISÓRIO (a referência original é de Jujutsu). Ideia de Caminho especial, ainda sem regra.' },
+        { s: 'o-consumido', tipo: 'especializacao', d: { nome: 'O Consumido', descricao: 'Entregar-se ao paranormal deixa o corpo sobre-humano, mas ele vai sendo consumido aos poucos, com manchas e veias pretas.' }, n: 'Ideia de Caminho especial (referência: Leon em RE4), ainda sem regra.' }
+    ];
+    async function importarSugestoes() {
+        const ja = new Set(ENTRADAS.map(e => e.sugestao).filter(Boolean));
+        const novas = SUGESTOES.filter(x => !ja.has(x.s));
+        if (!novas.length) { toast('As sugestões já foram importadas.'); return; }
+        if (!confirm(`Importar ${novas.length} sugestões (todas ocultas)?\n\n` + novas.map(x => '• ' + x.d.nome).join('\n'))) return;
+        for (const x of novas) {
+            const t = TIPOS[x.tipo];
+            await db.collection('biblioteca').add({ tipo: x.tipo, col: t.col, nome: x.d.nome, dados: Object.assign({}, t.esqueleto, x.d), notaMestre: x.n, sugestao: x.s, dono: USER.uid, donoEmail: USER.email || '',
+                paraTodos: false, todasCampanhas: false, campanhas: [], personas: [], criadoEm: Date.now(), atualizadoEm: Date.now() });
+        }
+        toast(novas.length + ' sugestões importadas (ocultas).');
+    }
     async function nova(tipo) {
         const t = TIPOS[tipo]; if (!t) return;
-        const r = await db.collection('biblioteca').add({ tipo, col: t.col, nome: t.esqueleto.nome, dados: Object.assign({}, t.esqueleto), notaMestre: '', dono: USER.uid, donoEmail: USER.email || '', todasCampanhas: false, campanhas: [], personas: [], criadoEm: Date.now(), atualizadoEm: Date.now() });
+        const r = await db.collection('biblioteca').add({ tipo, col: t.col, nome: t.esqueleto.nome, dados: Object.assign({}, t.esqueleto), notaMestre: '', dono: USER.uid, donoEmail: USER.email || '', paraTodos: false, todasCampanhas: false, campanhas: [], personas: [], criadoEm: Date.now(), atualizadoEm: Date.now() });
         ABERTO = r.id; FILTRO.tipo = 'todos'; FILTRO.status = 'todos'; FILTRO.busca = ''; if ($('busca')) $('busca').value = '';
         renderTudo();
         setTimeout(() => { const c = document.querySelector(`.item[data-id="${r.id}"]`); if (c) { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); const i = c.querySelector('[data-k="nome"]'); if (i) { i.focus(); i.select(); } } }, 200);
