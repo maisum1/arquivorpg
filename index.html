@@ -176,6 +176,14 @@
 
         .modal-padrao { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: var(--bg-paper); border: 1px solid var(--op-ink); padding: 25px; z-index: 1000; width: 90%; max-width: 400px; box-shadow: 0 10px 40px rgba(0,0,0,0.9); border-radius: 2px; text-align: center; color: var(--op-ink); font-family: 'Inter', sans-serif;}
         body.tema-escuro .modal-padrao { background: #222; border-color: #333; color: var(--op-ink); }
+        .cv-lista { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow-y: auto; margin: 10px 0 14px; text-align: left; }
+        .cv-item { display: flex; align-items: center; gap: 10px; padding: 7px 9px; border: 1px dotted var(--card-border); background: transparent; cursor: pointer; color: var(--op-ink); font: 700 13px 'Courier Prime', monospace; text-align: left; width: 100%; }
+        .cv-item:hover { border-color: var(--op-ink); }
+        .cv-item.sel { border: 1px solid var(--san-purple); box-shadow: 0 0 0 1px var(--san-purple); }
+        .cv-item:disabled { opacity: .45; cursor: default; }
+        .cv-item img, .cv-item .cv-sem { width: 38px; height: 46px; object-fit: cover; flex: none; border: 2px solid #fff; background: #cfcabb; box-shadow: 1px 1px 3px rgba(0,0,0,.3); }
+        .cv-item small { display: block; font: 700 9px 'Inter', sans-serif; letter-spacing: .05em; color: var(--cor-geral); text-transform: uppercase; margin-top: 2px; }
+        .cv-confirma-in { width: 100%; box-sizing: border-box; margin: 6px 0 14px; padding: 8px; border: 1px dotted var(--op-red); background: transparent; color: var(--op-ink); font: 14px 'Courier Prime', monospace; text-align: center; }
         .modal-padrao h3 { font-family: 'Crimson Text', serif; font-size: 18px; margin-top: 0; border-bottom: 1px dotted var(--card-border); padding-bottom: 10px; margin-bottom: 20px; color: var(--op-ink);}
         body.tema-escuro .modal-padrao h3 { color: var(--accent-gold); }
         .hub-input { background: transparent; border: none; border-bottom: 1px dotted var(--card-border); color: var(--op-ink); font-family: 'Special Elite', monospace; font-size: 16px; outline: none; padding: 5px 0; width: 100%; box-sizing: border-box; margin-bottom: 15px; text-align: center;}
@@ -515,6 +523,22 @@ body.tema-escuro .base-card .btn-open:hover {
         <button onclick="toggleModal('modal-vincular-campanha')" style="margin-top:15px; width:100%; background:transparent; color:var(--cor-geral); border:none; padding:10px; cursor:pointer; font-weight:bold; letter-spacing: 1px; font-family: 'Inter', sans-serif; font-size: 11px;">CANCELAR</button>
     </div>
 
+    <div id="modal-convite" class="modal-padrao">
+        <h3>CONVITE DE CAMPANHA</h3>
+        <p id="cv-texto" style="font-size: 12px; margin: 0 0 4px; font-family: 'Inter', sans-serif;"></p>
+        <div id="cv-lista" class="cv-lista"></div>
+        <button class="btn-google" id="cv-ok" style="width: 100%; border-color: var(--san-purple); color: var(--san-purple);" onclick="confirmarConvite()" disabled>CONFIRMAR</button>
+        <button onclick="fecharConvite()" style="margin-top:10px; width:100%; background:transparent; color:var(--cor-geral); border:none; padding:10px; cursor:pointer; font-weight:bold; letter-spacing: 1px; font-family: 'Inter', sans-serif; font-size: 11px;">AGORA NÃO</button>
+    </div>
+
+    <div id="modal-excluir-camp" class="modal-padrao">
+        <h3 style="color: var(--op-red);">EXCLUIR CAMPANHA</h3>
+        <p id="ex-texto" style="font-size: 12px; line-height: 1.5; font-family: 'Inter', sans-serif; margin: 0;"></p>
+        <input type="text" id="ex-input" class="cv-confirma-in" autocomplete="off" oninput="document.getElementById('ex-ok').disabled = this.value.trim().toUpperCase() !== 'EXCLUIR'">
+        <button class="btn-google" id="ex-ok" style="width: 100%; border-color: var(--op-red); color: var(--op-red);" disabled>🗑️ EXCLUIR DE VEZ</button>
+        <button onclick="toggleModal('modal-excluir-camp')" style="margin-top:10px; width:100%; background:transparent; color:var(--cor-geral); border:none; padding:10px; cursor:pointer; font-weight:bold; letter-spacing: 1px; font-family: 'Inter', sans-serif; font-size: 11px;">CANCELAR</button>
+    </div>
+
     <div id="modal-clonar-ameaca" class="modal-padrao">
         <h3>CLONAR AMEAÇA (RÉPLICA)</h3>
         <p style="font-size: 11px; color: var(--cor-geral); margin-bottom: 15px; font-family: 'Inter', sans-serif;">Cole abaixo o link da ameaça para replicá-la no seu banco de dados privado.</p>
@@ -840,10 +864,18 @@ body.tema-escuro .base-card .btn-open:hover {
                 const digitado = prompt(`ATENÇÃO: Este arquivo será incinerado permanentemente: ${nome.toUpperCase()}.\nDigite EXCLUIR para confirmar:`);
                 if (digitado === "EXCLUIR") { await db.collection(colecao).doc(id).delete(); } 
             } else if (colecao === 'campanhas') {
-                if (confirm(`Excluir campanha ${nome}? (Fichas e ameaças não serão apagadas, apenas desvinculadas)`)) { 
-                    await db.collection(colecao).doc(id).delete(); 
-                    document.getElementById('campanha-view').style.display = 'none'; 
-                }
+                const m = document.getElementById('modal-excluir-camp'), inp = document.getElementById('ex-input'), ok = document.getElementById('ex-ok');
+                const seguro = String(nome).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+                document.getElementById('ex-texto').innerHTML = `A campanha <b>${seguro}</b> será apagada. As fichas e ameaças continuam existindo, só saem dela.<br><br>Digite <b>EXCLUIR</b> para confirmar:`;
+                inp.value = ''; ok.disabled = true;
+                ok.onclick = async () => {
+                    if (inp.value.trim().toUpperCase() !== 'EXCLUIR') return;
+                    ok.disabled = true;
+                    try { await db.collection(colecao).doc(id).delete(); } catch (e) { console.error(e); alert('Não foi possível excluir a campanha.'); return; }
+                    m.style.display = 'none';
+                    document.getElementById('campanha-view').style.display = 'none';
+                };
+                m.style.display = 'block'; setTimeout(() => inp.focus(), 50);
             }
         }
 
@@ -880,6 +912,7 @@ body.tema-escuro .base-card .btn-open:hover {
                 const userEmail = user.email ? user.email.toLowerCase() : "";
                 isSuperAdmin = (userEmail === EMAIL_SUPER_ADMIN.toLowerCase());
                 
+                setTimeout(() => abrirConvitePendente(user), 500);
                 // CARREGAMENTO SEGURO DE FICHAS (FORA DE LOOPS)
                 setTimeout(() => {
                     if (document.getElementById('lista-fichas')) {
@@ -919,7 +952,7 @@ body.tema-escuro .base-card .btn-open:hover {
                             document.getElementById('btn-ameacas').style.display = 'none';
                             document.getElementById('btn-npcs').style.display = 'none';
                             document.getElementById('btn-campanhas').style.display = 'none';
-                            document.getElementById('btn-mestre').style.display = 'none'; document.getElementById('btn-vtt').style.display = 'none';
+                            document.getElementById('btn-mestre').style.display = 'none'; document.getElementById('btn-vtt').style.display = window.__adminVtt ? 'inline-block' : 'none';
                         }
                     });
                 }
@@ -1123,6 +1156,7 @@ body.tema-escuro .base-card .btn-open:hover {
                 divAmeacas.innerHTML = `<div id="wrapper-ameacas-personas" style="display:contents;"></div><div id="wrapper-ameacas-puras" style="display:contents;"></div>`;
             }
             const personasAmeaca = [];   // personas transferidas para Ameaças: entram no Acervo Humanoide
+            const personasNpc = [];      // personas transferidas para NPCs
 
             let count = 0;
 
@@ -1133,7 +1167,7 @@ body.tema-escuro .base-card .btn-open:hover {
                 minhasFichasGlobais.push({ id: docId, nome: docData.nome || 'Persona Desconhecida', npcAmeaca: !!docData.isNpcAmeaca });
                 
                 if (docData.isNpcAmeaca) {
-                    personasAmeaca.push({ nome: docData.nome, ts: tsData(docData.createdAt), html: renderFichaMonitorCard(doc, 'monitor') });
+                    (docData.npcLista === 'npc' ? personasNpc : personasAmeaca).push({ nome: docData.nome, ts: tsData(docData.createdAt), html: renderFichaMonitorCard(doc, 'monitor') });
                 } else {
                     count++;
                     const dataRegistroTexto = formatarDataRegistro(docData.createdAt);
@@ -1161,7 +1195,7 @@ body.tema-escuro .base-card .btn-open:hover {
                 }
             });
             
-            hubPersonasHtml = personasAmeaca; renderHubAmeacas();
+            hubPersonasHtml = personasAmeaca; window.__hubNpcPersonas = personasNpc; window.renderHubNpcs && window.renderHubNpcs(); renderHubAmeacas();
 
             const elemContador = document.getElementById('contador-personas');
             if (elemContador) elemContador.innerText = `Personas: ${count}`;
@@ -1210,8 +1244,10 @@ body.tema-escuro .base-card .btn-open:hover {
             
             if (isMestre || isSuperAdmin) {
                 if (extraContext === 'hub-proprio') {
-                    html += '<button class="dropdown-item" style="color:var(--op-red); border-color:var(--op-red);" onclick="transferirParaAmeaca(\'' + id + '\', \'' + nomeTratado + '\', true)">🩸 Tornar</button>';
+                    html += '<button class="dropdown-item" style="color:var(--op-red); border-color:var(--op-red);" onclick="transferirParaAmeaca(\'' + id + '\', \'' + nomeTratado + '\', true, \'ameaca\')">🩸 Tornar Ameaça</button>';
+                    html += '<button class="dropdown-item" style="color:var(--san-purple); border-color:var(--san-purple);" onclick="transferirParaAmeaca(\'' + id + '\', \'' + nomeTratado + '\', true, \'npc\')">👥 Tornar NPC</button>';
                 } else if (extraContext === 'npc-ameaca') {
+                    html += '<button class="dropdown-item" onclick="alternarListaNpc(\'' + id + '\')">↔ Trocar NPC / Ameaça</button>';
                     html += '<button class="dropdown-item" style="color:var(--san-purple); border-color:var(--san-purple);" onclick="transferirParaAmeaca(\'' + id + '\', \'' + nomeTratado + '\', false)">👤 Reverter p/ Persona</button>';
                 }
             }
@@ -1294,6 +1330,59 @@ body.tema-escuro .base-card .btn-open:hover {
                 alert("Persona vinculada com sucesso à Campanha!");
                 toggleModal('modal-vincular-campanha');
             }
+        }
+
+        // ===== CONVITE: o link ?join=CÓDIGO abre a escolha da ficha =====
+        (function () {
+            const p = new URLSearchParams(location.search).get('join');
+            if (p && p.trim()) {
+                localStorage.setItem('arquivo_join_pendente', p.trim());
+                const u = new URL(location.href); u.searchParams.delete('join'); history.replaceState(null, '', u.pathname + u.search + u.hash);
+            }
+        })();
+        let CONVITE = null;
+        const escCv = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        async function abrirConvitePendente(user) {
+            const codigo = localStorage.getItem('arquivo_join_pendente');
+            if (!codigo || !user) return;
+            try {
+                const snap = await db.collection("campanhas").where("codigo", "==", codigo).get();
+                if (snap.empty) { localStorage.removeItem('arquivo_join_pendente'); alert(`Nenhuma campanha encontrada com o código ${codigo}.`); return; }
+                const c = snap.docs[0].data();
+                if (c.dono === user.uid) { localStorage.removeItem('arquivo_join_pendente'); return; }   // o próprio mestre abriu o link
+                const nomeCamp = c.ocultarNome ? '[ CONFIDENCIAL ]' : (c.nome || codigo);
+                CONVITE = { codigo, nome: c.nome || '', oculta: !!c.ocultarNome, fichaId: null };
+                const minhas = (await db.collection("fichas").where("dono", "==", user.uid).get()).docs
+                    .filter(d => !d.data().isNpcAmeaca)
+                    .sort((a, b) => String(a.data().nome || '').localeCompare(String(b.data().nome || ''), 'pt'));
+                document.getElementById('cv-texto').innerHTML = `Selecione uma ficha para vincular à campanha <b>${escCv(nomeCamp)}</b>${c.mestreNome ? `<br><span style="color:var(--cor-geral)">Mestre: ${escCv(c.mestreNome)}</span>` : ''}`;
+                const lista = document.getElementById('cv-lista');
+                lista.innerHTML = minhas.length ? minhas.map(d => {
+                    const f = d.data(), ja = f.campanhaId === codigo;
+                    const onde = ja ? 'já está nesta campanha' : (f.campanhaId ? `sai de: ${f.campanhaOculta ? 'campanha confidencial' : (f.campanhaNome || f.campanhaId)}` : 'sem campanha');
+                    return `<button type="button" class="cv-item" data-id="${escCv(d.id)}" ${ja ? 'disabled' : ''}>${f.portrait ? `<img src="${escCv(f.portrait)}" alt="">` : '<span class="cv-sem"></span>'}<span>${escCv((f.nome || 'Persona').trim())}<small>${escCv(onde)}</small></span></button>`;
+                }).join('') : `<div style="font: 12px 'Inter', sans-serif; color: var(--cor-geral); text-align: center; padding: 10px;">Você ainda não tem personas. Crie uma em <b>MINHAS PERSONAS</b> e abra o link do convite de novo.</div>`;
+                lista.querySelectorAll('.cv-item').forEach(b => b.onclick = () => {
+                    lista.querySelectorAll('.cv-item').forEach(x => x.classList.toggle('sel', x === b));
+                    CONVITE.fichaId = b.dataset.id;
+                    document.getElementById('cv-ok').disabled = false;
+                });
+                document.getElementById('cv-ok').disabled = true;
+                document.getElementById('modal-convite').style.display = 'block';
+            } catch (e) { console.error(e); }
+        }
+        function fecharConvite() {
+            localStorage.removeItem('arquivo_join_pendente'); CONVITE = null;
+            document.getElementById('modal-convite').style.display = 'none';
+        }
+        async function confirmarConvite() {
+            if (!CONVITE || !CONVITE.fichaId) return;
+            const btn = document.getElementById('cv-ok'); btn.disabled = true;
+            try {
+                await db.collection("fichas").doc(CONVITE.fichaId).update({ campanhaId: CONVITE.codigo, campanhaNome: CONVITE.nome, campanhaOculta: CONVITE.oculta });
+                fecharConvite();
+                alert("Persona vinculada à campanha!");
+            } catch (e) { console.error(e); btn.disabled = false; alert("Não foi possível vincular a ficha."); }
         }
 
         async function criarNovaAmeaca(tipo = 'anomala') {
@@ -1409,7 +1498,7 @@ let botoesAcao = `<button class="btn-action-node" style="font-size: 16px; opacit
                 minhasAmeacasGlobais.push({ id: doc.id, nome: d.nome || "Entidade", npc: c.npc });
                 (c.npc ? npcs : ameacas).push({ doc, sub: c.sub, npc: c.npc });
             });
-            if (divNpcs) divNpcs.innerHTML = npcs.map(i => renderAmeacaCard(i.doc, 'hub')).join('');
+            window.__hubNpcAmeacasHtml = npcs.map(i => renderAmeacaCard(i.doc, 'hub')).join(''); window.renderHubNpcs && window.renderHubNpcs();
             hubAmeacaItens = ameacas; renderHubAmeacas();
         });
     }
@@ -1590,8 +1679,9 @@ let botoesAcao = `<button class="btn-action-node" style="font-size: 16px; opacit
             if(unsubCampanhaFichas) unsubCampanhaFichas();
             unsubCampanhaFichas = db.collection("fichas").where("campanhaId", "==", codigo).onSnapshot(snap => {
                 const div = document.getElementById('cv-fichas'); div.innerHTML = "";
-                const personas = [], transferidas = [];
-                ordenarDocs(snap).forEach(doc => { (doc.data().isNpcAmeaca ? transferidas : personas).push(doc); });
+                const personas = [], transferidas = [], npcPersonas = [];
+                ordenarDocs(snap).forEach(doc => { const dd = doc.data(); (dd.isNpcAmeaca ? (dd.npcLista === 'npc' ? npcPersonas : transferidas) : personas).push(doc); });
+                window.__campNpcPersonas = npcPersonas.map(doc => renderFichaMonitorCard(doc, 'campanha')); window.renderCampNpcs && window.renderCampNpcs();
                 document.getElementById('cv-cnt-personas').innerText = personas.length;
                 if(!personas.length) { div.innerHTML = "<p style='font-size:12px; color:var(--cor-geral);'>Nenhum jogador vinculado a este código ainda.</p>"; }
                 div.innerHTML += personas.map(doc => renderFichaMonitorCard(doc, 'campanha')).join('');
@@ -1605,9 +1695,7 @@ let botoesAcao = `<button class="btn-action-node" style="font-size: 16px; opacit
                 ordenarDocs(snap).forEach(doc => { const c = classificarAmeaca(doc.data()); itens.push({ doc, sub: c.sub, npc: c.npc }); });
                 const npcs = itens.filter(i => i.npc);
                 campAmeacaItens = itens;
-                document.getElementById('cv-cnt-npcs').innerText = npcs.length;
-                const vazio = txt => `<p style='font-size:12px; color:var(--cor-geral); margin:0;'>${txt}</p>`;
-                document.getElementById('cv-npcs').innerHTML = npcs.length ? npcs.map(i => renderAmeacaCard(i.doc, 'campanha')).join('') : vazio('Nenhum NPC vinculado a esta campanha.');
+                window.__campNpcAmeacas = npcs.map(i => renderAmeacaCard(i.doc, 'campanha')); window.renderCampNpcs && window.renderCampNpcs();
                 renderCampanhaAmeacas();
             });
         }
@@ -1718,6 +1806,10 @@ let botoesAcao = `<button class="btn-action-node" style="font-size: 16px; opacit
             function atualizarTelaManutencao() {
                 const checarSuperAdmin = (meuEmailAtual === "pedroacpr@gmail.com");
                 const mestreIdentificado = isAdminCollection || checarSuperAdmin || (meuEmailAtual && listaAdminsManutencao.includes(meuEmailAtual));
+                // admins (lista de manutenção) também enxergam a aba do VTT, para testar com outras contas
+                window.__adminVtt = !!(meuEmailAtual && (checarSuperAdmin || listaAdminsManutencao.includes(meuEmailAtual)));
+                const bVtt = document.getElementById('btn-vtt');
+                if (bVtt && window.__adminVtt) bVtt.style.display = 'inline-block';
 
                 if (emManutencao) {
                     if (mestreIdentificado) {
@@ -1953,16 +2045,33 @@ document.addEventListener('click', function() {
         }
     };     
 
-        window.transferirParaAmeaca = async function(idFicha, nomeFicha, tornarAmeaca) {
+        // listas de NPCs: fichas de ameaça (NPC) + personas transferidas para NPCs
+        window.renderHubNpcs = function () { const d = document.getElementById('lista-npcs'); if (d) d.innerHTML = (window.__hubNpcAmeacasHtml || '') + (window.__hubNpcPersonas || []).map(x => x.html).join(''); };
+        window.renderCampNpcs = function () {
+            const a = window.__campNpcAmeacas || [], p = window.__campNpcPersonas || [], cnt = document.getElementById('cv-cnt-npcs'), div = document.getElementById('cv-npcs');
+            if (cnt) cnt.innerText = a.length + p.length;
+            if (div) div.innerHTML = (a.length + p.length) ? a.join('') + p.join('') : "<p style='font-size:12px; color:var(--cor-geral); margin:0;'>Nenhum NPC vinculado a esta campanha.</p>";
+        };
+        window.alternarListaNpc = async function (idFicha) {
+            try {
+                document.getElementById('dropdown-opcoes').style.display = 'none';
+                const ref = db.collection("fichas").doc(idFicha), d = (await ref.get()).data() || {};
+                await ref.update({ npcLista: d.npcLista === 'npc' ? 'ameaca' : 'npc' });
+            } catch (e) { console.error(e); alert("Falha ao mover a ficha."); }
+        };
+        window.transferirParaAmeaca = async function(idFicha, nomeFicha, tornarAmeaca, lista) {
+        lista = lista === 'npc' ? 'npc' : 'ameaca';
         let msg = tornarAmeaca 
-            ? `Deseja organizar "${nomeFicha}" na aba de Ameaças?\n\nA ficha continuará com todas as regras de Persona, mas aparecerá junto aos inimigos.` 
+            ? (lista === 'npc'
+                ? `Deseja organizar "${nomeFicha}" na aba de NPCs?\n\nA ficha continuará com todas as regras de Persona, mas aparecerá junto aos NPCs.`
+                : `Deseja organizar "${nomeFicha}" na aba de Ameaças?\n\nA ficha continuará com todas as regras de Persona, mas aparecerá junto aos inimigos.`)
             : `Deseja retornar "${nomeFicha}" para a aba Minhas Personas?`;
             
         if(!confirm(msg)) return;
 
         try {
             document.getElementById('dropdown-opcoes').style.display = 'none';
-            await db.collection("fichas").doc(idFicha).update({ isNpcAmeaca: tornarAmeaca });
+            await db.collection("fichas").doc(idFicha).update({ isNpcAmeaca: tornarAmeaca, npcLista: tornarAmeaca ? lista : null });
         } catch(e) {
             console.error(e);
             alert("Falha na logística de transferência do servidor.");
@@ -2248,6 +2357,7 @@ document.addEventListener('click', function() {
                 divAmeacas.innerHTML = `<div id="wrapper-ameacas-personas" style="display:contents;"></div><div id="wrapper-ameacas-puras" style="display:contents;"></div>`;
             }
             const personasAmeaca = [];
+            const personasNpc = [];
             let count = 0, htmlFichas = '';
 
             ordenarDocs(snap).forEach(doc => {
@@ -2256,7 +2366,7 @@ document.addEventListener('click', function() {
                 minhasFichasGlobais.push({ id: docId, nome: docData.nome || 'Persona Desconhecida', npcAmeaca: !!docData.isNpcAmeaca });
 
                 if (docData.isNpcAmeaca) {
-                    personasAmeaca.push({ nome: docData.nome, ts: tsData(docData.createdAt), html: window.renderFichaMonitorCard(doc, 'monitor') });
+                    (docData.npcLista === 'npc' ? personasNpc : personasAmeaca).push({ nome: docData.nome, ts: tsData(docData.createdAt), html: window.renderFichaMonitorCard(doc, 'monitor') });
                 } else {
                     count++;
                     const dataRegistroTexto = formatarDataRegistro(docData.createdAt);
@@ -2286,7 +2396,7 @@ document.addEventListener('click', function() {
             });
 
             divFichas.innerHTML = htmlFichas;   // monta tudo de uma vez (antes refazia a lista inteira a cada card)
-            hubPersonasHtml = personasAmeaca;
+            hubPersonasHtml = personasAmeaca; window.__hubNpcPersonas = personasNpc; window.renderHubNpcs && window.renderHubNpcs();
             renderHubAmeacas();
 
             const elemContador = document.getElementById('contador-personas');
