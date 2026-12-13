@@ -12681,7 +12681,6 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
     const SELS = { habilidades: 'select-tpl-traco', poderes: 'select-tpl-espec', rituais: 'select-tpl-anomalia', inventario: 'select-tpl-item', ataques: 'select-tpl-ataque' };
     const dicts = () => ({ habilidades: templatesTracos, poderes: templatesEspecializacoes, rituais: templatesAnomalias, inventario: templatesInventario, ataques: templatesAtaques });
     const INTERNOS = ['concluido', 'primeiraExecucao', 'primeiraConjuracao', 'aprendido', 'incompleto', 'bibId', 'menusAbertos'];
-    let MESTRE_GERAL = false;
 
     function toast(m) { const t = document.createElement('div'); t.className = 'bib-toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
     function simulado() { const ps = localStorage.getItem('arquivo_perspectiva_sim') || 'padrao'; return ps === 'admin' || ps === 'jogador' || new URLSearchParams(location.search).get('view') === 'true'; }
@@ -12689,7 +12688,7 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
         try {
             if (simulado()) return false;
             const u = firebase.auth().currentUser; if (!u) return false;
-            return u.email === 'pedroacpr@gmail.com' || MESTRE_GERAL || (typeof ehMestreFicha === 'function' && ehMestreFicha()) || !!(window.__iniPapel && window.__iniPapel.mestre);
+            return u.email === 'pedroacpr@gmail.com';   // a Biblioteca é só do super admin
         } catch (e) { return false; }
     }
     function tipoDe(col, d) {
@@ -12758,10 +12757,10 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
     async function iniciar() {
         const u = firebase.auth().currentUser;
         if (!u || typeof atual === 'undefined' || !atual || typeof templatesTracos === 'undefined' || !document.getElementById('select-tpl-traco')) { setTimeout(iniciar, 800); return; }
-        try { if (u.email) { const m = await db.collection('mestres').doc(u.email.toLowerCase()).get(); MESTRE_GERAL = m.exists && !!m.data().ativo; } } catch (e) {}
         let camp = '';
         try { const f = await db.collection('fichas').doc(atual).get(); camp = (f.exists && f.data().campanhaId) || ''; } catch (e) {}
         const B = db.collection('biblioteca');
+        ouvir('todos', B.where('paraTodos', '==', true), true);
         ouvir('pers', B.where('personas', 'array-contains', atual), true);
         if (camp) {
             ouvir('camp', B.where('campanhas', 'array-contains', camp), true);
@@ -12770,7 +12769,7 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
                 if (!c.empty) ouvir('todas', B.where('dono', '==', c.docs[0].data().dono).where('todasCampanhas', '==', true), true);
             } catch (e) {}
         }
-        if (souMestre()) ouvir('meus', B.where('dono', '==', u.uid), d => !!((d.personas || []).includes(atual) || (camp && (d.campanhas || []).includes(camp)) || (d.todasCampanhas && camp)));
+        if (souMestre()) ouvir('meus', B.where('dono', '==', u.uid), d => !!(d.paraTodos || (d.personas || []).includes(atual) || (camp && (d.campanhas || []).includes(camp)) || (d.todasCampanhas && camp)));
     }
     // o Mestre e o liberado podem chegar pelas duas consultas: o "liberado" vence
     const aplicarOrig = aplicar;
