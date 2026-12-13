@@ -2645,7 +2645,6 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
                     <div class="ex-round" id="ex-2" onclick="marcarExaustao(2)" title="Grau II: + Desvantagem em ataques"></div>
                     <div class="ex-round" id="ex-3" onclick="marcarExaustao(3)" title="Grau III: + −3 em todos os testes e na Defesa Base (além dele: Inconsciente)"></div>
                 </div>
-                <button id="btn-respirar" class="btn-status-action" type="button" onclick="window.abrirRespirar(event)" title="Recobrar o Fôlego (Ação Completa): +1 PF, ou 1d3 se repetiu na rodada anterior; no combate, só até a metade do máximo. Fica Desprevenido até o próximo turno.">RESPIRAR</button><div id="menu-respirar"></div>
                 <button id="btn-exaustao" class="btn-status-action" onclick="toggleExaustao()" title="Graus de Exaustão (I a III). Cada descanso cura até um Grau: Curto/Precário I · Normal II · Luxo III">EXAUSTÃO</button>
             </div>
             <div class="bar-bg">
@@ -11822,6 +11821,7 @@ body:not(.ficha-editando) #lembretes-box:not(.tem){ display:none !important; }
     var n = faseAtual();
     m.innerHTML = [1, 2, 3].map(function(i){ return '<button type="button" data-f="' + i + '" class="' + (i === n ? 'sel' : '') + '">' + FASES[i][0] + '<small>' + FASES[i][1] + '</small></button>'; }).join('')
       + (n ? '<button type="button" data-f="0" class="limpar">✕ Sem insanidade</button>' : '');
+    if (m.parentElement !== document.body) document.body.appendChild(m);   // fora de qualquer ancestral com transform/z-index
     m.classList.add('on', 'fixo');
     var bt = $('btn-choque').getBoundingClientRect(), vh = window.innerHeight, h = m.scrollHeight, w = m.offsetWidth;
     var baixo = vh - bt.bottom - 10, cima = bt.top - 10;
@@ -12568,47 +12568,6 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
 })();
 </script>
 
-<style>
-#btn-respirar{ position:absolute; left:0 !important; right:auto !important; width:auto !important; top:-2.5px; }
-#menu-respirar{ display:none; position:absolute; left:0; top:24px; z-index:60; background:var(--bg-paper); border:1px solid var(--op-ink); box-shadow:0 6px 18px rgba(0,0,0,.25); min-width:230px; padding:4px; }
-#menu-respirar.on{ display:block; }
-#menu-respirar button{ display:block; width:100%; text-align:left; background:transparent; border:none; border-bottom:1px dashed var(--card-border); padding:7px 8px; cursor:pointer; color:var(--op-ink); font:700 11px 'Inter',sans-serif; letter-spacing:.04em; }
-#menu-respirar button:last-of-type{ border-bottom:none; }
-#menu-respirar button small{ display:block; font:400 10px 'Inter',sans-serif; letter-spacing:0; opacity:.75; margin-top:2px; }
-#menu-respirar .resp-msg{ font:11px/1.4 'Courier Prime',monospace; padding:6px 8px; color:var(--op-ink); border-top:1px dashed var(--card-border); }
-body.view-only #btn-respirar{ display:none; }
-</style>
-<script id="recobrar-folego">
-(function(){
-  var RO = new URLSearchParams(location.search).get('view') === 'true';
-  var $ = function(i){ return document.getElementById(i); };
-  if (RO) { var b0 = $('btn-respirar'); if (b0) b0.style.display = 'none'; }
-  function num(id){ var e = $(id); var v = e ? parseInt(e.value) : 0; return isNaN(v) ? 0 : v; }
-  function fechar(){ var m = $('menu-respirar'); if (m) m.classList.remove('on'); }
-  window.abrirRespirar = function(ev){
-    if (ev) ev.stopPropagation();
-    var m = $('menu-respirar'); if (!m || RO) return;
-    if (m.classList.contains('on')) { fechar(); return; }
-    var mx = num('pe-max'), at = num('pe-atual'), teto = Math.floor(mx / 2);
-    m.innerHTML = '<button type="button" data-r="1">1ª rodada parado: +1 PF<small>Ação Completa · Desprevenido até o próximo turno</small></button>'
-      + '<div class="resp-msg"><b>Rodada seguida:</b> role 1d3 e some na barra de Fôlego.</div>'
-      + '<div class="resp-msg">' + (at >= teto ? 'Fôlego ' + at + '/' + mx + ': no combate só volta até a metade (' + teto + ').' : 'Teto no combate: ' + teto + ' PF (metade do máximo).') + '</div>';
-    m.classList.add('on');
-  };
-  document.addEventListener('click', function(ev){
-    var m = $('menu-respirar'); if (!m || !m.classList.contains('on')) return;
-    var b = ev.target.closest('#menu-respirar button[data-r]');
-    if (!b) { if (!ev.target.closest('#menu-respirar')) fechar(); return; }
-    ev.stopPropagation();
-    var mx = num('pe-max'), at = num('pe-atual'), teto = Math.floor(mx / 2);
-    var d = 1;
-    var ganho = Math.max(0, Math.min(d, teto - at));
-    if (ganho > 0 && typeof window.ajustar === 'function') window.ajustar('pe', ganho);
-    var msg = m.querySelector('.resp-msg:last-child');
-    if (msg) msg.innerHTML = (ganho > 0 ? '<b>+' + ganho + ' PF</b>' + (ganho < d ? ' (parou na metade: ' + teto + ')' : '') : 'Nada: já está na metade do máximo (' + teto + ').') + '<br>Desprevenido até o seu próximo turno.';
-  }, true);
-})();
-</script>
 <style>
 .vinc-selo{ margin-top:12px; padding:9px 10px; border:1px dashed var(--san-purple); color:var(--op-ink); font:12px/1.45 'Courier Prime',monospace; }
 .vinc-selo b.t{ display:block; font:900 10px 'Inter',sans-serif; letter-spacing:.12em; text-transform:uppercase; color:var(--san-purple); margin-bottom:4px; }
