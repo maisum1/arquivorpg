@@ -73,6 +73,19 @@
         .campo input, .campo textarea, .campo select { font: 14px 'Courier Prime', monospace; padding: 6px 8px; background: transparent; color: var(--op-ink); border: 1px solid var(--card-border); min-width: 0; width: 100%; }
         .campo textarea { min-height: 64px; resize: vertical; line-height: 1.4; }
         .campo select option { background: var(--bg-paper); color: var(--op-ink); }
+        .segs { display: flex; border: 1px solid var(--op-ink); width: max-content; max-width: 100%; }
+        .seg { font: 700 11px 'Inter', sans-serif; letter-spacing: .5px; padding: 8px 12px; background: transparent; border: none; border-right: 1px solid var(--op-ink); color: var(--op-ink); cursor: pointer; }
+        .seg:last-child { border-right: none; }
+        .seg.on { background: var(--op-ink); color: var(--bg-paper); }
+        .camps { margin-top: 8px; border: 1px solid var(--card-border); }
+        .camp + .camp { border-top: 1px solid var(--card-border); }
+        .camp-h { width: 100%; display: flex; align-items: center; gap: 10px; background: transparent; border: none; padding: 10px 12px; cursor: pointer; color: var(--op-ink); font: 700 13px 'Inter', sans-serif; text-align: left; }
+        .camp-h span:first-child { flex: 1 1 auto; min-width: 0; }
+        .camp-h .camp-st { font: 700 10px 'Inter', sans-serif; color: var(--ok); white-space: nowrap; }
+        .camp-h i { font-style: normal; color: var(--cor-geral); }
+        .camp.ab .camp-h { background: var(--card-hover); }
+        .camp-b { padding: 8px 12px 12px; }
+        .chip.apagado { opacity: .45; }
         .nota textarea { border-style: dashed; border-color: var(--accent-gold); }
         .quem { display: flex; flex-wrap: wrap; gap: 6px; }
         .quem .chip { text-transform: none; letter-spacing: .3px; font-size: 11px; }
@@ -153,9 +166,9 @@
     const TIPOS = {
         traco:          { nome: 'Traço',          col: 'habilidades', esqueleto: { nome: 'Novo Traço', tipoHab: 'traco', preRequisito: '', custoPf: '', custoPl: '', custoAdicional: '', descricao: '' } },
         talento:        { nome: 'Talento',        col: 'habilidades', esqueleto: { nome: 'Novo Talento', tipoHab: 'talento', preRequisito: '', custoPf: '', custoPl: '', custoAdicional: '', descricao: '' } },
-        especializacao: { nome: 'Especialização', col: 'poderes',     esqueleto: { nome: 'Nova Especialização', tipoPoder: 'especializacao', complexidade: '', elemento: 'Nenhum', custoPf: '', custoPl: '', custoAdicional: '', condicao: '', efeito: '', descricao: '' } },
-        vinculo:        { nome: 'Vínculo',        col: 'poderes',     esqueleto: { nome: 'Novo Vínculo', tipoPoder: 'vinculo', complexidade: '', elemento: 'Nenhum', custoPf: '', custoPl: '', custoAdicional: '', condicao: '', efeito: '', descricao: '' } },
-        anomalia:       { nome: 'Anomalia',       col: 'rituais',     esqueleto: { nome: 'Nova Anomalia', modalidade: 'ritual', complexidade: '', elemento: 'Nenhum', preRequisitos: '', tempoConjuracao: '', alcance: '', alvo: '', duracao: '', custoPe: '', custoSanidade: '', custoAdicional: '', efeito: '', descricao: '', simbolo: '' } },
+        especializacao: { nome: 'Especialização', col: 'poderes',     esqueleto: { nome: 'Nova Especialização', tipoPoder: 'especializacao', custoPf: '', custoPl: '', custoAdicional: '', descricao: '' } },
+        vinculo:        { nome: 'Vínculo',        col: 'poderes',     esqueleto: { nome: 'Novo Vínculo', tipoPoder: 'vinculo', complexidade: '', custoPf: '', custoPl: '', custoAdicional: '', condicao: '', efeito: '', descricao: '' } },
+        anomalia:       { nome: 'Anomalia',       col: 'rituais',     esqueleto: { nome: 'Nova Anomalia', modalidade: 'ritual', complexidade: '', preRequisitos: '', tempoConjuracao: '', alcance: '', alvo: '', duracao: '', custoPe: '', custoSanidade: '', resistencia: '', custoAdicional: '', descricao: '' } },
         item:           { nome: 'Item',           col: 'inventario',  esqueleto: { nome: 'Novo Item', categoria: 'Geral', pressao: 0, quantidade: 1, descricao: '' } },
         arma:           { nome: 'Arma',           col: 'ataques',     esqueleto: { nome: 'Nova Arma', dano: '1d6', tipo: 'Corte', alcance: 'Corpo a corpo', municao: '-', bonus: 0, pericia: 'Combate', atributo: 'FOR', pressao: 0, categoria: 'Corpo a Corpo', classificacao: 'Leve', efeito: '' } }
     };
@@ -272,15 +285,12 @@
             const e = ENTRADAS.find(x => x.id === card.dataset.id); if (!e) return;
             const n = card.querySelector('.cab .nome'); if (n) n.textContent = e.nome || (e.dados || {}).nome || 'Sem nome';
             const st = card.querySelector('.cab .st'); if (st) { st.textContent = statusTxt(e); st.classList.toggle('lib', liberado(e)); }
-            card.querySelectorAll('[data-lib]').forEach(b => {
-                const l = b.dataset.lib, v = b.dataset.v;
-                b.classList.toggle('on', l === 'todos' ? !!e.paraTodos : l === 'todas' ? !!e.todasCampanhas : (e[l === 'camp' ? 'campanhas' : 'personas'] || []).includes(v));
-            });
+            const q = card.querySelector('.quem-box'); if (q) q.innerHTML = quemHTML(e);
         });
     }
 
-    function campoHTML(id, k, v) {
-        const r = ROTULOS[k] || k, larga = LONGOS.includes(k) || k === 'nome' || k === 'simbolo';
+    function campoHTML(id, k, v, rotTipo) {
+        const r = rotTipo || ROTULOS[k] || k, larga = LONGOS.includes(k) || k === 'nome' || k === 'simbolo';
         let ctrl;
         if (SELECTS[k]) ctrl = `<select data-k="${k}">${SELECTS[k].map(([val, n]) => `<option value="${val}"${String(v) === val ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
         else if (LONGOS.includes(k)) ctrl = `<textarea data-k="${k}" rows="3">${esc(v)}</textarea>`;
@@ -288,30 +298,50 @@
         return `<label class="campo${larga ? ' larga' : ''}"><span>${esc(r)}</span>${ctrl}</label>`;
     }
 
+    // campos de cada tipo, como no card da ficha (o resto que estiver guardado não aparece, mas não se perde)
+    const CAMPOS = {
+        traco: ['nome', 'tipoHab', 'preRequisito', 'custoPf', 'custoPl', 'custoAdicional', 'descricao'],
+        talento: ['nome', 'tipoHab', 'preRequisito', 'custoPf', 'custoPl', 'custoAdicional', 'descricao'],
+        especializacao: ['nome', 'tipoPoder', 'custoPf', 'custoPl', 'custoAdicional', 'descricao'],
+        vinculo: ['nome', 'tipoPoder', 'complexidade', 'custoPf', 'custoPl', 'custoAdicional', 'condicao', 'efeito', 'descricao'],
+        anomalia: ['nome', 'modalidade', 'complexidade', 'preRequisitos', 'tempoConjuracao', 'alcance', 'alvo', 'duracao', 'custoPe', 'custoSanidade', 'resistencia', 'custoAdicional', 'descricao'],
+        item: ['nome', 'categoria', 'quantidade', 'pressao', 'descricao'],
+        arma: ['nome', 'categoria', 'classificacao', 'dano', 'tipo', 'alcance', 'municao', 'pericia', 'atributo', 'bonus', 'pressao', 'efeito']
+    };
+    const ROT_TIPO = { vinculo: { complexidade: 'Grau (custo-recompensa)' }, anomalia: { modalidade: 'Forma', custoPe: 'Custo de Fôlego (PF)', custoSanidade: 'Custo de Lucidez (PL)', tempoConjuracao: 'Tempo' } };
+    const ESCOLHENDO = new Set(), ABERTAS = new Set();
+    function modoDe(e) { if (e.paraTodos) return 'todos'; if ((e.campanhas || []).length || (e.personas || []).length || e.todasCampanhas || ESCOLHENDO.has(e.id)) return 'escolher'; return 'ninguem'; }
+    function quemHTML(e) {
+        const modo = modoDe(e), campsSet = new Set(e.campanhas || []), persSet = new Set(e.personas || []);
+        const seg = [['ninguem', '🔒 Ninguém'], ['todos', 'Todo mundo'], ['escolher', 'Escolher…']].map(([k, n]) => `<button type="button" class="seg${modo === k ? ' on' : ''}" data-modo="${k}">${n}</button>`).join('');
+        let corpo = '';
+        if (modo === 'escolher') {
+            if (!CAMPS.length) corpo = '<div class="dica">Você ainda não tem campanhas.</div>';
+            else corpo = '<div class="camps">' + CAMPS.map(c => {
+                const pers = PERSONAS.filter(p => p.camp === c.codigo), inteira = campsSet.has(c.codigo), n = pers.filter(p => persSet.has(p.id)).length;
+                const st = inteira ? 'campanha inteira' : n ? n + (n === 1 ? ' persona' : ' personas') : '';
+                const ab = ABERTAS.has(e.id + '|' + c.codigo);
+                return `<div class="camp${ab ? ' ab' : ''}${st ? ' tem' : ''}">
+                    <button type="button" class="camp-h" data-camp="${esc(c.codigo)}"><span>${esc(c.nome || c.codigo)}</span><span class="camp-st">${st}</span><i>${ab ? '▾' : '▸'}</i></button>
+                    ${ab ? `<div class="camp-b"><button type="button" class="chip${inteira ? ' on' : ''}" data-lib="camp" data-v="${esc(c.codigo)}">Campanha inteira</button>
+                        ${pers.length ? `<div class="dica">ou só:</div><div class="quem">${pers.map(p => `<button type="button" class="chip${persSet.has(p.id) ? ' on' : ''}${inteira ? ' apagado' : ''}" data-lib="pers" data-v="${esc(p.id)}">${esc(p.nome)}</button>`).join('')}</div>` : '<div class="dica">Sem personas nesta campanha.</div>'}</div>` : ''}
+                </div>`;
+            }).join('') + '</div>';
+        }
+        return `<div class="segs">${seg}</div>${corpo}`;
+    }
     function corpoHTML(e) {
-        const d = e.dados || {};
-        const chaves = Object.keys(d).filter(k => !INTERNOS.includes(k) && (d[k] === null || typeof d[k] !== 'object'));
-        chaves.sort((a, b) => { const ia = ORDEM.indexOf(a), ib = ORDEM.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
-        const nomeCamp = cod => { const c = CAMPS.find(c => c.codigo === cod); return c ? c.nome || cod : cod; };
-        const campsSet = new Set(e.campanhas || []), persSet = new Set(e.personas || []);
-        const porCamp = {}; PERSONAS.forEach(p => { (porCamp[p.camp] = porCamp[p.camp] || []).push(p); });
+        const d = e.dados || {}, tipo = tipoDe(e), rot = ROT_TIPO[tipo] || {};
+        const chaves = (CAMPOS[tipo] || Object.keys(d)).filter(k => !INTERNOS.includes(k));
         return `
             <div class="sec">Conteúdo (é isto que vai para a ficha)</div>
-            <div class="grade">${chaves.map(k => campoHTML(e.id, k, d[k])).join('')}</div>
+            <div class="grade">${chaves.map(k => campoHTML(e.id, k, d[k] == null ? '' : d[k], rot[k])).join('')}</div>
             <div class="sec">Nota do Mestre (nunca vai para a ficha)</div>
             <label class="campo nota larga"><textarea data-nota="1" rows="2" placeholder="Balanceamento, de onde veio a ideia, para quem pode servir…">${esc(e.notaMestre)}</textarea></label>
             <div class="sec">Quem vê no + LISTA</div>
-            <div class="quem">
-                <button class="chip${e.paraTodos ? ' on' : ''}" data-lib="todos">Todo mundo (todas as fichas do site)</button>
-                <button class="chip${e.todasCampanhas ? ' on' : ''}" data-lib="todas">Todas as minhas campanhas</button>
-                ${CAMPS.map(c => `<button class="chip${campsSet.has(c.codigo) ? ' on' : ''}" data-lib="camp" data-v="${esc(c.codigo)}">${esc(c.nome || c.codigo)}</button>`).join('')}
-            </div>
-            ${PERSONAS.length ? `<div class="dica">Ou só para personas específicas:</div>
-            ${Object.keys(porCamp).map(cod => `<div class="dica" style="margin-top:8px">${esc(nomeCamp(cod))}</div><div class="quem">${porCamp[cod].map(p => `<button class="chip${persSet.has(p.id) ? ' on' : ''}" data-lib="pers" data-v="${esc(p.id)}">${esc(p.nome)}</button>`).join('')}</div>`).join('')}` : '<div class="dica">Nenhuma persona nas suas campanhas ainda.</div>'}
+            <div class="quem-box">${quemHTML(e)}</div>
             <div class="acoes">
                 <button class="btn" data-acao="duplicar" type="button">Duplicar</button>
-                <select data-destino="1"><option value="">Copiar direto para a ficha de…</option>${PERSONAS.map(p => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('')}</select>
-                <button class="btn" data-acao="copiar" type="button">Copiar</button>
                 <button class="btn vermelho" data-acao="apagar" type="button">Apagar</button>
             </div>
             ${e.origem && e.origem.fichaNome ? `<div class="dica">Veio da ficha: ${esc(e.origem.fichaNome)}</div>` : ''}`;
@@ -333,6 +363,10 @@
         }).join('');
     }
 
+    function redesenharQuem(card, e) {
+        const q = card.querySelector('.quem-box'); if (q) q.innerHTML = quemHTML(e);
+        const st = card.querySelector('.cab .st'); if (st) { st.textContent = statusTxt(e); st.classList.toggle('lib', liberado(e)); }
+    }
     const timers = {};
     function marcarSalvo(card) { const s = card && card.querySelector('[data-salvo]'); if (s) { s.classList.add('on'); clearTimeout(s._t); s._t = setTimeout(() => s.classList.remove('on'), 1200); } }
     function editarCampo(ev) {
@@ -348,7 +382,7 @@
             e.dados = e.dados || {}; e.dados[k] = v;
             up = { ['dados.' + k]: v };
             if (k === 'nome') up.nome = v;
-            if (k === 'tipoHab' || k === 'tipoPoder') up.tipo = tipoDe(e);
+            if (k === 'tipoHab' || k === 'tipoPoder') { up.tipo = tipoDe(e); setTimeout(() => { ev.target.blur(); renderLista(); }, 0); }
         }
         up.atualizadoEm = Date.now();
         const chave = id + '|' + (k || 'nota');
@@ -360,6 +394,16 @@
         const card = ev.target.closest('.item'); if (!card) return;
         const id = card.dataset.id, e = ENTRADAS.find(x => x.id === id); if (!e) return;
         if (ev.target.closest('[data-abrir]')) { ABERTO = ABERTO === id ? null : id; renderLista(); return; }
+        const md = ev.target.closest('[data-modo]');
+        if (md) {
+            const m = md.dataset.modo; let up = null;
+            if (m === 'escolher') { ESCOLHENDO.add(id); if (e.paraTodos) up = { paraTodos: false }; }
+            else { ESCOLHENDO.delete(id); up = { paraTodos: m === 'todos', todasCampanhas: false, campanhas: [], personas: [] }; }
+            if (up) { Object.assign(e, up); up.atualizadoEm = Date.now(); db.collection('biblioteca').doc(id).update(up).catch(er => { console.error(er); toast('Não salvou. Verifique a conexão.'); }); }
+            redesenharQuem(card, e); return;
+        }
+        const cp = ev.target.closest('[data-camp]');
+        if (cp) { const k = id + '|' + cp.dataset.camp; ABERTAS.has(k) ? ABERTAS.delete(k) : ABERTAS.add(k); redesenharQuem(card, e); return; }
         const lib = ev.target.closest('[data-lib]');
         if (lib) {
             let up;
@@ -369,6 +413,7 @@
                 const campo = lib.dataset.lib === 'camp' ? 'campanhas' : 'personas', v = lib.dataset.v, arr = new Set(e[campo] || []);
                 arr.has(v) ? arr.delete(v) : arr.add(v); up = { [campo]: [...arr] };
             }
+            Object.assign(e, up); redesenharQuem(card, e);
             up.atualizadoEm = Date.now();
             try { await db.collection('biblioteca').doc(id).update(up); } catch (er) { console.error(er); toast('Não salvou. Verifique a conexão.'); }
             return;
@@ -381,12 +426,6 @@
         } else if (a === 'duplicar') {
             const novo = { tipo: tipoDe(e), col: e.col, nome: (e.nome || '') + ' (cópia)', dados: Object.assign({}, e.dados, { nome: (e.dados && e.dados.nome || e.nome || '') + ' (cópia)' }), notaMestre: e.notaMestre || '', dono: USER.uid, donoEmail: USER.email || '', paraTodos: false, todasCampanhas: false, campanhas: [], personas: [], criadoEm: Date.now(), atualizadoEm: Date.now() };
             const r = await db.collection('biblioteca').add(novo); ABERTO = r.id; toast('Duplicado (oculto).');
-        } else if (a === 'copiar') {
-            const fid = card.querySelector('[data-destino]').value; if (!fid) { toast('Escolha a persona primeiro.'); return; }
-            const p = PERSONAS.find(x => x.id === fid);
-            const d = Object.assign({}, e.dados, { concluido: true, bibId: id });
-            if (e.col === 'rituais' && d.primeiraExecucao === undefined) d.primeiraExecucao = true;
-            try { await db.collection('fichas').doc(fid).collection(e.col).add(d); toast(`Copiado para ${p ? p.nome : 'a ficha'}.`); } catch (er) { console.error(er); toast('Não foi possível copiar.'); }
         }
     }
 
