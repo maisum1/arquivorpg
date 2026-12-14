@@ -4516,6 +4516,7 @@
                     : '<p class="dica">Nada aqui.</p>')
                 + '</details>';
         });
+        h += htmlPrepFichas();
         return h;
     }
     noPainel('click', e => {
@@ -5309,7 +5310,7 @@
     const NOTAS = new Map(); let notasUnsub = null;
     const BAL = { k: null, aberto: false, edit: false, aud: undefined, rec: null };
     const AUDS = new Map(); const PLAYER = new Audio(); let tocando = null;
-    const chaveNota = t => t.ficha ? String(t.ficha).replace(':', '_') : 'tk_' + t.id;
+    const chaveNota = t => t.ficha ? String(t.ficha).replace(':', '_') : t.prep ? 'prep_' + t.prep : 'tk_' + t.id;
     function ouvirNotas() {
         if (notasUnsub || !EH_MESTRE || !CODIGO) return;
         notasUnsub = rVtt().collection('notasMestre').onSnapshot(s => { NOTAS.clear(); s.forEach(d => NOTAS.set(d.id, d.data())); if (BAL.aberto && !BAL.edit) pintarBalao(); }, e => console.warn('notas', e));
@@ -5350,12 +5351,16 @@
 #nota-bal .nb-aud button:hover{border-color:var(--op-ink)}
 #nota-bal .nb-aud button.rec{border-color:var(--op-red,#9e0b0f);color:var(--op-red,#9e0b0f);animation:nb-pisca 1s infinite}
 #nota-bal .nb-aud small{font:11px 'Courier Prime',monospace;color:var(--cor-geral)}
+#nota-bal .nb-prep{font:12.5px/1.4 'Courier Prime',monospace;white-space:pre-wrap;max-height:28vh;overflow:auto;margin-top:6px;padding-top:6px;border-top:1px dotted var(--card-border)}
+#nota-bal .nb-prep:empty{display:none}
+#nota-bal .nb-prep b{display:block;font:900 8.5px 'Inter',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--cor-geral);margin-bottom:2px}
+#nota-bal.edit .nb-prep{display:none}
 @keyframes nb-pisca{50%{opacity:.55}}
 @keyframes nb-in{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}`;
         document.head.appendChild(st);
         const btn = document.createElement('button'); btn.id = 'nota-btn'; btn.type = 'button'; btn.title = 'Nota rápida deste NPC (só você vê)'; btn.textContent = '💬';
         const bal = document.createElement('div'); bal.id = 'nota-bal';
-        bal.innerHTML = '<div class="nb-nome"><span></span><i>só você vê</i></div><div class="nb-txt"></div><textarea placeholder="Voz, jeito de falar, quem é, o que quer…"></textarea><div class="nb-aud"></div><input type="file" accept="audio/*" hidden><div class="nb-bts"><button type="button" data-nb="editar">✎ Editar</button><button type="button" data-nb="ficha">📄 Ficha</button><button type="button" data-nb="fechar">✕</button></div>';
+        bal.innerHTML = '<div class="nb-nome"><span></span><i>só você vê</i></div><div class="nb-txt"></div><div class="nb-prep"></div><textarea placeholder="Voz, jeito de falar, quem é, o que quer…"></textarea><div class="nb-aud"></div><input type="file" accept="audio/*" hidden><div class="nb-bts"><button type="button" data-nb="editar">✎ Editar</button><button type="button" data-nb="ficha">📄 Ficha</button><button type="button" data-nb="fechar">✕</button></div>';
         document.body.append(btn, bal);
         ['pointerdown', 'wheel', 'contextmenu'].forEach(ev => { btn.addEventListener(ev, e => e.stopPropagation()); bal.addEventListener(ev, e => e.stopPropagation()); });
         btn.onclick = () => { BAL.aberto = !BAL.aberto; BAL.edit = false; if (BAL.aberto) pintarBalao(); };
@@ -5376,7 +5381,9 @@
         const t = BAL.k ? itemDe(BAL.k) : null; if (!t) return;
         const n = NOTAS.get(chaveNota(t)), txt = (n && n.txt) || '';
         nb.bal.querySelector('.nb-nome span').textContent = nomeTk(t);
-        const el = nb.bal.querySelector('.nb-txt'); el.textContent = txt || 'Sem nota ainda. Toque em ✎ para escrever a voz, o jeito e quem ele é.'; el.classList.toggle('nb-vazio', !txt); el.style.display = (!txt && !BAL.edit && temAud(t)) ? 'none' : '';
+        const el = nb.bal.querySelector('.nb-txt'); el.textContent = txt || 'Sem nota ainda. Toque em ✎ para escrever a voz, o jeito e quem ele é.'; el.classList.toggle('nb-vazio', !txt); const pn = prepDe(t), pe = nb.bal.querySelector('.nb-prep'); pe.innerHTML = pn && pn.text ? '<b>da Preparação</b>' + esc(pn.text) : '';
+        if (!txt && pn && pn.text) el.textContent = 'Toque em ✎ para anotar a voz e o jeito.';
+        el.style.display = (!txt && !BAL.edit && (temAud(t) || (pn && pn.text))) ? 'none' : '';
         nb.bal.classList.toggle('edit', BAL.edit);
         nb.bal.querySelector('[data-nb="editar"]').textContent = BAL.edit ? '✔ Salvar' : '✎ Editar';
         nb.bal.querySelector('[data-nb="ficha"]').style.display = t.ficha ? '' : 'none';
@@ -5473,6 +5480,76 @@
         nb.bal.style.left = Math.round(Math.max(8, Math.min(innerWidth - bw - 8, cx - bw / 2))) + 'px';
         nb.bal.style.top = Math.round(embaixo ? r.y + r.h + 16 : r.y - bh - 16) + 'px';
     })();
+
+    // ======================================================================
+    // PREPARAÇÃO → VTT: os personagens das caixas da Preparação desta campanha
+    // viram tokens, e o balão do token mostra o que a caixa diz (só o Mestre)
+    // ======================================================================
+    var PREP = { nodes: [], porId: new Map(), unsub: null, ok: false };
+    function normNome(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+    async function ungzPrep(d) {
+        if (!d || !d.z) return d || {};
+        const bin = atob(d.b), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+        return JSON.parse(await new Response(new Blob([a]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+    }
+    function ouvirPrep() {
+        if (PREP.unsub || !EH_MESTRE || !USER || !CODIGO) return;
+        PREP.unsub = db.collection('prep').doc(USER.uid).onSnapshot(async s => {
+            try {
+                const d = s.exists ? await ungzPrep(s.data().data) : {};
+                const p = Object.values(d.projects || {}).find(x => x && x.camp === CODIGO);
+                PREP.nodes = p ? (p.nodes || []).filter(n => n.type === 'personagem' && String(n.title || '').trim()) : [];
+                PREP.porId = new Map(PREP.nodes.map(n => [n.id, n])); PREP.ok = !!p;
+                if (ABA === 'fichas') renderPainel();
+            } catch (e) { console.warn('prep', e); }
+        }, e => console.warn('prep', e));
+    }
+    setInterval(ouvirPrep, 1500);
+    function prepDe(t) {
+        if (!t || !PREP.nodes.length) return null;
+        if (t.prep && PREP.porId.has(t.prep)) return PREP.porId.get(t.prep);
+        const n = normNome(nomeTk(t)), n2 = normNome(t.nome);
+        return PREP.nodes.find(x => { const k = normNome(x.title); return k === n || k === n2; }) || null;
+    }
+    function fichaPorNome(nome) {
+        const k = normNome(nome);
+        for (const [id, a] of AMEACAS) if (normNome(a.nome) === k) return 'ameacas:' + id;
+        for (const [id, f] of FICHAS) if (normNome(f.nome) === k) return 'fichas:' + id;
+        return '';
+    }
+    function tokenDaCaixa(id) { for (const t of TOK.values()) { const n = prepDe(t); if (n && n.id === id) return t; } return null; }
+    function htmlPrepFichas() {
+        ouvirPrep();
+        if (!EH_MESTRE || !PREP.ok) return '';
+        const lista = [...PREP.nodes].sort((a, b) => String(a.title).localeCompare(String(b.title), 'pt'));
+        const naCena = new Map(lista.map(n => [n.id, CENA_ID ? tokenDaCaixa(n.id) : null]));
+        const falta = lista.filter(n => !naCena.get(n.id));
+        let h = `<details class="fichas-sec" data-secf="prep" ${SEC_FICHAS.has('prep') ? 'open' : ''}><summary>🗂 Preparação<small>personagens das suas caixas</small><span class="cnt">${lista.length}</span></summary>`;
+        if (!lista.length) return h + '<p class="dica">Nenhuma caixa de personagem na Preparação desta campanha.</p></details>';
+        if (CENA_ID && falta.length) h += `<div class="linha" style="margin:6px 0"><button type="button" class="btn mini" data-preptodos="1" title="Ficam ocultos (só você vê) até você revelar">＋♟ Pôr os ${falta.length} que faltam nesta cena (ocultos)</button></div>`;
+        h += lista.map(n => {
+            const t = naCena.get(n.id), fic = fichaPorNome(n.title);
+            return `<div class="ficha-it" ${t ? `data-acao="foco-tk" data-id="${esc(t.id)}"` : (fic ? `data-abrirficha="${esc(fic)}"` : '')} title="${esc(n.text || '')}"><span class="av" style="background:#555">${esc((n.title.trim()[0] || '?').toUpperCase())}</span><span class="nm">${esc(n.title)}<small>${t ? 'na cena' : ''}${fic ? (t ? ' · ' : '') + '📄 tem ficha' : ''}</small></span>${t ? '<small style="opacity:.7">✓</small>' : (CENA_ID ? `<button type="button" class="btn mini" data-preptk="${esc(n.id)}" title="Pôr no mapa">＋♟</button>` : '')}</div>`;
+        }).join('');
+        return h + '</details>';
+    }
+    async function criarDePrep(ids, oculto) {
+        if (!CENA_ID) return;
+        const ops = ids.map((id, i) => {
+            const n = PREP.porId.get(id); if (!n || tokenDaCaixa(id)) return null;
+            const p = posNova(i), nome = String(n.title).trim(), ref = fichaPorNome(nome), f = ref ? infoFicha(ref) : null;
+            const d = { nome, ini: (nome[0] || '?').toUpperCase(), img: f && f.raw && f.raw.portrait ? { tipo: 'retrato' } : null, forma: 'circulo', metros: 1.5, cor: CORES[(TOK.size + i) % CORES.length], dono: '', prep: id, barra: false, oculto: !!oculto, x: p.x, y: p.y, ts: Date.now() };
+            if (ref) d.ficha = ref;
+            return opCriar(rToks(CENA_ID).doc(), d);
+        }).filter(Boolean);
+        if (!ops.length) { toast('Já estão todos nesta cena.'); return; }
+        if (await salvarOps(ops, 'Não foi possível criar os tokens.')) toast(`${ops.length} token(s) da Preparação criado(s)${oculto ? ', ocultos' : ''}. Toque no token e em 💬 para ver a caixa.`);
+        setTimeout(() => renderPainel(), 400);
+    }
+    noPainel('click', e => {
+        const um = e.target.closest('[data-preptk]'); if (um) { e.stopPropagation(); criarDePrep([um.dataset.preptk], CAM_ATIVA === 'mestre'); return; }
+        const todos = e.target.closest('[data-preptodos]'); if (todos) { e.stopPropagation(); if (confirm('Criar os tokens que faltam nesta cena, ocultos (só você vê)?')) criarDePrep(PREP.nodes.map(n => n.id), true); }
+    }, true);
 
 })();
 </script>
