@@ -2867,7 +2867,7 @@
         const t = k ? itemDe(k) : null, [x, v] = a.split(':');
         if (a === 'ping') ping(p, false);
         else if (a === 'foco') { ping(p, true); toast('🎯 Todos foram levados para o ping.', 1800); }
-        else if (a === 'ficha' && t) abrirFicha(t.ficha);
+        else if (a === 'ficha' && t) abrirFichaMesa(t.ficha);
         else if (a === 'editar' && t) abrirEditorTk(t.id);
         else if (a === 'editar-luz' && t) editarLuz(t.id);
         else if (a === 'zoom' && k) zoomItem(k);
@@ -3076,7 +3076,7 @@
                 if (DRAG) soltarArrasto();
                 else if (duplo(sx, sy)) {
                     const it = itemDe(A.k);
-                    if (A.k[0] === 'm' && EH_MESTRE) abrirEditorTk(A.k.slice(2));
+                    if (A.k[0] === 'm' && EH_MESTRE) { if (it && it.ficha) abrirFichaMesa(it.ficha); else abrirEditorTk(A.k.slice(2)); }
                     else if (it && it.tipo === 'desenho' && it.forma === 'texto') { const t = prompt('Texto:', it.texto || ''); if (t !== null && t.trim()) salvarOps([opMudar(refDe(A.k), it, { texto: t.trim() })]); }
                     else if (it && it.tipo === 'luz') editarLuz(A.k.slice(2));
                 }
@@ -5303,6 +5303,177 @@
     aplicarTema(localStorage.getItem('temaFichaAmeaca') === 'escuro');
     // dicas instantâneas ao passar o mouse (no lugar do "title", que demora a aparecer)
     document.querySelectorAll('.vtt-top [title], .ferr [title], #b-lado').forEach(el => dica(el, el.title));
+    // ======================================================================
+    // NOTA RÁPIDA DO NPC (balão, só o Mestre) + abrir a ficha na Mesa já aberta
+    // ======================================================================
+    const NOTAS = new Map(); let notasUnsub = null;
+    const BAL = { k: null, aberto: false, edit: false, aud: undefined, rec: null };
+    const AUDS = new Map(); const PLAYER = new Audio(); let tocando = null;
+    const chaveNota = t => t.ficha ? String(t.ficha).replace(':', '_') : 'tk_' + t.id;
+    function ouvirNotas() {
+        if (notasUnsub || !EH_MESTRE || !CODIGO) return;
+        notasUnsub = rVtt().collection('notasMestre').onSnapshot(s => { NOTAS.clear(); s.forEach(d => NOTAS.set(d.id, d.data())); if (BAL.aberto && !BAL.edit) pintarBalao(); }, e => console.warn('notas', e));
+    }
+    // abre a ficha num painel da Mesa (se ela estiver aberta em outra janela/monitor); senão, numa janela própria
+    const CANAL_MESA = (() => { try { return new BroadcastChannel('arquivo-mesa-' + CODIGO); } catch (e) { return null; } })();
+    function abrirFichaMesa(ref) {
+        if (!ref) return;
+        if (!CANAL_MESA) { abrirFicha(ref); return; }
+        const nonce = Math.random().toString(36).slice(2);
+        let ok = false;
+        const ouvir = e => { if (e.data && e.data.tipo === 'ok' && e.data.nonce === nonce) ok = true; };
+        CANAL_MESA.addEventListener('message', ouvir);
+        CANAL_MESA.postMessage({ tipo: 'abrir', ref, nonce });
+        setTimeout(() => { CANAL_MESA.removeEventListener('message', ouvir); if (ok) toast('📄 Aberta na Mesa.', 1500); else abrirFicha(ref); }, 450);
+    }
+    const nb = (() => {
+        const st = document.createElement('style');
+        st.textContent = `
+#nota-btn{position:fixed;z-index:45;display:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--card-border);background:var(--bg-paper);color:var(--op-ink);font-size:14px;line-height:26px;text-align:center;padding:0;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#nota-btn:hover,#nota-btn.on{border-color:var(--op-ink)}
+#nota-bal{position:fixed;z-index:46;display:none;width:min(280px,80vw);background:var(--bg-paper);color:var(--op-ink);border:1px solid var(--op-ink);border-radius:14px;padding:10px 12px 8px;box-shadow:0 8px 24px rgba(0,0,0,.4);transform-origin:50% 100%;animation:nb-in .16s ease-out}
+#nota-bal::after{content:"";position:absolute;left:50%;bottom:-9px;width:16px;height:16px;margin-left:-8px;background:var(--bg-paper);border-right:1px solid var(--op-ink);border-bottom:1px solid var(--op-ink);transform:rotate(45deg)}
+#nota-bal.baixo{transform-origin:50% 0}
+#nota-bal.baixo::after{bottom:auto;top:-9px;transform:rotate(225deg)}
+#nota-bal .nb-nome{font:900 9px 'Inter',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--cor-geral);margin-bottom:4px;display:flex;align-items:center;gap:6px}
+#nota-bal .nb-nome i{font-style:normal;margin-left:auto;font-weight:700;letter-spacing:.06em;opacity:.8}
+#nota-bal .nb-txt{font:italic 14px/1.4 'Crimson Text',Georgia,serif;white-space:pre-wrap;max-height:40vh;overflow:auto}
+#nota-bal .nb-txt.nb-vazio{font:12px 'Courier Prime',monospace;color:var(--cor-geral)}
+#nota-bal textarea{display:none;width:100%;min-height:90px;resize:vertical;background:transparent;color:var(--op-ink);border:1px dashed var(--card-border);font:14px/1.4 'Crimson Text',Georgia,serif;padding:6px}
+#nota-bal.edit .nb-txt{display:none} #nota-bal.edit textarea{display:block}
+#nota-bal .nb-bts{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
+#nota-bal .nb-bts button{background:transparent;border:1px solid var(--card-border);color:var(--op-ink);font:700 10px 'Inter',sans-serif;letter-spacing:.06em;padding:4px 8px;border-radius:6px;cursor:pointer}
+#nota-bal .nb-bts button:hover{border-color:var(--op-ink)}
+#nota-bal .nb-aud{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
+#nota-bal .nb-aud:empty{display:none}
+#nota-bal .nb-aud button{background:transparent;border:1px solid var(--card-border);color:var(--op-ink);font:700 10px 'Inter',sans-serif;letter-spacing:.06em;padding:4px 9px;border-radius:999px;cursor:pointer}
+#nota-bal .nb-aud button:hover{border-color:var(--op-ink)}
+#nota-bal .nb-aud button.rec{border-color:var(--op-red,#9e0b0f);color:var(--op-red,#9e0b0f);animation:nb-pisca 1s infinite}
+#nota-bal .nb-aud small{font:11px 'Courier Prime',monospace;color:var(--cor-geral)}
+@keyframes nb-pisca{50%{opacity:.55}}
+@keyframes nb-in{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}`;
+        document.head.appendChild(st);
+        const btn = document.createElement('button'); btn.id = 'nota-btn'; btn.type = 'button'; btn.title = 'Nota rápida deste NPC (só você vê)'; btn.textContent = '💬';
+        const bal = document.createElement('div'); bal.id = 'nota-bal';
+        bal.innerHTML = '<div class="nb-nome"><span></span><i>só você vê</i></div><div class="nb-txt"></div><textarea placeholder="Voz, jeito de falar, quem é, o que quer…"></textarea><div class="nb-aud"></div><input type="file" accept="audio/*" hidden><div class="nb-bts"><button type="button" data-nb="editar">✎ Editar</button><button type="button" data-nb="ficha">📄 Ficha</button><button type="button" data-nb="fechar">✕</button></div>';
+        document.body.append(btn, bal);
+        ['pointerdown', 'wheel', 'contextmenu'].forEach(ev => { btn.addEventListener(ev, e => e.stopPropagation()); bal.addEventListener(ev, e => e.stopPropagation()); });
+        btn.onclick = () => { BAL.aberto = !BAL.aberto; BAL.edit = false; if (BAL.aberto) pintarBalao(); };
+        bal.addEventListener('click', e => {
+            const b = e.target.closest('[data-nb]'); if (!b) return;
+            const t = BAL.k ? itemDe(BAL.k) : null; if (!t) return;
+            if (b.dataset.nb === 'fechar') { if (BAL.edit) salvarNota(t); pararTudo(); BAL.aberto = false; BAL.edit = false; }
+            else if (b.dataset.nb === 'ficha') abrirFichaMesa(t.ficha);
+            else if (b.dataset.nb === 'editar') { if (BAL.edit) { salvarNota(t); BAL.edit = false; } else { BAL.edit = true; BAL.aud = undefined; } pintarBalao(); if (BAL.edit) setTimeout(() => bal.querySelector('textarea').focus(), 0); }
+        });
+        bal.querySelector('.nb-aud').addEventListener('click', e => { const b = e.target.closest('[data-au]'); if (!b) return; const t = BAL.k ? itemDe(BAL.k) : null; if (t) acaoAudio(b.dataset.au, t); });
+        bal.querySelector('input[type=file]').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) carregarArquivoAudio(f); });
+        bal.querySelector('textarea').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { BAL.edit = false; pintarBalao(); } });
+        return { btn, bal };
+    })();
+    function nomeTk(t) { try { if (t.ficha) { const [, id] = String(t.ficha).split(':'); const f = (typeof FICHAS !== 'undefined' && FICHAS.get(id)) || (typeof AMEACAS !== 'undefined' && AMEACAS.get && AMEACAS.get(id)); if (f && f.nome) return f.nome; } } catch (e) {} return t.nome || 'Token'; }
+    function pintarBalao() {
+        const t = BAL.k ? itemDe(BAL.k) : null; if (!t) return;
+        const n = NOTAS.get(chaveNota(t)), txt = (n && n.txt) || '';
+        nb.bal.querySelector('.nb-nome span').textContent = nomeTk(t);
+        const el = nb.bal.querySelector('.nb-txt'); el.textContent = txt || 'Sem nota ainda. Toque em ✎ para escrever a voz, o jeito e quem ele é.'; el.classList.toggle('nb-vazio', !txt); el.style.display = (!txt && !BAL.edit && temAud(t)) ? 'none' : '';
+        nb.bal.classList.toggle('edit', BAL.edit);
+        nb.bal.querySelector('[data-nb="editar"]').textContent = BAL.edit ? '✔ Salvar' : '✎ Editar';
+        nb.bal.querySelector('[data-nb="ficha"]').style.display = t.ficha ? '' : 'none';
+        if (BAL.edit) nb.bal.querySelector('textarea').value = txt;
+        pintarAud(t);
+    }
+    // ---------- áudio opcional da voz (só o Mestre ouve) ----------
+    const MAX_SEG = 90;
+    const temAud = t => { if (BAL.edit && BAL.aud !== undefined) return !!BAL.aud; const n = NOTAS.get(chaveNota(t)); return !!(n && n.aud); };
+    function pintarAud(t) {
+        const box = nb.bal.querySelector('.nb-aud'), tem = temAud(t), toc = tocando === chaveNota(t) && !PLAYER.paused;
+        const ouvir = tem ? `<button type="button" data-au="ouvir">${toc ? '■ Parar' : '▶ Ouvir a voz'}</button>` : '';
+        if (!BAL.edit) { box.innerHTML = ouvir; return; }
+        if (BAL.rec) { box.innerHTML = `<button type="button" class="rec" data-au="parar">■ Parar gravação</button><small class="nb-tempo">0:00 / 1:30</small>`; return; }
+        box.innerHTML = ouvir + `<button type="button" data-au="gravar">🎙 ${tem ? 'Regravar' : 'Gravar voz'}</button><button type="button" data-au="arquivo">📁 Arquivo</button>` + (tem ? `<button type="button" data-au="tirar">🗑 Tirar</button>` : '') + (BAL.aud ? '<small>novo — salve com ✔</small>' : '');
+    }
+    async function dadosAud(t) {
+        if (BAL.edit && BAL.aud) return BAL.aud.d;
+        const k = chaveNota(t); if (AUDS.has(k)) return AUDS.get(k);
+        const s = await rVtt().collection('notasAudio').doc(k).get(); const d = s.exists ? s.data().d : null; if (d) AUDS.set(k, d); return d;
+    }
+    function pararTudo() { try { PLAYER.pause(); } catch (e) {} tocando = null; if (BAL.rec) { BAL.rec.__descartar = true; try { BAL.rec.stop(); } catch (e) {} } }
+    PLAYER.onended = PLAYER.onpause = () => { tocando = null; if (BAL.aberto) { const t = BAL.k && itemDe(BAL.k); if (t) pintarAud(t); } };
+    const tipoGrav = () => ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/webm'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+    const lerURL = b => new Promise((ok, er) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = er; r.readAsDataURL(b); });
+    function gravarDe(stream, aoFim, maxSeg) {
+        const mime = tipoGrav(), rec = new MediaRecorder(stream, Object.assign({ audioBitsPerSecond: 24000 }, mime ? { mimeType: mime } : {})), pedacos = [];
+        rec.ondataavailable = e => { if (e.data && e.data.size) pedacos.push(e.data); };
+        rec.onstop = async () => { stream.getTracks().forEach(x => x.stop()); clearInterval(rec.__iv); if (rec.__descartar) return; aoFim(await lerURL(new Blob(pedacos, { type: rec.mimeType || mime || 'audio/webm' }))); };
+        rec.start(500); const t0 = Date.now();
+        rec.__iv = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000), el = nb.bal.querySelector('.nb-tempo'); if (el) el.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' / 1:30'; if (s >= maxSeg && rec.state === 'recording') rec.stop(); }, 250);
+        return rec;
+    }
+    function aceitarAudio(d) {
+        if (d.length > 950000) { toast('Áudio grande demais. Tente um trecho menor (até 1:30).'); return; }
+        BAL.aud = { d }; BAL.rec = null; const t = BAL.k && itemDe(BAL.k); if (t) pintarAud(t);
+    }
+    async function acaoAudio(a, t) {
+        if (a === 'ouvir') {
+            if (tocando === chaveNota(t) && !PLAYER.paused) { PLAYER.pause(); return; }
+            const d = await dadosAud(t); if (!d) { toast('Áudio não encontrado.'); return; }
+            PLAYER.src = d; tocando = chaveNota(t); PLAYER.play().catch(() => toast('Não foi possível tocar este áudio.')); pintarAud(t); return;
+        }
+        if (a === 'tirar') { pararTudo(); BAL.aud = null; pintarAud(t); return; }
+        if (a === 'arquivo') { nb.bal.querySelector('input[type=file]').click(); return; }
+        if (a === 'parar') { if (BAL.rec) BAL.rec.stop(); return; }
+        if (a === 'gravar') {
+            if (!navigator.mediaDevices || !window.MediaRecorder) { toast('Este navegador não grava áudio. Use 📁 Arquivo.'); return; }
+            pararTudo();
+            try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); BAL.rec = gravarDe(st, aceitarAudio, MAX_SEG); pintarAud(t); }
+            catch (e) { toast('Sem acesso ao microfone.'); }
+        }
+    }
+    // arquivo pequeno entra direto; grande é recomprimido (voz, mono, leve) — leva o tempo do próprio áudio
+    async function carregarArquivoAudio(f) {
+        if (f.size <= 700000) { aceitarAudio(await lerURL(f)); return; }
+        if (!window.MediaRecorder || !(window.AudioContext || window.webkitAudioContext)) { toast('Arquivo grande demais (máx. ~700 KB).'); return; }
+        let ctx;
+        try {
+            ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const buf = await ctx.decodeAudioData(await f.arrayBuffer());
+            if (buf.duration > MAX_SEG + 1) { toast('Áudio longo demais (máx. 1:30). Corte um trecho.'); ctx.close(); return; }
+            toast('Comprimindo o áudio… (' + Math.ceil(buf.duration) + 's)', Math.ceil(buf.duration) * 1000 + 800);
+            const src = ctx.createBufferSource(), dest = ctx.createMediaStreamDestination(); src.buffer = buf; src.connect(dest);
+            const rec = gravarDe(dest.stream, d => { ctx.close(); aceitarAudio(d); }, MAX_SEG + 2);
+            src.onended = () => setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, 200); src.start();
+        } catch (e) { console.warn(e); try { ctx && ctx.close(); } catch (_) {} toast('Não consegui ler esse arquivo de áudio.'); }
+    }
+    function salvarNota(t) {
+        const v = nb.bal.querySelector('textarea').value.trim(), k = chaveNota(t);
+        const ant = NOTAS.get(k), aud = BAL.aud === undefined ? !!(ant && ant.aud) : !!BAL.aud, mudouAud = BAL.aud;
+        if (BAL.rec) { BAL.rec.__descartar = true; try { BAL.rec.stop(); } catch (e) {} BAL.rec = null; }
+        BAL.aud = undefined;
+        NOTAS.set(k, { txt: v, aud });
+        const col = rVtt().collection('notasAudio').doc(k);
+        const pAud = mudouAud === undefined ? Promise.resolve() : mudouAud ? col.set({ d: mudouAud.d, t: Date.now() }).then(() => AUDS.set(k, mudouAud.d)) : col.delete().then(() => AUDS.delete(k));
+        pAud.then(() => rVtt().collection('notasMestre').doc(k).set({ txt: v, nome: nomeTk(t), aud, t: Date.now() })).catch(e => { console.warn(e); toast('Não foi possível salvar a nota.'); });
+    }
+    (function tick() {
+        requestAnimationFrame(tick);
+        const ok = EH_MESTRE && !VER_JOG && !CAMERA && SEL.size === 1;
+        const k = ok ? [...SEL][0] : null, t = k && k[0] === 'm' ? itemDe(k) : null;
+        if (!t) { if (BAL.edit && BAL.k && itemDe(BAL.k)) salvarNota(itemDe(BAL.k)); nb.btn.style.display = 'none'; nb.bal.style.display = 'none'; BAL.k = null; BAL.aberto = false; BAL.edit = false; return; }
+        ouvirNotas();
+        if (BAL.k !== k) { BAL.k = k; BAL.aberto = false; BAL.edit = false; }
+        const r = retItem(k); if (!r) return;
+        nb.btn.style.display = 'block'; nb.btn.classList.toggle('on', BAL.aberto);
+        nb.btn.style.left = Math.round(r.x + r.w - 10) + 'px'; nb.btn.style.top = Math.round(r.y - 18) + 'px';
+        if (!BAL.aberto) { nb.bal.style.display = 'none'; return; }
+        if (nb.bal.style.display !== 'block') { nb.bal.style.display = 'block'; pintarBalao(); }
+        const bw = nb.bal.offsetWidth, bh = nb.bal.offsetHeight, cx = r.x + r.w / 2;
+        const embaixo = r.y - bh - 18 < 70;
+        nb.bal.classList.toggle('baixo', embaixo);
+        nb.bal.style.left = Math.round(Math.max(8, Math.min(innerWidth - bw - 8, cx - bw / 2))) + 'px';
+        nb.bal.style.top = Math.round(embaixo ? r.y + r.h + 16 : r.y - bh - 16) + 'px';
+    })();
+
 })();
 </script>
 </body>
