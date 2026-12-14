@@ -12745,30 +12745,41 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
     // ---------- + LISTA ----------
     const fontes = {};   // nome da consulta -> [{id, ...}]
     const unsubs = [];
+    // "Todo mundo" entra misturado na lista normal (em ordem alfabética); o liberado só para esta persona/campanha
+    // fica num grupo "Liberado para você"; o que está oculto (só o Mestre vê) fica em "Biblioteca (oculto)"
     function aplicar() {
         if (typeof templatesTracos === 'undefined') return;
         const D = dicts(), mapa = new Map();
         Object.values(fontes).forEach(arr => arr.forEach(e => mapa.set(e.id, e)));
-        const libPara = e => !!(e.__lib);
         Object.keys(SELS).forEach(col => {
             const dict = D[col]; if (!dict) return;
             Object.keys(dict).filter(k => k.startsWith('bib_')).forEach(k => delete dict[k]);
             const sel = document.getElementById(SELS[col]); if (!sel) return;
-            const og0 = sel.querySelector('optgroup[data-bib]'); if (og0) og0.remove();
+            sel.querySelectorAll('optgroup[data-bib], option[data-bib]').forEach(o => o.remove());
             const lista = [...mapa.values()].filter(e => e.col === col && e.dados).sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || '')));
             if (!lista.length) return;
-            const og = document.createElement('optgroup'); og.label = '📚 Biblioteca'; og.dataset.bib = '1';
-            lista.forEach(e => {
+            const opcao = e => {
                 const k = 'bib_' + e.id;
                 dict[k] = Object.assign({}, e.dados, { bibId: e.id });
-                const o = document.createElement('option'); o.value = k;
-                o.text = (libPara(e) ? '' : '🔒 ') + (e.dados.nome || e.nome || 'Sem nome');
+                const o = document.createElement('option'); o.value = k; o.dataset.bib = '1';
+                o.text = e.dados.nome || e.nome || 'Sem nome';
                 if (e.dados.categoria) o.dataset.categoria = e.dados.categoria;
                 if (e.dados.classificacao) o.dataset.classificacao = e.dados.classificacao;
                 if (e.dados.alcance) o.dataset.alcance = e.dados.alcance;
-                og.appendChild(o);
-            });
-            sel.appendChild(og);
+                return o;
+            };
+            const grupo = (rot, arr) => { if (!arr.length) return; const og = document.createElement('optgroup'); og.label = rot; og.dataset.bib = '1'; arr.forEach(e => og.appendChild(opcao(e))); sel.appendChild(og); };
+            // 1) todo mundo: no meio das opções normais
+            const todos = lista.filter(e => e.paraTodos);
+            if (todos.length) {
+                todos.forEach(e => sel.appendChild(opcao(e)));
+                const ops = [...sel.children].filter(x => x.tagName === 'OPTION' && x.value).sort((x, y) => String(x.text).localeCompare(String(y.text), 'pt'));
+                const og1 = sel.querySelector('optgroup');
+                ops.forEach(o => og1 ? sel.insertBefore(o, og1) : sel.appendChild(o));   // tudo em ordem alfabética, como uma lista só
+            }
+            // 2) liberado só para esta persona/campanha  3) oculto (só o Mestre)
+            grupo('✦ Liberado para você', lista.filter(e => !e.paraTodos && e.__lib));
+            grupo('🔒 Biblioteca (oculto)', lista.filter(e => !e.paraTodos && !e.__lib));
         });
     }
     function ouvir(nome, q, marcarLib) {
