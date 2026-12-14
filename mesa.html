@@ -412,6 +412,7 @@
         <button type="button" class="mt-btn" id="btn-elenco" title="Recolher/mostrar a coluna do elenco para dar mais espaço às fichas">◧ Elenco</button>
         <button type="button" class="mt-btn" id="btn-consulta" title="Consulta rápida das regras do livro">📖<span> Regras</span></button>
         <a class="mt-btn" id="btn-dossie" href="#" title="Dossiê de continuidade da campanha" style="text-decoration:none;color:inherit">📁<span> Dossiê</span></a>
+        <button type="button" class="mt-btn" id="btn-prep" style="display:none" title="Abrir a Preparação (fluxograma, NPCs, linha do tempo) num painel ao lado das fichas">🗂<span> Preparação</span></button>
         <a class="mt-btn" id="btn-vtt" href="#" title="Mesa virtual (VTT)" style="text-decoration:none;color:inherit">🗺<span> VTT</span></a>
         <button type="button" class="mt-btn" id="btn-tema" title="Alternar modo claro/escuro">🌗</button>
         <button type="button" class="mt-cfg" id="btn-config" title="Configurações">⚙️</button>
@@ -1021,6 +1022,9 @@
         document.title = 'Mesa — ' + (CAMP.nome || CODIGO);
         $('btn-dossie').href = `dossie.html?id=${encodeURIComponent(CAMP.id)}&campanha=${encodeURIComponent(CODIGO)}`;
         $('btn-vtt').href = `vtt.html?campanha=${encodeURIComponent(CODIGO)}`;
+        $('btn-prep').onclick = () => abrirFicha('prep', 'main', true);
+        try { const chV = new BroadcastChannel('arquivo-mesa-' + CODIGO); chV.onmessage = e => { const m = e.data || {}; if (m.tipo === 'abrir' && m.ref) { const [col, id] = String(m.ref).split(':'); if (col && id) { abrirFicha(col, id, true); chV.postMessage({ tipo: 'ok', nonce: m.nonce }); } } }; } catch (e) {}   // o VTT (2º monitor) abre as fichas aqui
+        { const u = auth.currentUser, ps = localStorage.getItem('arquivo_perspectiva_sim') || 'padrao'; $('btn-prep').style.display = (u && u.email === 'pedroacpr@gmail.com' && ps === 'padrao') ? '' : 'none'; }
 
         db.collection('campanhas').doc(CAMP.id).onSnapshot(s => { if (s.exists) { CAMP = { id: s.id, ...s.data() }; $('mt-camp').textContent = CAMP.nome || CODIGO; } });
         db.collection('configuracoes').doc('globais').onSnapshot(s => { GLOBAIS = s.exists ? s.data() : {}; agendarRender(); renderDiretor(); });
@@ -1667,7 +1671,7 @@
     // ======================================================================
     let PANES = [];   // { key, col, id, fixo }
     const maxPanes = () => innerWidth >= 1720 ? 3 : innerWidth > 1280 ? 2 : 1;
-    const urlFicha = (col, id, embed) => (col === 'ameacas'
+    const urlFicha = (col, id, embed) => col === 'prep' ? 'preparacao.html?camp=' + encodeURIComponent(CODIGO) + (embed ? '&embed=1' : '') : (col === 'ameacas'
         ? `ameaca.html?id=${encodeURIComponent(id)}&campanha=${encodeURIComponent(CODIGO)}`
         : `ficha.html?id=${encodeURIComponent(id)}`) + (embed ? '&embed=1' : '');
 
@@ -1698,7 +1702,7 @@
         const el = document.querySelector(`.pane[data-key="${CSS.escape(key)}"]`);
         if (el) { el.classList.remove('piscar'); void el.offsetWidth; el.classList.add('piscar'); }
     }
-    function nomeDe(col, id) { const v = entidade(id); return v ? v.nome : (col === 'ameacas' ? 'Ameaça' : 'Persona'); }
+    function nomeDe(col, id) { if (col === 'prep') return '🗂 Preparação'; const v = entidade(id); return v ? v.nome : (col === 'ameacas' ? 'Ameaça' : 'Persona'); }
     function renderPanes() {
         const visor = $('visor');
         $('visor-vazio').style.display = PANES.length ? 'none' : '';
