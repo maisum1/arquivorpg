@@ -2018,7 +2018,7 @@
     window.ExpReg = window.ExpReg || (function () {
         const TAB = { 1: [1, 1, 2, 3], 2: [2, 3, 4, 6], 3: [4, 5, 7, 10], 4: [10, 11, 12, 20], 5: [20, 30, 40, 50] };
         const COLS = ['1 contato', '~10 contatos', '~50 contatos', 'centenas (anos)'];
-        const NI_NOMES = { 1: 'o estranho', 2: 'o inegável', 3: 'o que quebra a regra', 4: 'o que não devia estar aqui', 5: 'o que enlouquece na hora' };
+        const NI_NOMES = { 1: 'vulto, coisa se mexendo', 2: 'criatura de perto, ritual', 3: 'fenda na realidade', 4: 'entidade antiga', 5: 'outro plano' };
         const e = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
         const r4 = x => Math.round(x * 10000) / 10000;
@@ -2102,6 +2102,7 @@
 .xr-linha{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .xr input,.xr select{width:100%;box-sizing:border-box;padding:3px 5px;border:1px solid var(--card-border);background:transparent;color:var(--op-ink);font:12px 'Courier Prime',monospace}
 .xr .xr-linha select{width:auto;flex:1;min-width:0}
+.xr .xr-linha .xr-ni{flex:1 1 100%}
 .xr-calc{flex:1;font:11px 'Courier Prime',monospace}
 .xr-hist{border-top:1px dotted var(--card-border);padding-top:6px;font:11px 'Courier Prime',monospace}
 .xr-hist.vazio{font-style:italic;color:var(--cor-geral)}
@@ -2145,6 +2146,31 @@
     };
 
     let MED_ID = null;
+    // ----- registrar a mesma exposição para várias personas de uma vez (quem estava na cena) -----
+    const GRUPO = new Set();
+    const personasDaMesa = () => [...FICHAS.entries()].filter(([id, f]) => !f.isNpcAmeaca && id !== MED_ID).sort((a, b) => String(a[1].nome || '').localeCompare(String(b[1].nome || '')));
+    function grupoHTML() {
+        const ps = personasDaMesa(); if (!ps.length) return '';
+        return `<div class="xr-grupo"><div class="xr-tit">APLICAR TAMBÉM A <button type="button" class="xr-todos" data-grupo-todos="1">${ps.every(([id]) => GRUPO.has(id)) ? 'nenhum' : 'todos'}</button></div>
+            <div class="xr-gl">${ps.map(([id, f]) => `<label><input type="checkbox" data-grupo="${id}"${GRUPO.has(id) ? ' checked' : ''}>${esc((f.nome || 'Persona').trim().split(/\s+/)[0])}</label>`).join('')}</div>
+            <div class="xr-gn">Cada um ganha pela própria história com a fonte (o que já foi contado não soma de novo).</div></div>`;
+    }
+    async function registrarNoGrupo(st) {
+        const TAB = window.ExpReg.TAB, r4 = x => Math.round(x * 10000) / 10000, ok = [], nada = [];
+        for (const id of GRUPO) {
+            if (id === MED_ID) continue;
+            const raw = FICHAS.get(id); if (!raw || raw.isNpcAmeaca) continue;
+            const h = Array.isArray(raw.expHistorico) ? raw.expHistorico.filter(Boolean) : [];
+            const c = window.ExpReg.calcular(h, st.fonte, +st.ni, +st.col), nome = (raw.nome || 'Persona').trim().split(/\s+/)[0];
+            if (!c.ganho) { nada.push(nome); continue; }
+            const ex = medExata(raw), para = Math.min(100, ex + c.ganho);
+            const linha = { t: Date.now(), tipo: 'ni', d: r4(para - ex), de: r4(ex), para: r4(para), ni: +st.ni, col: +st.col, fonte: st.fonte.trim(), nota: st.nota.trim() };
+            try { await db.collection('fichas').doc(id).update({ expExata: r4(para), expHistorico: h.concat([linha]) }); ok.push(nome + ' +' + c.ganho + '%'); }
+            catch (e) { console.error(e); nada.push(nome + ' (sem permissão)'); }
+        }
+        if (ok.length || nada.length) toast((ok.length ? 'Também: ' + ok.join(', ') : '') + (nada.length ? (ok.length ? ' · ' : '') + 'sem ganho: ' + nada.join(', ') : ''));
+    }
+    document.addEventListener('change', ev => { const c = ev.target.closest && ev.target.closest('#med-pan [data-grupo]'); if (c) { c.checked ? GRUPO.add(c.dataset.grupo) : GRUPO.delete(c.dataset.grupo); } }, true);
     async function medSalvar(up, msg) {
         try { await db.collection('fichas').doc(MED_ID).update(up); if (msg) toast(msg); }
         catch (e) { console.error(e); toast('Sem permissão para alterar esta ficha.'); }
@@ -2174,16 +2200,26 @@
                 <div class="med-linha"><input type="number" min="1" value="1" id="med-tempo"><select id="med-unid"><option value="m">meses</option><option value="a">anos</option></select><button type="button" data-med="tempo">Passar tempo</button></div>
                 <div class="med-nota">Ritmo agora (${esc(t.nome)}): +1% ${t.ano >= 1 ? 'por ano' : `a cada ${Math.round(1 / t.ano)} anos`} · +1% ${umaCada(Math.round(1 / t.morte))}.<br>⚠ Números provisórios: revisar depois do playtest.</div>`;
         }
-        h += window.ExpReg.htmlForm(raw, xst) + window.ExpReg.htmlHist(raw, xst.aberto);
+        h += window.ExpReg.htmlForm(raw, xst) + grupoHTML() + window.ExpReg.htmlHist(raw, xst.aberto);
         pan.innerHTML = h;
         if (foco) { const f = pan.querySelector('.' + foco.split(' ')[0]); if (f) { f.focus(); if (f.setSelectionRange && f.value) try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} } }
     }
-    (function () { const st = document.createElement('style'); st.textContent = window.ExpReg.CSS; document.head.appendChild(st);
+    (function () { const st = document.createElement('style'); st.textContent = window.ExpReg.CSS + `
+.xr-grupo{border-top:1px dotted var(--card-border);padding-top:6px;display:flex;flex-direction:column;gap:4px}
+.xr-grupo .xr-todos{margin-left:6px;padding:0 5px!important;font:700 9px 'Inter',sans-serif!important;letter-spacing:.06em;background:transparent;border:1px solid var(--card-border);color:var(--cor-geral);cursor:pointer}
+.xr-gl{display:flex;flex-wrap:wrap;gap:4px 10px}
+.xr-gl label{display:inline-flex!important;width:auto!important;margin:0!important;align-items:center;gap:4px;font:12px 'Courier Prime',monospace;color:var(--op-ink);cursor:pointer;letter-spacing:0;text-transform:none}
+.xr-gl input{width:auto!important;margin:0!important}
+.xr-gn{font:10px 'Courier Prime',monospace;color:var(--cor-geral)}`; document.head.appendChild(st);
         const calc = ev => { const pan = $('med-pan'); if (pan && pan.contains(ev.target) && MED_ID) window.ExpReg.atualizarCalc(pan, FICHAS.get(MED_ID) || {}); };
         document.addEventListener('input', calc); document.addEventListener('change', calc); })();
     window.__medRender = renderMedidor;
     document.addEventListener('click', async ev => {
         const ab = ev.target.closest('[data-exp-abrir]'); if (ab) { ev.stopPropagation(); abrirMedidor(ab.dataset.expAbrir); return; }
+        const gt = ev.target.closest('#med-pan [data-grupo-todos]');
+        if (gt) { const ps = personasDaMesa(), todos = ps.every(([id]) => GRUPO.has(id)); ps.forEach(([id]) => todos ? GRUPO.delete(id) : GRUPO.add(id)); renderMedidor(); return; }
+        const reg = ev.target.closest('#med-pan [data-xr="registrar"]'), stG = reg && GRUPO.size ? window.ExpReg.lerForm($('med-pan')) : null;
+        if (stG) setTimeout(() => registrarNoGrupo(stG), 0);
         if (MED_ID && ev.target.closest('#med-pan [data-xr]')) { const raw0 = FICHAS.get(MED_ID); if (raw0) await window.ExpReg.clique(ev, $('med-pan'), { raw: () => FICHAS.get(MED_ID) || raw0, exata: () => window.medInfo(FICHAS.get(MED_ID) || raw0).ex, salvar: up => medSalvar(up) }); return; }
         const b = ev.target.closest('#med-pan [data-med]'); if (!b || !MED_ID) return;
         const raw = FICHAS.get(MED_ID); if (!raw) return;
