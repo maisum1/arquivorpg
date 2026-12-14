@@ -1292,7 +1292,7 @@ if (campanhaParam) {
         <div class="dynamic-item-highlight">
             <button class="btn-del" onclick="removerSub('${id}', '${path}')">[x]</button>
             <button class="btn-del btn-copy-hab" title="Copiar esta habilidade (cole em outra ameaça ou na ficha de personagem)" onclick="copiarHabilidadeClipboard('${id}', '${path}')">[📋]</button>${window.bibBtnA ? window.bibBtnA(path, id, 80) : ''}
-            <input class="book-input hab-nome" placeholder="NOME DO TRAÇO" value="${data.nome || ''}" onchange="updateSub('${id}','${path}','nome',this.value)" style="font-family: 'Crimson Text', serif; font-size: 1.4rem; font-weight: bold; color: var(--op-ink); width: 85%; display:block; margin-bottom: 5px; letter-spacing: 1px;">
+            <input class="book-input hab-nome" placeholder="NOME DO TRAÇO" value="${data.nome || ''}" onchange="updateSub('${id}','${path}','nome',this.value)" style="font-family: 'Crimson Text', serif; font-size: 1.4rem; font-weight: bold; color: var(--op-ink); width: 85%; display:block; margin-bottom: 5px; letter-spacing: 1px;">${window.habTipoAmeacaHTML ? window.habTipoAmeacaHTML(id, data, path) : ''}
             <div class="hab-custos">
                 <label>${tipoAtual === 'criatura' ? 'CUSTO PE' : 'CUSTO PF'} <input class="book-input" placeholder="Ex: 2" value="${(data.custoPf || '').toString().replace(/"/g, '&quot;')}" onchange="updateSub('${id}','${path}','custoPf',this.value)"></label>
                 <label>CUSTO PL <input class="book-input" placeholder="Ex: 1" value="${(data.custoPl || '').toString().replace(/"/g, '&quot;')}" onchange="updateSub('${id}','${path}','custoPl',this.value)"></label>
@@ -2877,6 +2877,27 @@ html.embed .btn-config{ top:6px; right:6px; }
 })();
 </script>
 
+<style>
+.hab-tipo{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:2px 0 8px}
+.hab-tipo label{display:flex;align-items:center;gap:6px;font:900 9px 'Inter',sans-serif;letter-spacing:.1em;color:var(--op-ink)}
+.hab-tipo select{font:13px 'Special Elite',monospace;background:transparent;color:var(--op-ink);border:none;border-bottom:1px dotted var(--card-border);padding:2px 4px}
+.hab-tipo select option{background:var(--bg-paper);color:var(--op-ink)}
+</style>
+<script id="hab-tipo-ameaca">
+window.habTipoDe = function (d) {
+    d = d || {};
+    if (d.tipoAmeaca) return d.tipoAmeaca;
+    if (d.tipoPoder === 'vinculo') return 'vinculo';
+    if (d.tipoPoder === 'especializacao') return 'especializacao';
+    return d.tipoHab === 'talento' ? 'talento' : 'traco';
+};
+window.habTipoAmeacaHTML = function (id, d, path) {
+    const t = window.habTipoDe(d), op = (v, n) => `<option value="${v}"${t === v ? ' selected' : ''}>${n}</option>`;
+    const grau = t === 'vinculo' ? `<label>GRAU <select onchange="updateSub('${id}','${path}','complexidade',this.value)">${['', 'I', 'II', 'III', 'IV', 'V'].map(g => `<option value="${g}"${(d.complexidade || '') === g ? ' selected' : ''}>${g || '—'}</option>`).join('')}</select></label>` : '';
+    return `<div class="hab-tipo"><label>TIPO <select onchange="updateSub('${id}','${path}','tipoAmeaca',this.value)">${op('traco', 'Traço')}${op('talento', 'Talento')}${op('especializacao', 'Especialização')}${op('vinculo', 'Vínculo')}</select></label>${grau}</div>`;
+};
+</script>
+
 <script id="biblioteca-ameaca">
 /* Biblioteca do Mestre também a partir das fichas de Ameaça: 📚 nas ações, habilidades e anomalias (só super admin, fora das visões simuladas) */
 (function () {
@@ -2892,6 +2913,7 @@ html.embed .btn-config{ top:6px; right:6px; }
     function toast(m) { const t = document.createElement('div'); t.textContent = m; t.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20000;background:var(--op-ink,#1a1a1a);color:var(--bg-paper,#dcd7cb);padding:9px 14px;font:700 12px 'Inter',sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.3)"; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
     function tipoDe(col, d) {
         if (col === 'habilidades') return d.tipoHab === 'talento' ? 'talento' : 'traco';
+        if (col === 'poderes') return d.tipoPoder === 'vinculo' ? 'vinculo' : 'especializacao';
         return col === 'rituais' ? 'anomalia' : 'arma';
     }
     // ação da ameaça -> formato de ataque da ficha (mantém o resto)
@@ -2908,11 +2930,17 @@ html.embed .btn-config{ top:6px; right:6px; }
         return `<button class="btn-del" style="right:${estilo || 64}px" title="Guardar na Biblioteca do Mestre (entra oculto)" onclick="window.enviarBibliotecaA('${path}','${id}')">[📚]</button>`;
     };
     window.enviarBibliotecaA = async function (path, id) {
-        const u = firebase.auth().currentUser, col = MAPA[path]; if (!u || !pode() || !col) return;
+        const u = firebase.auth().currentUser; let col = MAPA[path]; if (!u || !pode() || !col) return;
         try {
             const s = await db.collection('ameacas').doc(atual).collection(path).doc(id).get(); if (!s.exists) return;
             let dados = {}; Object.entries(s.data()).forEach(([k, v]) => { if (!INTERNOS.includes(k) && v !== undefined) dados[k] = v; });
             if (col === 'ataques') dados = comoAtaque(dados);
+            if (col === 'habilidades') {   // Traço/Talento vão para Habilidades; Especialização/Vínculo, para Poderes
+                const tp = window.habTipoDe ? window.habTipoDe(dados) : 'traco';
+                delete dados.tipoAmeaca;
+                if (tp === 'especializacao' || tp === 'vinculo') { col = 'poderes'; dados.tipoPoder = tp; delete dados.tipoHab; if (tp !== 'vinculo') delete dados.complexidade; }
+                else { dados.tipoHab = tp; delete dados.tipoPoder; }
+            }
             const chave = 'ameaca:' + atual + '/' + path + '/' + id;
             const nomeAmeaca = (document.getElementById('nome') || {}).value || '';
             const ja = await db.collection('biblioteca').where('dono', '==', u.uid).where('origemChave', '==', chave).get();
