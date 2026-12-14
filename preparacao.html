@@ -742,10 +742,18 @@ function pintarCampVazia(on){let o=document.getElementById('campvazia');
  if(!o){o=document.createElement('div');o.id='campvazia';document.getElementById('main').append(o)}
  if(!SINC_OK){o.innerHTML='<div class="cv-card"><small>A.R.Q.U.I.V.O.</small><p>Carregando a preparação…</p></div>';return}
  const soltas=Object.entries(S.projects).filter(([,p])=>!p.camp&&(p.nodes||[]).length);
- o.innerHTML='<div class="cv-card"><small>'+escH(nomeCamp(CAMP_ATUAL))+'</small><p>Esta campanha ainda não tem preparação.</p><div class="cv-bts"><button data-cv="novo">+ Começar do zero</button>'+soltas.map(([pid,p])=>'<button data-cv="'+escH(pid)+'">Usar “'+escH(p.name)+'” · '+p.nodes.length+' caixas</button>').join('')+'</div></div>';
+ o.innerHTML='<div class="cv-card"><small>'+escH(nomeCamp(CAMP_ATUAL))+'</small><p>Esta campanha ainda não tem preparação.</p><div class="cv-bts"><button data-cv="novo">+ Começar do zero</button>'+soltas.map(([pid,p])=>'<button data-cv="'+escH(pid)+'">Usar “'+escH(p.name)+'” · '+p.nodes.length+' caixas</button>').join('')+'<button data-cv="importar">📥 Trazer de um backup (.json)</button></div></div>';
  o.onclick=e=>{const b=e.target.closest('[data-cv]');if(!b)return;let pid=b.dataset.cv;
+  if(pid==='importar'){importarParaCamp();return}
   if(pid==='novo'){pid=uid();S.projects[pid]=mkProject(nomeCamp(CAMP_ATUAL))}
   S.projects[pid].camp=CAMP_ATUAL;S.cur=pid;sel=null;pOpen=false;save();render();say('Preparação ligada a '+nomeCamp(CAMP_ATUAL)+'.')}}
+// traz um backup (.json) para ESTA campanha, sem apagar o que já existe nas outras
+function importarParaCamp(){const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
+ inp.onchange=async()=>{const f=inp.files[0];if(!f)return;let d;try{d=JSON.parse(await f.text())}catch(_){return say('Arquivo inválido.')}
+  const ps=d&&d.projects?Object.values(d.projects):(d&&d.nodes?[d]:[]);if(!ps.length)return say('Esse arquivo não tem nenhuma preparação.');
+  let melhor=null;for(const p0 of ps){const p=JSON.parse(JSON.stringify(p0)),id=uid();p.camp=null;S.projects[id]=p;if(!melhor||(p.nodes||[]).length>(S.projects[melhor].nodes||[]).length)melhor=id}
+  fixProjects();S.projects[melhor].camp=CAMP_ATUAL;S.cur=melhor;sel=null;pOpen=false;save();render();say('Backup trazido para '+nomeCamp(CAMP_ATUAL)+'.')};
+ inp.click()}
 async function carregarCamps(){try{const q=await DBF.collection('campanhas').where('dono','==',user.uid).get();CAMPS=[];q.forEach(d=>{const c=d.data();if(c.codigo)CAMPS.push({codigo:c.codigo,nome:c.nome||c.codigo})});CAMPS.sort((a,b)=>a.nome.localeCompare(b.nome,'pt'))}catch(e){console.warn(e)}
  if(!CAMP_ATUAL||(!CAMP_URL&&CAMPS.length&&!CAMPS.some(c=>c.codigo===CAMP_ATUAL))){const c=CAMPS.find(c=>projDaCamp(c.codigo))||CAMPS[0];CAMP_ATUAL=c?c.codigo:''}
  render()}
