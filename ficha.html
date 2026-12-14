@@ -1,6 +1,22 @@
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
+<script id="visao-jogador-ficha">
+(function () {
+    var id = new URLSearchParams(location.search).get('id') || '', k = 'visaoJogadorFicha_' + id;
+    var on = false; try { on = sessionStorage.getItem(k) === '1'; } catch (e) {}
+    window.__visaoJogadorFicha = on;
+    if (on) {   // para esta página, a visão simulada passa a ser "jogador" (todas as checagens de mestre já respeitam isso)
+        var orig = Storage.prototype.getItem;
+        Storage.prototype.getItem = function (key) { if (this === window.localStorage && key === 'arquivo_perspectiva_sim') return 'jogador'; return orig.call(this, key); };
+    }
+    window.__simulandoJogador = function () { var ps = localStorage.getItem('arquivo_perspectiva_sim') || 'padrao'; return ps === 'jogador' || ps === 'admin'; };
+    window.alternarVisaoJogadorFicha = function () {
+        try { if (sessionStorage.getItem(k) === '1') sessionStorage.removeItem(k); else sessionStorage.setItem(k, '1'); } catch (e) {}
+        location.reload();
+    };
+})();
+</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=0.945, maximum-scale=1.0">
     <title>A.R.Q.U.I.V.O. - Ficha Pessoal</title>
@@ -4703,7 +4719,7 @@ let filtroSubAtualAtaques = 'Todos';
             
             // CHECAGEM DIRETA E INFALÍVEL
             const currentUser = firebase.auth().currentUser;
-            const isSuperAdmin = currentUser && (currentUser.email === "pedroacpr@gmail.com");
+            const isSuperAdmin = currentUser && (currentUser.email === "pedroacpr@gmail.com") && !window.__simulandoJogador();
             const isMestre = isSuperAdmin || (typeof isNaListaManutencao !== 'undefined' && isNaListaManutencao);
 
             // Lê o nível de Exposição (NEX) atual da ficha
@@ -4765,7 +4781,7 @@ let filtroSubAtualAtaques = 'Todos';
         unsubPod = db.collection("fichas").doc(atual).collection(p).onSnapshot(snap => { 
             const c = document.getElementById('lista-poderes'); window.__podFq = []; c.innerHTML = ehMestreFicha() ? subBtnColar('poderes') : ""; 
             const cE = { "Morte": "var(--cor-morte)", "Sangue": "var(--op-red)", "Energia": "#483d8b", "Conhecimento": "#b8860b", "Geral": "var(--op-ink)", "Nenhum": "var(--op-ink)" }; 
-            const isSuperAdmin = (firebase.auth().currentUser && firebase.auth().currentUser.email === "pedroacpr@gmail.com");
+            const isSuperAdmin = (firebase.auth().currentUser && firebase.auth().currentUser.email === "pedroacpr@gmail.com") && !window.__simulandoJogador();
 
             // Lê o nível de Exposição (NEX) atual da ficha
             const nexAtual = parseInt(document.getElementById('nex-personagem')?.value) || 0;
@@ -4908,7 +4924,7 @@ let filtroSubAtualAtaques = 'Todos';
             const c = document.getElementById('lista-habilidades'); window.__habFq = []; c.innerHTML = ehMestreFicha() ? subBtnColar('habilidades') : ""; 
             const cMarcas = document.getElementById('lista-marcas-idade'); if (cMarcas) cMarcas.innerHTML = ""; window.__marcasIdade = [];
             setTimeout(() => { try { window.sincronizarHiperfoco && window.sincronizarHiperfoco(); } catch (e) {} try { if (window.isModoCriacaoAtivo) window.calcularPontosPericias(); } catch (e) {} }, 0);   // Hiperfoco muda os pontos e a perícia principal
-            const isSuperAdmin = (firebase.auth().currentUser && firebase.auth().currentUser.email === "pedroacpr@gmail.com");
+            const isSuperAdmin = (firebase.auth().currentUser && firebase.auth().currentUser.email === "pedroacpr@gmail.com") && !window.__simulandoJogador();
 
             snap.forEach(doc => { 
                 const h = doc.data(); const id = doc.id; const iO = menusAbertos.has('hab-' + id); 
@@ -4950,7 +4966,7 @@ let filtroSubAtualAtaques = 'Todos';
         unsubAtq = db.collection("fichas").doc(atual).collection(p).onSnapshot(snap => { 
             const l = document.getElementById('lista-ataques'); l.innerHTML = ""; let pA = 0; 
             const invArmas = document.getElementById('lista-inventario-armas'); if(invArmas) invArmas.innerHTML = "";
-            const isSuperAdmin = (firebase.auth().currentUser && firebase.auth().currentUser.email === "pedroacpr@gmail.com");
+            const isSuperAdmin = (firebase.auth().currentUser && firebase.auth().currentUser.email === "pedroacpr@gmail.com") && !window.__simulandoJogador();
 
             snap.forEach(doc => { 
                 const a = doc.data(); const id = doc.id; const iO = menusAbertos.has('atq-' + id); pA += (parseInt(a.pressao) || 0); 
@@ -5045,7 +5061,7 @@ let filtroSubAtualAtaques = 'Todos';
         if(unsubInv) unsubInv(); const p = (isHexatombe || globalHexatombe) ? "hexa_inventario" : "inventario"; 
         unsubInv = db.collection("fichas").doc(atual).collection(p).onSnapshot(snap => { 
             const c = document.getElementById('lista-inventario'); c.innerHTML = ""; let pI = 0; 
-            const isSuperAdmin = (firebase.auth().currentUser && firebase.auth().currentUser.email === "pedroacpr@gmail.com");
+            const isSuperAdmin = (firebase.auth().currentUser && firebase.auth().currentUser.email === "pedroacpr@gmail.com") && !window.__simulandoJogador();
 
             snap.forEach(doc => { 
                 const i = doc.data(); const id = doc.id; const iO = menusAbertos.has('inv-' + id); 
@@ -6408,7 +6424,7 @@ let filtroSubAtualAtaques = 'Todos';
     // Traços, talentos, vínculos e especializações: visualização simplificada,
     // edição/conclusão e copiar/colar (igual às anomalias)
     // ======================================================================
-    const ehMestreFicha = () => { const u = firebase.auth().currentUser; return !!u && (u.email === "pedroacpr@gmail.com" || (typeof isNaListaManutencao !== 'undefined' && isNaListaManutencao)); };
+    const ehMestreFicha = () => { const u = firebase.auth().currentUser; return !!u && !window.__simulandoJogador() && (u.email === "pedroacpr@gmail.com" || (typeof isNaListaManutencao !== 'undefined' && isNaListaManutencao)); };
     const subPath = col => (isHexatombe || globalHexatombe) ? 'hexa_' + col : col;
     const subRef = (col, id) => db.collection("fichas").doc(atual).collection(subPath(col)).doc(id);
     const SUB_TAGS = { habilidades: ['TALENTO_ARQUIVO', 'traço/talento', 'COLAR TRAÇO / TALENTO'], poderes: ['PODER_ARQUIVO', 'vínculo/especialização', 'COLAR VÍNCULO / ESPECIALIZAÇÃO'] };
@@ -7752,7 +7768,7 @@ let filtroSubAtualAtaques = 'Todos';
     }
 </style>
 
-<div id="badge-simulacao-ficha" onclick="localStorage.removeItem('arquivo_perspectiva_sim'); window.location.reload();" title="Clique para voltar à visão de Criador"></div>
+<div id="badge-simulacao-ficha" onclick="if (window.__visaoJogadorFicha) { window.alternarVisaoJogadorFicha(); } else { localStorage.removeItem('arquivo_perspectiva_sim'); window.location.reload(); }" title="Clique para voltar à visão de Criador"></div>
 
 <script id="arquivo-v2-clean-logic">
 (function() {
@@ -8011,6 +8027,10 @@ let filtroSubAtualAtaques = 'Todos';
                 <button type="button" class="cfg-close-x" onclick="toggleElem('modal-config')" title="Fechar">×</button>
             </div>
 
+            <div class="cfg-section" id="cfg-visao" style="display:none">
+                <span class="cfg-section-title">VISÃO</span>
+                <button type="button" class="cfg-btn${window.__visaoJogadorFicha ? ' ativo' : ''}" style="width:100%" onclick="window.alternarVisaoJogadorFicha()">${window.__visaoJogadorFicha ? '← Voltar à visão de Mestre' : '👤 Ver esta ficha como o jogador'}</button>
+            </div>
             <div class="cfg-section">
                 <span class="cfg-section-title">MODO DE OPERAÇÃO</span>
                 <div class="cfg-grid-2">
@@ -8794,7 +8814,7 @@ let filtroSubAtualAtaques = 'Todos';
             const cE = { "Morte": "var(--cor-morte)", "Sangue": "var(--op-red)", "Energia": "#483d8b", "Conhecimento": "#b8860b", "Nenhum": "var(--op-ink)" };
 
             const currentUser = firebase.auth().currentUser;
-            const isSuperAdmin = currentUser && (currentUser.email === "pedroacpr@gmail.com");
+            const isSuperAdmin = currentUser && (currentUser.email === "pedroacpr@gmail.com") && !window.__simulandoJogador();
             const isMestre = isSuperAdmin || (typeof isNaListaManutencao !== 'undefined' && isNaListaManutencao);
             const nexAtual = parseInt(document.getElementById('nex-personagem')?.value) || 0;
 
@@ -12863,5 +12883,25 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
 </script>
 
 <style>body:not(.ficha-editando) .dt-form{display:none !important} body:not(.ficha-editando) .dt-box{flex:1 1 auto; justify-content:space-between; gap:10px} body:not(.ficha-editando) .dt-box .dt-igual{margin:0 0 0 auto !important}</style>
+<script id="visao-jogador-ficha-2">
+window.__podeVerComoJogador = function () {
+    if (window.__visaoJogadorFicha) return true;
+    try {
+        if (new URLSearchParams(location.search).get('view') === 'true' || window.__simulandoJogador()) return false;
+        var u = firebase.auth().currentUser; if (!u) return false;
+        return u.email === 'pedroacpr@gmail.com' || (typeof isNaListaManutencao !== 'undefined' && isNaListaManutencao) || !!(window.__iniPapel && window.__iniPapel.mestre);
+    } catch (e) { return false; }
+};
+(function () {   // a seção VISÃO só aparece para quem mestra (o login chega depois do modal ser montado)
+    var sync = function () { var c = document.getElementById('cfg-visao'); if (c) c.style.display = window.__podeVerComoJogador() ? '' : 'none'; };
+    try { firebase.auth().onAuthStateChanged(function () { setTimeout(sync, 0); setTimeout(sync, 2500); }); } catch (e) {}
+    document.addEventListener('click', function () { setTimeout(sync, 0); }, true);
+    setTimeout(sync, 1500); setTimeout(sync, 5000);
+})();
+if (window.__visaoJogadorFicha) {   // aviso no topo, para quem não é o criador também
+    var mostrarAviso = function () { var b = document.getElementById('badge-simulacao-ficha'); if (!b) return; b.style.display = 'block'; b.innerText = '👁️ VENDO COMO O JOGADOR [ × SAIR ]'; b.title = 'Toque para voltar à visão de Mestre'; };
+    document.addEventListener('DOMContentLoaded', mostrarAviso); setTimeout(mostrarAviso, 1500); setTimeout(mostrarAviso, 4000);
+}
+</script>
 </body>
 </html>
