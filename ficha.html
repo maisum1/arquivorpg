@@ -12914,5 +12914,34 @@ if (window.__visaoJogadorFicha) {   // aviso no topo, para quem não é o criado
     document.addEventListener('DOMContentLoaded', mostrarAviso); setTimeout(mostrarAviso, 1500); setTimeout(mostrarAviso, 4000);
 }
 </script>
+<style>
+#content-exposicao-real.so-mestre{opacity:.62; outline:1px dashed var(--op-red); outline-offset:-3px; position:relative}
+#content-exposicao-real.so-mestre::before{content:"👁 SÓ VOCÊ VÊ"; position:absolute; top:3px; right:6px; font:900 7.5px 'Inter',sans-serif; letter-spacing:.12em; color:var(--op-red); opacity:.95; pointer-events:none}
+#box-exposicao:has(#content-exposicao-real.so-mestre){ position:relative }
+</style>
+<script id="exp-so-mestre">
+(function () {
+    function mestreVeEscondido() {
+        try {
+            if (new URLSearchParams(location.search).get('view') === 'true' || window.__simulandoJogador()) return false;
+            var u = firebase.auth().currentUser; if (!u) return false;
+            return u.email === 'pedroacpr@gmail.com' || (typeof isNaListaManutencao !== 'undefined' && isNaListaManutencao) || !!(window.__iniPapel && window.__iniPapel.mestre);
+        } catch (e) { return false; }
+    }
+    function revelado() { try { return !!(isRevelado || globalRevelado); } catch (e) { return false; } }
+    function aplicar() {
+        var real = document.getElementById('content-exposicao-real'), fake = document.getElementById('content-exposicao-fake'); if (!real || !fake) return;
+        if (revelado()) { real.classList.remove('so-mestre'); return; }
+        if (mestreVeEscondido()) {
+            real.style.display = 'flex'; fake.style.display = 'none'; real.classList.add('so-mestre');
+            real.title = 'Só você (Mestre) vê isto: para o jogador aparece "ACESSO NEGADO"';
+        } else if (real.classList.contains('so-mestre')) { real.classList.remove('so-mestre'); real.removeAttribute('title'); real.style.display = 'none'; fake.style.display = 'flex'; }
+    }
+    var orig = window.aplicarSegredosUI;
+    if (typeof orig === 'function') window.aplicarSegredosUI = function () { var r = orig.apply(this, arguments); try { aplicar(); } catch (e) {} return r; };
+    try { firebase.auth().onAuthStateChanged(function () { setTimeout(aplicar, 0); }); } catch (e) {}
+    [800, 2000, 4500, 8000].forEach(function (t) { setTimeout(aplicar, t); });   // o papel de Mestre da campanha chega depois
+})();
+</script>
 </body>
 </html>
