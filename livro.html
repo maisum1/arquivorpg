@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A.R.Q.U.I.V.O. — Livro</title>
+    <meta name="theme-color" content="#dcd7cb">
+    <script>if (localStorage.getItem('temaFichaAmeaca') === 'escuro') document.documentElement.classList.add('pre-escuro');</script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;700;900&family=Special+Elite&family=Crimson+Text:ital,wght@0,400;0,600;0,700&display=swap');
+        :root { --op-red: #9e0b0f; --op-ink: #1a1a1a; --bg-paper: #dcd7cb; --card-bg: rgba(0,0,0,0.03); --card-border: rgba(0,0,0,0.15); --card-hover: rgba(0,0,0,0.07); --cor-geral: #666; --mesa: #2a2622; }
+        html.pre-escuro body, body.tema-escuro { --bg-paper: #161616; --op-ink: #d4d4d4; --op-red: #cc2929; --card-bg: rgba(255,255,255,0.02); --card-border: rgba(255,255,255,0.09); --card-hover: rgba(255,255,255,0.05); --cor-geral: #9a9a9a; --mesa: #0b0b0b; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: var(--bg-paper); color: var(--op-ink); font-family: 'Courier Prime', monospace; }
+        .topo { position: sticky; top: 0; z-index: 5; background: var(--bg-paper); border-bottom: 2px solid var(--op-ink); padding: 12px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .topo h1 { margin: 0; font: 700 22px 'Crimson Text', serif; letter-spacing: 3px; text-transform: uppercase; flex: 1; }
+        .topo .sub { display: block; font: 700 10px 'Inter', sans-serif; letter-spacing: 1.5px; color: var(--cor-geral); }
+        .btn { font: 700 11px 'Inter', sans-serif; letter-spacing: 1px; text-transform: uppercase; color: var(--op-ink); background: transparent; border: 1px solid var(--op-ink); padding: 7px 11px; cursor: pointer; text-decoration: none; border-radius: 3px; display: inline-flex; align-items: center; gap: 6px; }
+        .btn:hover { background: var(--card-hover); }
+        .btn.leve { border-color: var(--card-border); }
+        .btn-tema { background: transparent; border: 1px solid var(--card-border); color: var(--op-ink); font-size: 18px; width: 38px; height: 32px; cursor: pointer; border-radius: 3px; }
+        #app { max-width: 1100px; margin: 0 auto; padding: 22px 16px 60px; }
+        .bloqueio { text-align: center; padding: 60px 10px; font: 400 18px 'Special Elite', monospace; color: var(--cor-geral); }
+        .estante { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 22px; }
+        .vol { position: relative; cursor: pointer; aspect-ratio: 8.5/11; border: 1px solid var(--card-border); background: var(--card-bg); border-radius: 2px 6px 6px 2px; padding: 22px 18px 18px 26px; display: flex; flex-direction: column; box-shadow: 4px 6px 16px rgba(0,0,0,.18); transition: transform .18s, box-shadow .18s; overflow: hidden; }
+        .vol::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 10px; background: var(--op-ink); opacity: .85; }
+        .vol:hover { transform: translateY(-4px) rotate(-.4deg); box-shadow: 6px 12px 24px rgba(0,0,0,.25); }
+        .vol small { font: 900 9.5px 'Inter', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--op-red); }
+        .vol h2 { margin: 10px 0 6px; font: 700 26px/1.05 'Crimson Text', serif; letter-spacing: 1px; text-transform: uppercase; }
+        .vol p { margin: 0; font: italic 14px/1.35 'Crimson Text', serif; color: var(--cor-geral); }
+        .vol .rodape { margin-top: auto; display: flex; justify-content: space-between; align-items: center; font: 700 9.5px 'Inter', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--cor-geral); }
+        .vol .carimbo { position: absolute; right: -6px; top: 18px; transform: rotate(8deg); border: 2px solid var(--op-red); color: var(--op-red); font: 700 10px 'Inter', sans-serif; letter-spacing: .12em; padding: 3px 8px; text-transform: uppercase; opacity: .8; background: var(--bg-paper); }
+        .vol.indisp { cursor: default; opacity: .55; }
+        .vol.indisp:hover { transform: none; }
+        .vol .cfg { position: absolute; right: 8px; bottom: 30px; border: 1px solid var(--card-border); background: var(--bg-paper); color: var(--op-ink); border-radius: 3px; cursor: pointer; font-size: 13px; padding: 2px 6px; }
+        .dica { font: 12px/1.45 'Courier Prime', monospace; color: var(--cor-geral); margin: 26px 0 0; }
+        dialog { border: 1px solid var(--card-border); background: var(--bg-paper); color: var(--op-ink); border-radius: 4px; max-width: 420px; width: 92vw; }
+        dialog label { display: block; font: 900 9.5px 'Inter', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--cor-geral); margin: 12px 0 4px; }
+        dialog input, dialog select { width: 100%; font: 15px 'Courier Prime', monospace; padding: 7px; background: transparent; color: var(--op-ink); border: 1px solid var(--card-border); border-radius: 3px; }
+        /* ---------- leitor ---------- */
+        #leitor { position: fixed; inset: 0; z-index: 20; background: var(--mesa); display: none; flex-direction: column; }
+        #leitor.on { display: flex; }
+        .lbar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: var(--bg-paper); border-bottom: 2px solid var(--op-ink); flex-wrap: wrap; }
+        .lbar .tit { font: 700 15px 'Crimson Text', serif; letter-spacing: 2px; text-transform: uppercase; flex: 1; min-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .lbar input[type=number] { width: 58px; font: 14px 'Courier Prime', monospace; padding: 5px; text-align: center; background: transparent; color: var(--op-ink); border: 1px solid var(--card-border); border-radius: 3px; }
+        .lbar .de { font: 13px 'Courier Prime', monospace; color: var(--cor-geral); }
+        #palco { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 14px; }
+        #book { margin: 0 auto; }
+        .pg { background: #f4efe4; overflow: hidden; }
+        .pg.--left::after, .pg.--right::after { content: ''; position: absolute; top: 0; bottom: 0; width: 28px; z-index: 2; pointer-events: none; }
+        .pg.--left::after { right: 0; background: linear-gradient(to left, rgba(0,0,0,.22), transparent); }
+        .pg.--right::after { left: 0; background: linear-gradient(to right, rgba(0,0,0,.22), transparent); }
+        .pg img { position: relative; z-index: 1; width: 100%; height: 100%; display: block; object-fit: contain; }
+        .pg img:not([src]) { visibility: hidden; }
+        .pg .ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 400 15px 'Special Elite', monospace; color: #8a8072; }
+        .seta { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; width: 42px; height: 64px; border: none; background: rgba(0,0,0,.25); color: #fff; font-size: 26px; cursor: pointer; border-radius: 4px; }
+        .seta:hover { background: rgba(0,0,0,.45); }
+        #ant { left: 6px; } #prox { right: 6px; }
+        #carreg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #cfc6b6; font: 400 17px 'Special Elite', monospace; z-index: 4; pointer-events: none; }
+        /* busca */
+        #busca-pn { position: absolute; right: 10px; top: 10px; z-index: 6; width: min(360px, 92vw); max-height: 70%; overflow: auto; background: var(--bg-paper); color: var(--op-ink); border: 1px solid var(--card-border); border-radius: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.35); padding: 10px; display: none; }
+        #busca-pn.on { display: block; }
+        #busca-pn input { width: 100%; font: 16px 'Courier Prime', monospace; padding: 7px; background: transparent; color: var(--op-ink); border: 1px solid var(--card-border); border-radius: 3px; }
+        #busca-res a { display: block; padding: 7px 4px; border-bottom: 1px dotted var(--card-border); color: inherit; text-decoration: none; font: 12.5px/1.35 'Courier Prime', monospace; cursor: pointer; }
+        #busca-res a:hover { background: var(--card-hover); }
+        #busca-res b { font: 900 9.5px 'Inter', sans-serif; letter-spacing: .1em; color: var(--op-red); margin-right: 6px; }
+        #busca-res mark { background: rgba(158,11,15,.18); color: inherit; }
+        #busca-st { font: 11px 'Courier Prime', monospace; color: var(--cor-geral); margin: 6px 0; }
+        /* zoom */
+        #zoom { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.88); display: none; overflow: auto; }
+        #zoom.on { display: block; }
+        #zoom img { display: block; margin: 0 auto; max-width: none; }
+        #zoom .zbar { position: fixed; right: 12px; top: 12px; display: flex; gap: 6px; z-index: 2; }
+        #zoom .zbar button { width: 40px; height: 40px; border: none; border-radius: 50%; background: rgba(255,255,255,.9); font-size: 18px; cursor: pointer; }
+        @media (max-width: 700px) {
+            .topo h1 { font-size: 18px; }
+            .estante { grid-template-columns: repeat(2, 1fr); gap: 14px; }
+            .vol { padding: 14px 10px 12px 18px; }
+            .vol h2 { font-size: 18px; }
+            .vol p { font-size: 12px; }
+            .seta { width: 32px; height: 52px; font-size: 20px; background: rgba(0,0,0,.18); }
+            #palco { padding: 6px; }
+            .lbar .esconde-cel { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <header class="topo">
+        <a class="btn leve" href="index.html">← Hub</a>
+        <h1>Presença Oculta<span class="sub">O livro · A.R.Q.U.I.V.O.</span></h1>
+        <button type="button" class="btn-tema" id="btn-tema" title="Alternar modo claro/escuro">🌗</button>
+    </header>
+    <main id="app"><div class="bloqueio">Carregando…</div></main>
+
+    <div id="leitor">
+        <div class="lbar">
+            <button type="button" class="btn leve" id="fechar" title="Voltar à estante">✕</button>
+            <span class="tit" id="l-tit"></span>
+            <input type="number" id="l-pag" min="1" value="1" title="Ir para a página"><span class="de" id="l-de"></span>
+            <button type="button" class="btn leve" id="l-busca" title="Buscar no livro">🔎<span class="esconde-cel"> Buscar</span></button>
+            <button type="button" class="btn leve" id="l-zoom" title="Ampliar a página">🔍<span class="esconde-cel"> Ampliar</span></button>
+            <button type="button" class="btn leve esconde-cel" id="l-tela" title="Tela cheia">⛶</button>
+        </div>
+        <div id="palco">
+            <button type="button" class="seta" id="ant" title="Página anterior">‹</button>
+            <div id="book"></div>
+            <button type="button" class="seta" id="prox" title="Próxima página">›</button>
+            <div id="carreg">Abrindo o livro…</div>
+            <div id="busca-pn"><input id="busca-in" placeholder="Ex.: Disparada, Lucidez, Vínculo…" autocomplete="off"><div id="busca-st"></div><div id="busca-res"></div></div>
+        </div>
+    </div>
+    <div id="zoom"><div class="zbar"><button type="button" id="z-menos">−</button><button type="button" id="z-mais">+</button><button type="button" id="z-fechar">✕</button></div><img id="z-img" alt=""></div>
+
+    <dialog id="dlg-cfg">
+        <form method="dialog">
+            <b id="cfg-tit" style="font:700 16px 'Crimson Text',serif;letter-spacing:2px;text-transform:uppercase"></b>
+            <label>Quem vê</label>
+            <select id="cfg-vis"><option value="todos">Todo mundo</option><option value="mestres">Só mestres (quem tem campanha)</option><option value="ninguem">Ninguém (só você)</option></select>
+            <label>Arquivo PDF</label>
+            <input id="cfg-url" placeholder="livro/parte1.pdf">
+            <p class="dica" style="margin-top:8px">Exporte da Homebrewery (Get PDF → Salvar como PDF) e envie o arquivo para a pasta <b>livro/</b> do site, com esse nome. Obs.: esconder aqui só tira da tela; quem tiver o endereço do PDF ainda consegue abrir.</p>
+            <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn leve" value="cancel">Cancelar</button><button class="btn" value="ok" id="cfg-ok">Salvar</button></div>
+        </form>
+    </dialog>
+
+<script>
+(function () {
+    const firebaseConfig = {
+        apiKey: "AIzaSyAzOGimCx5mgObg1ulI0SdnbyS0zlU-DkI",
+        authDomain: "fichasrpg-7fc69.firebaseapp.com",
+        projectId: "fichasrpg-7fc69",
+        storageBucket: "fichasrpg-7fc69.firebasestorage.app",
+        messagingSenderId: "758802032764",
+        appId: "1:758802032764:web:40467e15fdc24c570081f9"
+    };
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth(), db = firebase.firestore();
+    const SUPER_ADMIN = 'pedroacpr@gmail.com';
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    if (localStorage.getItem('temaFichaAmeaca') === 'escuro') document.body.classList.add('tema-escuro');
+    $('btn-tema').onclick = () => { const e = !document.body.classList.contains('tema-escuro'); document.body.classList.toggle('tema-escuro', e); document.documentElement.classList.remove('pre-escuro'); localStorage.setItem('temaFichaAmeaca', e ? 'escuro' : 'claro'); };
+    if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    const VOLS = [
+        { id: 'parte1', rot: 'Parte 1', nome: 'Inscipiência', desc: 'As regras de base: quem você é, como age, como resiste.', vis: 'todos' },
+        { id: 'parte2', rot: 'Parte 2', nome: 'O Paranormal', desc: 'Habilidades, anomalias, vínculos e o que vem do outro lado.', vis: 'mestres' },
+        { id: 'parte3', rot: 'Parte 3', nome: 'Do Mestre', desc: 'O que só quem conduz a mesa precisa saber.', vis: 'mestres' },
+        { id: 'guia', rot: 'Guia rápido', nome: 'Consulta', desc: 'Só as regras e números, para a mesa.', vis: 'todos' }
+    ];
+    let CFG = {}, EH_SUPER = false, EH_MESTRE = false;
+    const urlDe = v => (CFG[v.id] && CFG[v.id].url) || 'livro/' + v.id + '.pdf';
+    const visDe = v => (CFG[v.id] && CFG[v.id].vis) || v.vis;
+    const podeVer = v => EH_SUPER || visDe(v) === 'todos' || (visDe(v) === 'mestres' && EH_MESTRE);
+    const EXISTE = {};
+
+    function bloquear(msg) { $('app').innerHTML = `<div class="bloqueio">${msg}</div>`; }
+    auth.onAuthStateChanged(async user => {
+        if (!user) { bloquear('Faça login pelo Hub para abrir o livro.'); return; }
+        const email = (user.email || '').toLowerCase(), ps = localStorage.getItem('arquivo_perspectiva_sim') || 'padrao';
+        EH_SUPER = email === SUPER_ADMIN && ps === 'padrao';
+        if (ps === 'jogador') EH_MESTRE = false;
+        else if (ps === 'admin' || email === SUPER_ADMIN) EH_MESTRE = true;
+        else { try { const q = await db.collection('campanhas').where('dono', '==', user.uid).limit(1).get(); EH_MESTRE = !q.empty; } catch (e) { EH_MESTRE = false; } }
+        try { const c = await db.collection('config').doc('livro').get(); CFG = c.exists ? (c.data().vols || {}) : {}; } catch (e) { CFG = {}; }
+        await Promise.all(VOLS.map(async v => { try { const r = await fetch(urlDe(v), { method: 'HEAD' }); EXISTE[v.id] = r.ok; } catch (e) { EXISTE[v.id] = false; } }));
+        estante();
+        const ab = new URLSearchParams(location.search).get('v'); const v0 = VOLS.find(v => v.id === ab);
+        if (v0 && podeVer(v0) && EXISTE[v0.id]) abrir(v0);
+    });
+
+    function estante() {
+        const vis = VOLS.filter(podeVer);
+        if (!vis.length) { bloquear('Nenhum volume liberado ainda.'); return; }
+        $('app').innerHTML = '<div class="estante">' + vis.map(v => {
+            const ok = EXISTE[v.id], vv = visDe(v);
+            const selo = vv === 'mestres' ? 'Só mestres' : vv === 'ninguem' ? 'Oculto' : '';
+            const pag = +localStorage.getItem('livro_pag_' + v.id) || 0;
+            return `<div class="vol ${ok ? '' : 'indisp'}" data-v="${v.id}" tabindex="0"><small>${esc(v.rot)}</small><h2>${esc(v.nome)}</h2><p>${esc(v.desc)}</p>${selo && (EH_SUPER || vv === 'mestres') ? `<span class="carimbo">${selo}</span>` : ''}${EH_SUPER ? `<button type="button" class="cfg" data-cfg="${v.id}" title="Quem vê e qual arquivo">⚙</button>` : ''}<div class="rodape"><span>${ok ? (pag > 1 ? 'Continuar na pág. ' + pag : 'Abrir') : 'Ainda não publicado'}</span><span>${ok ? '→' : ''}</span></div></div>`;
+        }).join('') + '</div>' + (EH_SUPER ? '<p class="dica">⚙ em cada volume: quem vê e o arquivo. Os PDFs ficam na pasta <b>livro/</b> do site (parte1.pdf, parte2.pdf, parte3.pdf, guia.pdf).</p>' : '');
+    }
+    $('app').addEventListener('click', e => {
+        const c = e.target.closest('[data-cfg]'); if (c) { e.stopPropagation(); abrirCfg(VOLS.find(v => v.id === c.dataset.cfg)); return; }
+        const el = e.target.closest('.vol'); if (!el || el.classList.contains('indisp')) return;
+        abrir(VOLS.find(v => v.id === el.dataset.v));
+    });
+    let CFGV = null;
+    function abrirCfg(v) { CFGV = v; $('cfg-tit').textContent = v.rot + ' — ' + v.nome; $('cfg-vis').value = visDe(v); $('cfg-url').value = urlDe(v); $('dlg-cfg').showModal(); }
+    $('dlg-cfg').addEventListener('close', async () => {
+        if ($('dlg-cfg').returnValue !== 'ok' || !CFGV) return;
+        CFG[CFGV.id] = { vis: $('cfg-vis').value, url: $('cfg-url').value.trim() || ('livro/' + CFGV.id + '.pdf') };
+        try { await db.collection('config').doc('livro').set({ vols: CFG }, { merge: true }); } catch (e) { alert('Não foi possível salvar.'); }
+        try { const r = await fetch(urlDe(CFGV), { method: 'HEAD' }); EXISTE[CFGV.id] = r.ok; } catch (e) { EXISTE[CFGV.id] = false; }
+        estante();
+    });
+
+    // ================= leitor (PDF.js + StPageFlip) =================
+    let PDF = null, FLIP = null, VOL = null, PW = 612, PH = 792, IMGS = new Map(), RENDER = new Map(), TEXTOS = null;
+    async function abrir(v) {
+        VOL = v; $('l-tit').textContent = v.rot + ' · ' + v.nome; $('leitor').classList.add('on'); $('carreg').style.display = 'flex'; $('carreg').textContent = 'Abrindo o livro…';
+        document.body.style.overflow = 'hidden'; history.replaceState(null, '', '?v=' + v.id);
+        try {
+            PDF = await pdfjsLib.getDocument({ url: urlDe(v) }).promise;
+            const p1 = await PDF.getPage(1), vp = p1.getViewport({ scale: 1 }); PW = vp.width; PH = vp.height;
+        } catch (e) { console.warn(e); $('carreg').textContent = 'Não consegui abrir o PDF.'; return; }
+        montar();
+    }
+    function montar() {
+        if (FLIP) { try { FLIP.destroy(); } catch (e) {} FLIP = null; }
+        const old = $('book'), nb = document.createElement('div'); nb.id = 'book'; if (old) old.replaceWith(nb); else $('palco').insertBefore(nb, $('prox'));
+        IMGS.forEach(u => URL.revokeObjectURL(u)); IMGS.clear(); RENDER.clear(); TEXTOS = null;
+        const n = PDF.numPages, pags = [];
+        for (let i = 1; i <= n; i++) { const d = document.createElement('div'); d.className = 'pg'; d.dataset.density = (i === 1 || i === n) ? 'hard' : 'soft'; d.innerHTML = `<div class="ph">${i}</div><img alt="Página ${i}">`; nb.append(d); pags.push(d); }
+        const palco = $('palco'), retrato = palco.clientWidth < 850, aw = palco.clientWidth - (retrato ? 16 : 90), ah = palco.clientHeight - 20;
+        const h = Math.min(ah, (retrato ? aw : aw / 2) * PH / PW), w = h * PW / PH;
+        nb.style.width = Math.round(retrato ? w : w * 2) + 'px'; nb.style.height = Math.round(h) + 'px';
+        FLIP = new St.PageFlip(nb, { width: Math.round(w), height: Math.round(h), size: 'fixed', showCover: true, usePortrait: true, maxShadowOpacity: .45, flippingTime: 650, mobileScrollSupport: false, drawShadow: true, autoSize: false });
+        FLIP.loadFromHTML(pags);
+        $('l-pag').max = n; $('l-de').textContent = '/ ' + n;
+        FLIP.on('flip', e => aoVirar(e.data));
+        $('carreg').style.display = 'none';
+        const salva = Math.min(n, +localStorage.getItem('livro_pag_' + VOL.id) || 1);
+        if (salva > 1) FLIP.turnToPage(salva - 1);
+        aoVirar(FLIP.getCurrentPageIndex());
+    }
+    function aoVirar(i) {
+        $('l-pag').value = i + 1; localStorage.setItem('livro_pag_' + VOL.id, i + 1);
+        for (let k = i - 2; k <= i + 5; k++) if (k >= 0 && k < PDF.numPages) renderPg(k);
+        for (const k of [...IMGS.keys()]) if (Math.abs(k - i) > 14) { URL.revokeObjectURL(IMGS.get(k)); IMGS.delete(k); RENDER.delete(k); const img = document.querySelectorAll('#palco .pg img')[k]; if (img) img.removeAttribute('src'); }
+    }
+    async function pngDaPagina(k, larg) {
+        const pg = await PDF.getPage(k + 1), vp1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: larg / vp1.width });
+        const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+        await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+        return await new Promise(r => cv.toBlob(b => r(URL.createObjectURL(b)), 'image/jpeg', .9));
+    }
+    function renderPg(k) {
+        if (RENDER.has(k)) return; RENDER.set(k, true);
+        const img = document.querySelectorAll('#palco .pg img')[k]; if (!img) return;
+        const larg = Math.min(1600, Math.round(img.parentElement.clientWidth * Math.min(2.5, (window.devicePixelRatio || 1) * 1.4)) || 900);
+        pngDaPagina(k, larg).then(u => { IMGS.set(k, u); img.src = u; }).catch(e => { console.warn(e); RENDER.delete(k); });
+    }
+    const irPara = n => { if (!FLIP) return; n = Math.max(1, Math.min(PDF.numPages, n | 0)); FLIP.flip(n - 1); };
+    $('ant').onclick = () => FLIP && FLIP.flipPrev();
+    $('prox').onclick = () => FLIP && FLIP.flipNext();
+    $('l-pag').onchange = () => irPara(+$('l-pag').value);
+    $('fechar').onclick = () => { $('leitor').classList.remove('on'); document.body.style.overflow = ''; history.replaceState(null, '', location.pathname); $('busca-pn').classList.remove('on'); estante(); };
+    $('l-tela').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else $('leitor').requestFullscreen && $('leitor').requestFullscreen(); };
+    document.addEventListener('keydown', e => {
+        if (!$('leitor').classList.contains('on') || /INPUT/.test(document.activeElement.tagName)) return;
+        if (e.key === 'ArrowRight') FLIP && FLIP.flipNext(); else if (e.key === 'ArrowLeft') FLIP && FLIP.flipPrev(); else if (e.key === 'Escape') { if ($('zoom').classList.contains('on')) fecharZoom(); else $('fechar').click(); }
+    });
+    let tRes = null; addEventListener('resize', () => { clearTimeout(tRes); tRes = setTimeout(() => { if (PDF && $('leitor').classList.contains('on')) montar(); }, 300); });
+
+    // ampliar a(s) página(s) visíveis
+    let ZW = 0;
+    $('l-zoom').onclick = async () => {
+        if (!FLIP) return; const i = FLIP.getCurrentPageIndex();
+        ZW = Math.min(innerWidth * 1.6, 1800); $('z-img').src = ''; $('zoom').classList.add('on');
+        $('z-img').src = await pngDaPagina(i, Math.round(ZW * Math.min(2, devicePixelRatio || 1))); $('z-img').style.width = Math.min(ZW, innerWidth - 20) + 'px';
+    };
+    const fecharZoom = () => { $('zoom').classList.remove('on'); const u = $('z-img').src; if (u.startsWith('blob:')) URL.revokeObjectURL(u); };
+    $('z-fechar').onclick = fecharZoom;
+    $('z-mais').onclick = () => { $('z-img').style.width = (parseFloat($('z-img').style.width) * 1.25) + 'px'; };
+    $('z-menos').onclick = () => { $('z-img').style.width = Math.max(200, parseFloat($('z-img').style.width) / 1.25) + 'px'; };
+
+    // busca no texto do livro
+    const fold = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    $('l-busca').onclick = () => { $('busca-pn').classList.toggle('on'); if ($('busca-pn').classList.contains('on')) $('busca-in').focus(); };
+    async function extrair() {
+        if (TEXTOS) return TEXTOS; TEXTOS = [];
+        for (let i = 1; i <= PDF.numPages; i++) { $('busca-st').textContent = 'Lendo o livro… ' + i + '/' + PDF.numPages; const t = await (await PDF.getPage(i)).getTextContent(); TEXTOS.push(t.items.map(x => x.str).join(' ').replace(/\s+/g, ' ')); }
+        return TEXTOS;
+    }
+    let tBusca = null;
+    $('busca-in').oninput = () => { clearTimeout(tBusca); tBusca = setTimeout(buscar, 250); };
+    async function buscar() {
+        const q = fold($('busca-in').value.trim()); if (q.length < 2) { $('busca-res').innerHTML = ''; $('busca-st').textContent = ''; return; }
+        const tx = await extrair(), res = [];
+        tx.forEach((t, i) => { const f = fold(t); let p = f.indexOf(q), c = 0; while (p >= 0 && c < 3) { const a = Math.max(0, p - 50), b = Math.min(t.length, p + q.length + 70); res.push({ i, s: (a ? '…' : '') + esc(t.slice(a, p)) + '<mark>' + esc(t.slice(p, p + q.length)) + '</mark>' + esc(t.slice(p + q.length, b)) + '…' }); p = f.indexOf(q, p + q.length); c++; } });
+        $('busca-st').textContent = res.length ? res.length + ' resultado(s)' : 'Nada encontrado.';
+        $('busca-res').innerHTML = res.slice(0, 80).map(r => `<a data-p="${r.i + 1}"><b>PÁG. ${r.i + 1}</b>${r.s}</a>`).join('');
+    }
+    $('busca-res').onclick = e => { const a = e.target.closest('[data-p]'); if (!a) return; irPara(+a.dataset.p); if (innerWidth < 700) $('busca-pn').classList.remove('on'); };
+})();
+</script>
+</body>
+</html>
