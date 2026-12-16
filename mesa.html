@@ -787,8 +787,8 @@
 
             <span class="sub">Livro do sistema</span>
             <div class="linha">
-                <a class="btn mini" href="https://online.fliphtml5.com/zhbar/vhvf/" target="_blank" rel="noopener" style="text-decoration:none">📖 Flip5</a>
-                <a class="btn mini perigo" href="https://drive.google.com/file/d/1aMXmBlD0t5PXk6VpLbtt0sOJuE2j7KlD/view?usp=drive_link" target="_blank" rel="noopener" style="text-decoration:none">📄 PDF</a>
+                <button type="button" class="btn mini" onclick="abrirLivro(event)">📖 Consultar o livro</button>
+                <button type="button" class="btn mini" onclick="abrirLivroFora(event)" title="Abrir o livro no navegador, fora do site">↗</button>
             </div>
 
             <div id="cfg-diretor" hidden>
@@ -2349,5 +2349,36 @@
 })();
 </script>
 
+<script id="livro-atalho">
+/* Livro do sistema: abre o livro folheável (livro.html) por cima da página, sem sair dela; ↗ abre fora (nova aba / navegador) */
+(function () {
+    const URL_LIVRO = 'livro.html';
+            const st = document.createElement('style');
+            st.textContent = `#livro-overlay{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.55);display:flex;flex-direction:column}
+#livro-overlay .lo-bar{display:flex;gap:8px;justify-content:flex-end;padding:6px 8px;background:#111}
+#livro-overlay .lo-bar button{font:700 11px 'Inter',sans-serif;letter-spacing:1px;text-transform:uppercase;background:transparent;color:#ddd;border:1px solid #555;border-radius:3px;padding:6px 10px;cursor:pointer}
+#livro-overlay iframe{flex:1;width:100%;border:0;background:#dcd7cb}
+.livro-fora{display:inline-flex;align-items:center;justify-content:center;width:34px;min-width:34px;min-height:30px;padding:0!important;font-size:14px!important;line-height:1;cursor:pointer;background:transparent;border:1px solid var(--card-border,rgba(0,0,0,.2));color:inherit;border-radius:3px;margin:0!important}
+.livro-linha{display:flex;gap:6px;align-items:stretch;width:100%}
+.livro-linha>:first-child{flex:1;min-width:0}`;
+            document.head.appendChild(st);
+
+    window.abrirLivroFora = function (ev) { if (ev) { ev.preventDefault(); ev.stopPropagation(); } window.open(URL_LIVRO, '_blank', 'noopener'); };
+    window.abrirLivro = function (ev) {
+        if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+        let ov = document.getElementById('livro-overlay');
+        if (!ov) {
+            ov = document.createElement('div'); ov.id = 'livro-overlay';
+            ov.innerHTML = '<div class="lo-bar"><button type="button" data-lo="fora" title="Abrir no navegador, fora do site">↗ Abrir fora</button><button type="button" data-lo="fechar">✕ Fechar</button></div><iframe title="Livro do sistema" allow="fullscreen" allowfullscreen></iframe>';
+            ov.addEventListener('click', e => { const b = e.target.closest('[data-lo]'); if (!b) return; if (b.dataset.lo === 'fora') window.abrirLivroFora(); else fechar(); });
+            document.body.appendChild(ov);
+            document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('livro-overlay') && ov.style.display !== 'none') { try { if (ov.querySelector('iframe').contentDocument.getElementById('leitor').classList.contains('on')) return; } catch (_) {} fechar(); } });
+        }
+        const fr = ov.querySelector('iframe'); if (!fr.getAttribute('src')) fr.src = URL_LIVRO + '?embed=1';
+        ov.style.display = 'flex'; document.documentElement.style.overflow = 'hidden';
+        function fechar() { ov.style.display = 'none'; document.documentElement.style.overflow = ''; }
+    };
+})();
+</script>
 </body>
 </html>
