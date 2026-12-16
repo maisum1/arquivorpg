@@ -5363,7 +5363,7 @@
         document.head.appendChild(st);
         const btn = document.createElement('button'); btn.id = 'nota-btn'; btn.type = 'button'; btn.title = 'Nota rápida deste NPC (só você vê)'; btn.textContent = '💬';
         const bal = document.createElement('div'); bal.id = 'nota-bal';
-        bal.innerHTML = '<div class="nb-nome"><span></span><i>só você vê</i></div><div class="nb-txt"></div><div class="nb-prep"></div><textarea placeholder="Voz, jeito de falar, quem é, o que quer…"></textarea><div class="nb-aud"></div><input type="file" accept="audio/*" hidden><div class="nb-bts"><button type="button" data-nb="editar">✎ Editar</button><button type="button" data-nb="ficha">📄 Ficha</button><button type="button" data-nb="fechar">✕</button></div>';
+        bal.innerHTML = '<div class="nb-nome"><span></span><i>só você vê</i></div><div class="nb-txt"></div><div class="nb-prep"></div><textarea placeholder="Voz, jeito de falar, quem é, o que quer…"></textarea><div class="nb-aud"></div><input type="file" accept="audio/*" hidden><div class="nb-bts"><button type="button" data-nb="editar">✎ Editar</button><button type="button" data-nb="ficha">📄 Ficha</button><button type="button" data-nb="mostrar" title="Mostrar esta caixa da Preparação aos jogadores">👁 Mostrar</button><button type="button" data-nb="fechar">✕</button></div>';
         document.body.append(btn, bal);
         ['pointerdown', 'wheel', 'contextmenu'].forEach(ev => { btn.addEventListener(ev, e => e.stopPropagation()); bal.addEventListener(ev, e => e.stopPropagation()); });
         btn.onclick = () => { BAL.aberto = !BAL.aberto; BAL.edit = false; if (BAL.aberto) pintarBalao(); };
@@ -5371,7 +5371,8 @@
             const b = e.target.closest('[data-nb]'); if (!b) return;
             const t = BAL.k ? itemDe(BAL.k) : null; if (!t) return;
             if (b.dataset.nb === 'fechar') { if (BAL.edit) salvarNota(t); pararTudo(); BAL.aberto = false; BAL.edit = false; }
-            else if (b.dataset.nb === 'ficha') abrirFichaMesa(t.ficha);
+            else if (b.dataset.nb === 'ficha') abrirFichaMesa(t.ficha || (prepDe(t) || {}).ficha);
+            else if (b.dataset.nb === 'mostrar') { const pn = prepDe(t); if (pn) dialogoMostrarVTT(pn); }
             else if (b.dataset.nb === 'editar') { if (BAL.edit) { salvarNota(t); BAL.edit = false; } else { BAL.edit = true; BAL.aud = undefined; } pintarBalao(); if (BAL.edit) setTimeout(() => bal.querySelector('textarea').focus(), 0); }
         });
         bal.querySelector('.nb-aud').addEventListener('click', e => { const b = e.target.closest('[data-au]'); if (!b) return; const t = BAL.k ? itemDe(BAL.k) : null; if (t) acaoAudio(b.dataset.au, t); });
@@ -5389,7 +5390,8 @@
         el.style.display = (!txt && !BAL.edit && (temAud(t) || (pn && pn.text))) ? 'none' : '';
         nb.bal.classList.toggle('edit', BAL.edit);
         nb.bal.querySelector('[data-nb="editar"]').textContent = BAL.edit ? '✔ Salvar' : '✎ Editar';
-        nb.bal.querySelector('[data-nb="ficha"]').style.display = t.ficha ? '' : 'none';
+        nb.bal.querySelector('[data-nb="ficha"]').style.display = (t.ficha || (prepDe(t) || {}).ficha) ? '' : 'none';
+        nb.bal.querySelector('[data-nb="mostrar"]').style.display = prepDe(t) ? '' : 'none';
         if (BAL.edit) nb.bal.querySelector('textarea').value = txt;
         pintarAud(t);
     }
@@ -5511,6 +5513,7 @@
     function prepDe(t) {
         if (!t || !PREP.nodes.length) return null;
         if (t.prep && PREP.porId.has(t.prep)) return PREP.porId.get(t.prep);
+        if (t.ficha) { const x = PREP.nodes.find(n => n.ficha === t.ficha); if (x) return x; }
         const n = normNome(nomeTk(t)), n2 = normNome(t.nome);
         return PREP.nodes.find(x => { const k = normNome(x.title); return k === n || k === n2; }) || null;
     }
@@ -5531,7 +5534,7 @@
         if (!lista.length) return h + '<p class="dica">Nenhuma caixa de personagem na Preparação desta campanha.</p></details>';
         if (CENA_ID && falta.length) h += `<div class="linha" style="margin:6px 0"><button type="button" class="btn mini" data-preptodos="1" title="Ficam ocultos (só você vê) até você revelar">＋♟ Pôr os ${falta.length} que faltam nesta cena (ocultos)</button></div>`;
         h += lista.map(n => {
-            const t = naCena.get(n.id), fic = fichaPorNome(n.title);
+            const t = naCena.get(n.id), fic = n.ficha || fichaPorNome(n.title);
             return `<div class="ficha-it" ${t ? `data-acao="foco-tk" data-id="${esc(t.id)}"` : (fic ? `data-abrirficha="${esc(fic)}"` : '')} title="${esc(n.text || '')}"><span class="av" style="background:#555">${esc((n.title.trim()[0] || '?').toUpperCase())}</span><span class="nm">${esc(n.title)}<small>${t ? 'na cena' : ''}${fic ? (t ? ' · ' : '') + '📄 tem ficha' : ''}</small></span>${t ? '<small style="opacity:.7">✓</small>' : (CENA_ID ? `<button type="button" class="btn mini" data-preptk="${esc(n.id)}" title="Pôr no mapa">＋♟</button>` : '')}</div>`;
         }).join('');
         return h + '</details>';
@@ -5540,7 +5543,7 @@
         if (!CENA_ID) return;
         const ops = ids.map((id, i) => {
             const n = PREP.porId.get(id); if (!n || tokenDaCaixa(id)) return null;
-            const p = posNova(i), nome = String(n.title).trim(), ref = fichaPorNome(nome), f = ref ? infoFicha(ref) : null;
+            const p = posNova(i), nome = String(n.title).trim(), ref = n.ficha || fichaPorNome(nome), f = ref ? infoFicha(ref) : null;
             const d = { nome, ini: (nome[0] || '?').toUpperCase(), img: f && f.raw && f.raw.portrait ? { tipo: 'retrato' } : null, forma: 'circulo', metros: 1.5, cor: CORES[(TOK.size + i) % CORES.length], dono: '', prep: id, barra: false, oculto: !!oculto, x: p.x, y: p.y, ts: Date.now() };
             if (ref) d.ficha = ref;
             return opCriar(rToks(CENA_ID).doc(), d);
@@ -5553,6 +5556,102 @@
         const um = e.target.closest('[data-preptk]'); if (um) { e.stopPropagation(); criarDePrep([um.dataset.preptk], CAM_ATIVA === 'mestre'); return; }
         const todos = e.target.closest('[data-preptodos]'); if (todos) { e.stopPropagation(); if (confirm('Criar os tokens que faltam nesta cena, ocultos (só você vê)?')) criarDePrep(PREP.nodes.map(n => n.id), true); }
     }, true);
+
+    // ======================================================================
+    // MOSTRAR AOS JOGADORES: uma caixa da Preparação aparece por cima do mapa
+    // (vtt/{campanha}/mostrar/atual — o Mestre manda da Preparação ou do balão 💬)
+    // ======================================================================
+    var MOSTRA = null, MOSTRA_ESC = false;
+    function ouvirMostrar() {
+        if (window.__ouvMostrar || !CODIGO || !USER || !VTT_OK) return; window.__ouvMostrar = 1;
+        rVtt().collection('mostrar').doc('atual').onSnapshot(s => { MOSTRA = s.exists ? s.data() : null; pintarMostrar(); }, e => console.warn('mostrar', e));
+    }
+    setInterval(ouvirMostrar, 1500);
+    (function cssMostrar() {
+        const st = document.createElement('style');
+        st.textContent = `#mostra-ov{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px;animation:mo-in .25s ease}
+#mostra-ov .mo-card{max-width:min(620px,94vw);max-height:90vh;overflow:auto;background:var(--bg-paper,#dcd7cb);color:var(--op-ink,#1a1a1a);border:1px solid var(--card-border,rgba(0,0,0,.2));border-radius:4px;box-shadow:0 18px 50px rgba(0,0,0,.5);padding:18px 20px 16px}
+#mostra-ov small{font:900 9.5px 'Inter',sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--op-red,#9e0b0f)}
+#mostra-ov h2{margin:4px 0 10px;font:700 24px/1.1 'Crimson Text',serif;letter-spacing:1.5px;text-transform:uppercase}
+#mostra-ov img{display:block;max-width:100%;max-height:58vh;margin:0 auto 12px;border:1px solid var(--card-border,rgba(0,0,0,.2))}
+#mostra-ov p{margin:0;font:15px/1.5 'Courier Prime',monospace;white-space:pre-wrap}
+#mostra-ov .mo-bts{display:flex;justify-content:flex-end;margin-top:14px}
+#mostra-ov .mo-bts button,#mostra-chip button,#mostra-bar button{font:700 10.5px 'Inter',sans-serif;letter-spacing:.08em;text-transform:uppercase;background:transparent;color:inherit;border:1px solid currentColor;border-radius:3px;padding:6px 10px;cursor:pointer}
+#mostra-chip{position:fixed;left:12px;bottom:12px;z-index:80;background:var(--bg-paper,#dcd7cb);color:var(--op-ink,#1a1a1a);border:1px solid var(--card-border,rgba(0,0,0,.2));border-radius:999px;padding:4px 6px 4px 12px;display:flex;gap:8px;align-items:center;font:12px 'Courier Prime',monospace;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#mostra-chip button{border-radius:999px;padding:4px 10px}
+#mostra-bar{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:80;background:var(--op-red,#9e0b0f);color:#fff;border-radius:999px;padding:4px 6px 4px 14px;display:flex;gap:8px;align-items:center;font:700 11px 'Inter',sans-serif;letter-spacing:.06em;box-shadow:0 4px 14px rgba(0,0,0,.3);max-width:92vw}
+#mostra-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mostra-bar button{border-radius:999px;padding:4px 10px}
+body.camera #mostra-ov{background:rgba(0,0,0,.35)}
+body.camera #mostra-ov .mo-bts,body.camera #mostra-chip{display:none}
+@keyframes mo-in{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}`;
+        document.head.appendChild(st);
+    })();
+    function pintarMostrar() {
+        ['mostra-ov', 'mostra-chip', 'mostra-bar'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); });
+        if (!MOSTRA) return;
+        const souMestre = EH_MESTRE && !VER_JOG && !CAMERA;
+        const chaveF = 'vtt_mostra_fechado_' + CODIGO;
+        if (souMestre) {
+            const bar = document.createElement('div'); bar.id = 'mostra-bar';
+            bar.innerHTML = `<span>👁 Mostrando: ${esc(MOSTRA.titulo || 'caixa')}</span><button type="button" data-mo="ver">Ver</button><button type="button" data-mo="parar">■ Parar</button>`;
+            bar.onclick = e => { const b = e.target.closest('[data-mo]'); if (!b) return; if (b.dataset.mo === 'ver') cartao(true); else rVtt().collection('mostrar').doc('atual').delete().catch(() => toast('Não foi possível parar.')); };
+            document.body.append(bar);
+            if (MOSTRA_ESC) cartao(true);
+            return;
+        }
+        let fechado = ''; try { fechado = localStorage.getItem(chaveF) || ''; } catch (e) {}
+        if (fechado !== String(MOSTRA.t)) cartao(false);
+        else {
+            const ch = document.createElement('div'); ch.id = 'mostra-chip';
+            ch.innerHTML = `<span>📜 ${esc(MOSTRA.titulo || 'O Mestre mostrou algo')}</span><button type="button">Ver</button>`;
+            ch.querySelector('button').onclick = () => { try { localStorage.removeItem(chaveF); } catch (e) {} pintarMostrar(); };
+            document.body.append(ch);
+        }
+        function cartao(previa) {
+            const old = document.getElementById('mostra-ov'); if (old) old.remove();
+            const ov = document.createElement('div'); ov.id = 'mostra-ov';
+            ov.innerHTML = `<div class="mo-card"><small>${previa ? 'Prévia · é isto que os jogadores veem' : 'O Mestre mostra'}</small><h2>${esc(MOSTRA.titulo || '')}</h2>${MOSTRA.img ? `<img src="${MOSTRA.img}" alt="">` : ''}${MOSTRA.texto ? `<p>${esc(MOSTRA.texto)}</p>` : ''}<div class="mo-bts"><button type="button">Fechar</button></div></div>`;
+            const fechar = () => { ov.remove(); if (previa) { MOSTRA_ESC = false; return; } try { localStorage.setItem(chaveF, String(MOSTRA.t)); } catch (e) {} pintarMostrar(); };
+            ov.querySelector('.mo-bts button').onclick = fechar;
+            ov.addEventListener('click', e => { if (e.target === ov) fechar(); });
+            ['pointerdown', 'wheel', 'contextmenu'].forEach(ev => ov.addEventListener(ev, e => e.stopPropagation()));
+            document.body.append(ov);
+        }
+    }
+    async function imgDaCaixa(ref) {
+        if (!ref) return '';
+        if (String(ref).startsWith('data:')) return ref;
+        if (!String(ref).startsWith('imgref:')) return '';
+        try { const s = await db.collection('prep').doc(USER.uid).collection('imgs').doc(String(ref).slice(7)).get(); return s.exists ? s.data().d : ''; } catch (e) { return ''; }
+    }
+    function comprimirMostrar(src, max) {
+        return new Promise(ok => { const im = new Image(); im.onload = () => { let lado = 1400, q = .85, out = '';
+            for (let i = 0; i < 8; i++) { const k = Math.min(1, lado / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); out = c.toDataURL('image/jpeg', q); if (out.length <= max) break; q = Math.max(.5, q - .1); lado = Math.round(lado * .8); }
+            ok(out.length <= max ? out : ''); }; im.onerror = () => ok(''); im.src = src; });
+    }
+    function dialogoMostrarVTT(n) {
+        const old = document.getElementById('mostra-dlg'); if (old) old.remove();
+        const temImg = !!n.img;
+        const dl = document.createElement('div'); dl.id = 'mostra-ov'; dl.style.zIndex = 9001;
+        dl.innerHTML = `<div class="mo-card" style="min-width:min(420px,92vw)"><small>Mostrar aos jogadores</small><h2 style="font-size:18px">${esc(n.title || '')}</h2>
+            <label style="display:block;font:900 9.5px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:.7;margin:6px 0 4px">Título</label><input class="md-t" style="width:100%;box-sizing:border-box;font:15px 'Courier Prime',monospace;padding:7px;background:transparent;color:inherit;border:1px solid var(--card-border,rgba(0,0,0,.2))">
+            <label style="display:block;font:900 9.5px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:.7;margin:10px 0 4px">Texto que eles vão ler (apague o que for segredo)</label><textarea class="md-x" rows="6" style="width:100%;box-sizing:border-box;font:14px 'Courier Prime',monospace;padding:7px;background:transparent;color:inherit;border:1px solid var(--card-border,rgba(0,0,0,.2))"></textarea>
+            ${temImg ? '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font:13px Courier Prime,monospace"><input type="checkbox" class="md-i" checked> Mostrar a imagem da caixa</label>' : ''}
+            <div class="mo-bts" style="gap:8px"><button type="button" data-md="c">Cancelar</button><button type="button" data-md="ok" style="background:var(--op-red,#9e0b0f);color:#fff;border-color:var(--op-red,#9e0b0f)">👁 Mostrar</button></div></div>`;
+        ['pointerdown', 'wheel', 'contextmenu', 'keydown'].forEach(ev => dl.addEventListener(ev, e => e.stopPropagation()));
+        document.body.append(dl);
+        dl.querySelector('.md-t').value = n.title || ''; dl.querySelector('.md-x').value = n.type === 'imagem' ? '' : (n.text || '');
+        dl.onclick = async e => {
+            const b = e.target.closest('[data-md]'); if (!b) { if (e.target === dl) dl.remove(); return; }
+            if (b.dataset.md === 'c') { dl.remove(); return; }
+            const titulo = dl.querySelector('.md-t').value.trim(), texto = dl.querySelector('.md-x').value.trim(), usar = temImg && dl.querySelector('.md-i').checked;
+            b.disabled = true; b.textContent = 'Enviando…';
+            let img = ''; if (usar) { const bruta = await imgDaCaixa(n.img); img = bruta ? await comprimirMostrar(bruta, 760000) : ''; if (!img) toast('Sem a imagem (grande demais ou não encontrada).'); }
+            try { await rVtt().collection('mostrar').doc('atual').set({ titulo, texto, img, de: n.id, t: Date.now() }); dl.remove(); toast('👁 Mostrando aos jogadores.'); }
+            catch (err) { console.warn(err); b.disabled = false; b.textContent = '👁 Mostrar'; toast('Não foi possível mostrar.'); }
+        };
+    }
 
 })();
 </script>
