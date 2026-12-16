@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A.R.Q.U.I.V.O. — Ao vivo</title>
+    <meta name="theme-color" content="#dcd7cb">
+    <script>if (localStorage.getItem('temaFichaAmeaca') === 'escuro') document.documentElement.classList.add('pre-escuro');</script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;700;900&family=Special+Elite&family=Crimson+Text:ital,wght@0,400;0,600;0,700&display=swap');
+        :root { --op-red: #9e0b0f; --op-ink: #1a1a1a; --bg-paper: #dcd7cb; --card-bg: rgba(0,0,0,0.03); --card-border: rgba(0,0,0,0.15); --card-hover: rgba(0,0,0,0.07); --cor-geral: #666; --ok: #2f6b3a; }
+        html.pre-escuro body, body.tema-escuro { --bg-paper: #161616; --op-ink: #d4d4d4; --op-red: #cc2929; --card-bg: rgba(255,255,255,0.02); --card-border: rgba(255,255,255,0.09); --card-hover: rgba(255,255,255,0.05); --cor-geral: #9a9a9a; --ok: #6fbf7e; }
+        * { box-sizing: border-box; }
+        html, body { height: 100%; }
+        body { margin: 0; background: var(--bg-paper); color: var(--op-ink); font-family: 'Courier Prime', monospace; display: flex; flex-direction: column; }
+        .topo { background: var(--bg-paper); border-bottom: 2px solid var(--op-ink); padding: 10px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .topo h1 { margin: 0; font: 700 21px 'Crimson Text', serif; letter-spacing: 3px; text-transform: uppercase; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .topo .sub { display: block; font: 700 10px 'Inter', sans-serif; letter-spacing: 1.5px; color: var(--cor-geral); }
+        .btn { font: 700 11px 'Inter', sans-serif; letter-spacing: 1px; text-transform: uppercase; color: var(--op-ink); background: transparent; border: 1px solid var(--op-ink); padding: 7px 11px; cursor: pointer; text-decoration: none; border-radius: 3px; display: inline-flex; align-items: center; gap: 6px; }
+        .btn:hover { background: var(--card-hover); }
+        .btn.leve { border-color: var(--card-border); }
+        .btn.verm { border-color: var(--op-red); color: var(--op-red); }
+        .btn.cheio { background: var(--op-red); border-color: var(--op-red); color: #fff; }
+        .btn-tema { background: transparent; border: 1px solid var(--card-border); color: var(--op-ink); font-size: 18px; width: 38px; height: 32px; cursor: pointer; border-radius: 3px; }
+        #app { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+        .pagina { max-width: 980px; width: 100%; margin: 0 auto; padding: 22px 16px 60px; overflow: auto; }
+        .bloqueio { text-align: center; padding: 60px 10px; font: 400 18px 'Special Elite', monospace; color: var(--cor-geral); }
+        .sec { font: 900 10px 'Inter', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--cor-geral); margin: 22px 0 10px; }
+        .lives { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+        .live { border: 1px solid var(--card-border); background: var(--card-bg); padding: 16px; border-radius: 4px; cursor: pointer; transition: transform .15s; }
+        .live:hover { transform: translateY(-2px); background: var(--card-hover); }
+        .live h3 { margin: 6px 0 2px; font: 700 20px 'Crimson Text', serif; letter-spacing: 1px; text-transform: uppercase; }
+        .live p { margin: 0; font-size: 13px; color: var(--cor-geral); }
+        .selo { display: inline-flex; align-items: center; gap: 6px; font: 900 10px 'Inter', sans-serif; letter-spacing: .14em; color: var(--op-red); }
+        .selo::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--op-red); animation: pulsa 1.4s infinite; }
+        @keyframes pulsa { 50% { opacity: .25; } }
+        .vazio { font: 400 16px 'Special Elite', monospace; color: var(--cor-geral); padding: 18px 0; }
+        .painel { border: 1px solid var(--card-border); background: var(--card-bg); border-radius: 4px; padding: 16px; }
+        .painel label { display: block; font: 900 9.5px 'Inter', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--cor-geral); margin: 12px 0 4px; }
+        .painel input, .painel select { width: 100%; font: 15px 'Courier Prime', monospace; padding: 8px; background: transparent; color: var(--op-ink); border: 1px solid var(--card-border); border-radius: 3px; }
+        .linha { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+        details.guia { margin-top: 14px; font-size: 13px; line-height: 1.5; }
+        details.guia summary { cursor: pointer; font: 700 11px 'Inter', sans-serif; letter-spacing: 1px; text-transform: uppercase; }
+        details.guia ol { padding-left: 20px; }
+        details.guia code { background: var(--card-hover); padding: 1px 4px; border-radius: 2px; }
+        .msg-ok { color: var(--ok); font-size: 12px; }
+        /* ---- assistir ---- */
+        .assistir { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 330px; }
+        .tela { background: #000; position: relative; min-height: 0; display: flex; flex-direction: column; }
+        .tela iframe { flex: 1; width: 100%; border: 0; background: #000; }
+        .tela .sem { flex: 1; display: flex; align-items: center; justify-content: center; color: #bbb; font: 400 18px 'Special Elite', monospace; text-align: center; padding: 20px; }
+        .tela .barra { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; background: #0d0d0d; color: #ccc; font: 12px 'Courier Prime', monospace; }
+        .tela .barra a { color: #ccc; }
+        .chat { border-left: 2px solid var(--op-ink); display: flex; flex-direction: column; min-height: 0; background: var(--bg-paper); }
+        .chat-tit { padding: 10px 12px; font: 900 10px 'Inter', sans-serif; letter-spacing: .16em; text-transform: uppercase; border-bottom: 1px solid var(--card-border); display: flex; justify-content: space-between; }
+        #msgs { flex: 1; overflow: auto; padding: 8px 12px; font-size: 14px; line-height: 1.4; }
+        .m { padding: 4px 0; word-wrap: break-word; position: relative; }
+        .m b { font-weight: 700; margin-right: 6px; }
+        .m.mestre b { color: var(--op-red); }
+        .m .x { display: none; position: absolute; right: 0; top: 3px; border: none; background: none; color: var(--cor-geral); cursor: pointer; }
+        .m:hover .x { display: block; }
+        .chat form { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--card-border); }
+        .chat input { flex: 1; min-width: 0; font: 16px 'Courier Prime', monospace; padding: 8px; background: transparent; color: var(--op-ink); border: 1px solid var(--card-border); border-radius: 3px; }
+        @media (max-width: 760px) {
+            .assistir { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+            .tela iframe, .tela .sem { flex: none; aspect-ratio: 16/9; }
+            .chat { border-left: none; border-top: 2px solid var(--op-ink); }
+            .topo h1 { font-size: 17px; }
+        }
+    </style>
+</head>
+<body>
+    <header class="topo">
+        <a class="btn leve" href="index.html" id="voltar">← Hub</a>
+        <h1 id="titulo">Ao vivo<span class="sub">Transmissões do A.R.Q.U.I.V.O. · só para quem tem conta</span></h1>
+        <button type="button" class="btn-tema" id="btn-tema" title="Alternar modo claro/escuro">🌗</button>
+    </header>
+    <main id="app"><div class="bloqueio">Carregando…</div></main>
+
+<script>
+(function () {
+    const firebaseConfig = {
+        apiKey: "AIzaSyAzOGimCx5mgObg1ulI0SdnbyS0zlU-DkI",
+        authDomain: "fichasrpg-7fc69.firebaseapp.com",
+        projectId: "fichasrpg-7fc69",
+        storageBucket: "fichasrpg-7fc69.firebasestorage.app",
+        messagingSenderId: "758802032764",
+        appId: "1:758802032764:web:40467e15fdc24c570081f9"
+    };
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth(), db = firebase.firestore();
+    const SUPER_ADMIN = 'pedroacpr@gmail.com';
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    if (localStorage.getItem('temaFichaAmeaca') === 'escuro') document.body.classList.add('tema-escuro');
+    $('btn-tema').onclick = () => { const e = !document.body.classList.contains('tema-escuro'); document.body.classList.toggle('tema-escuro', e); document.documentElement.classList.remove('pre-escuro'); localStorage.setItem('temaFichaAmeaca', e ? 'escuro' : 'claro'); };
+
+    let USER = null, NOME = '', MINHAS = new Map(), MESTRE_DE = new Map(), LIVES = new Map(), unsubLives = null, unsubChat = null, ASSISTINDO = null;
+    const bloquear = m => { $('app').innerHTML = `<div class="bloqueio">${m}</div>`; };
+
+    auth.onAuthStateChanged(async user => {
+        if (!user) { bloquear('Faça login pelo Hub para assistir.'); return; }
+        USER = user;
+        const ps = localStorage.getItem('arquivo_perspectiva_sim') || 'padrao', email = (user.email || '').toLowerCase();
+        try { const s = await db.collection('usuarios').doc(user.uid).get(); NOME = (s.exists && s.data().nomeJogador) || ''; } catch (e) {}
+        NOME = NOME || user.displayName || (user.email || 'alguém').split('@')[0];
+        try {   // campanhas em que joga
+            const fs = await db.collection('fichas').where('dono', '==', user.uid).get();
+            fs.forEach(d => { const f = d.data(); if (f.campanhaId && !f.isNpcAmeaca) MINHAS.set(String(f.campanhaId).toUpperCase(), f.campanhaNome || f.campanhaId); });
+        } catch (e) {}
+        if (ps !== 'jogador') try {   // campanhas que mestra
+            const cs = await db.collection('campanhas').where('dono', '==', user.uid).get();
+            cs.forEach(d => { const c = d.data(); if (c.codigo) { MESTRE_DE.set(c.codigo, c.nome || c.codigo); MINHAS.set(c.codigo, c.nome || c.codigo); } });
+        } catch (e) {}
+        window.__EH_SUPER = email === SUPER_ADMIN && ps === 'padrao';
+        unsubLives = db.collection('aovivo').onSnapshot(q => {
+            LIVES.clear(); q.forEach(d => LIVES.set(d.id, Object.assign({ id: d.id }, d.data())));
+            const v = new URLSearchParams(location.search).get('ver');
+            if (ASSISTINDO) atualizarAssistindo(); else if (v && podeVer(LIVES.get(v))) assistir(v); else lista();
+        }, e => { console.warn(e); bloquear('Não foi possível carregar agora.'); });
+    });
+    const podeVer = l => !!l && (l.quem !== 'campanha' || MINHAS.has(l.id) || MESTRE_DE.has(l.id));
+
+    // ---------------- lista + painel do Mestre ----------------
+    function lista() {
+        ASSISTINDO = null; $('titulo').innerHTML = 'Ao vivo<span class="sub">Transmissões do A.R.Q.U.I.V.O. · só para quem tem conta</span>';
+        const ativas = [...LIVES.values()].filter(l => l.aoVivo && podeVer(l));
+        let h = '<div class="pagina"><div class="sec">Agora</div>';
+        h += ativas.length ? '<div class="lives">' + ativas.map(l => `<div class="live" data-ver="${esc(l.id)}"><span class="selo">AO VIVO</span><h3>${esc(l.nome || l.id)}</h3><p>${esc(l.titulo || 'Sessão em andamento')}</p></div>`).join('') + '</div>' : '<div class="vazio">Ninguém transmitindo agora.</div>';
+        if (MESTRE_DE.size) {
+            const cods = [...MESTRE_DE.keys()], sel = localStorage.getItem('aovivo_camp') && MESTRE_DE.has(localStorage.getItem('aovivo_camp')) ? localStorage.getItem('aovivo_camp') : cods[0], l = LIVES.get(sel) || {};
+            h += `<div class="sec">Transmitir (Mestre)</div><div class="painel">
+                <label>Campanha</label><select id="m-camp">${cods.map(c => `<option value="${esc(c)}" ${c === sel ? 'selected' : ''}>${esc(MESTRE_DE.get(c))}</option>`).join('')}</select>
+                <label>Link de assistir do Meshcast</label><input id="m-link" placeholder="https://… (o link que o Meshcast dá para quem vai assistir)" value="${esc(l.link || '')}">
+                <label>Título da sessão (opcional)</label><input id="m-tit" placeholder="Ex.: Sessão 7 — O hospital" value="${esc(l.titulo || '')}">
+                <label>Quem pode assistir</label><select id="m-quem"><option value="todos" ${l.quem !== 'campanha' ? 'selected' : ''}>Todo mundo com conta no A.R.Q.U.I.V.O.</option><option value="campanha" ${l.quem === 'campanha' ? 'selected' : ''}>Só quem joga esta campanha</option></select>
+                <div class="linha">${l.aoVivo ? '<button type="button" class="btn verm" id="m-parar">⏹ Encerrar live</button><button type="button" class="btn leve" id="m-salvar">Salvar</button><button type="button" class="btn leve" data-ver="' + esc(sel) + '">Ver a live e o chat</button><span class="selo">VOCÊ ESTÁ AO VIVO</span>' : '<button type="button" class="btn cheio" id="m-ir">🔴 Começar live</button><button type="button" class="btn leve" id="m-salvar">Salvar sem começar</button>'}<span class="msg-ok" id="m-ok"></span></div>
+                <details class="guia"><summary>Como configurar o OBS (uma vez só)</summary><ol>
+                    <li>Abra <b>meshcast.io</b> no navegador e vá na parte <b>WHIP</b>. Copie o <b>link de assistir</b> e cole aqui em cima.</li>
+                    <li>No OBS: <b>Configurações → Transmissão → Serviço: WHIP</b>. Cole o <b>servidor</b> e o <b>token</b> que o Meshcast mostra.</li>
+                    <li>Em <b>Saída</b> (modo avançado): intervalo de keyframe <code>1 s</code>, preset <code>veryfast</code>, perfil <code>high</code>, tune <code>fastdecode</code> e <code>bframes=0</code> nas opções do x264 (as configurações que o Meshcast recomenda).</li>
+                    <li>Para guardar a sessão, marque também <b>Gravar</b> no OBS: o vídeo fica no seu PC.</li>
+                    <li>No dia: clique <b>Iniciar transmissão</b> no OBS e <b>🔴 Começar live</b> aqui. Os amigos entram no Hub → 📺 AO VIVO.</li>
+                </ol></details>
+            </div>`;
+        }
+        h += '</div>';
+        $('app').innerHTML = h;
+        const camp = $('m-camp'); if (camp) camp.onchange = () => { localStorage.setItem('aovivo_camp', camp.value); lista(); };
+        const dadosForm = () => {
+            const c = $('m-camp').value, link = $('m-link').value.trim();
+            if (link && !/^https:\/\//i.test(link)) { alert('O link precisa começar com https://'); return null; }
+            return { c, d: { link, titulo: $('m-tit').value.trim(), quem: $('m-quem').value, nome: MESTRE_DE.get(c), mestre: USER.uid, atualizado: Date.now() } };
+        };
+        const gravar = async (extra, msg) => {
+            const f = dadosForm(); if (!f) return;
+            if (extra && extra.aoVivo && !f.d.link) { alert('Cole primeiro o link de assistir do Meshcast.'); return; }
+            try { await db.collection('aovivo').doc(f.c).set(Object.assign(f.d, extra || {}), { merge: true }); if ($('m-ok')) $('m-ok').textContent = msg; } catch (e) { alert('Não foi possível salvar.'); }
+        };
+        if ($('m-salvar')) $('m-salvar').onclick = () => gravar(null, '✓ Salvo');
+        if ($('m-ir')) $('m-ir').onclick = () => gravar({ aoVivo: true, inicio: Date.now() }, '');
+        if ($('m-parar')) $('m-parar').onclick = () => { if (confirm('Encerrar a live? (Pare também a transmissão no OBS.)')) gravar({ aoVivo: false }, ''); };
+    }
+    $('app').addEventListener('click', e => { const v = e.target.closest('[data-ver]'); if (v) assistir(v.dataset.ver); });
+
+    // ---------------- assistir + chat ----------------
+    function assistir(id) {
+        const l = LIVES.get(id); if (!podeVer(l)) { lista(); return; }
+        ASSISTINDO = id; history.replaceState(null, '', '?ver=' + encodeURIComponent(id));
+        $('titulo').innerHTML = esc(l.nome || id) + '<span class="sub">' + esc(l.titulo || 'Ao vivo') + '</span>';
+        $('voltar').textContent = '← Voltar'; $('voltar').onclick = ev => { ev.preventDefault(); sair(); };
+        $('app').innerHTML = `<div class="assistir"><div class="tela" id="tela"></div><aside class="chat"><div class="chat-tit"><span>Chat</span><span id="chat-n"></span></div><div id="msgs"></div><form id="f-chat"><input id="in-chat" maxlength="300" placeholder="Mandar mensagem…" autocomplete="off"><button class="btn" type="submit">➤</button></form></aside></div>`;
+        pintarTela(l);
+        $('f-chat').onsubmit = async ev => {
+            ev.preventDefault(); const t = $('in-chat').value.trim(); if (!t) return; $('in-chat').value = '';
+            const L = LIVES.get(ASSISTINDO) || {};
+            try { await db.collection('aovivo').doc(ASSISTINDO).collection('chat').add({ uid: USER.uid, nome: NOME, txt: t.slice(0, 300), t: Date.now(), sessao: L.inicio || 0, mestre: L.mestre === USER.uid }); } catch (e) { alert('Não foi possível enviar.'); }
+        };
+        ouvirChat();
+    }
+    let telaAtual = '';
+    function pintarTela(l) {
+        const chave = (l.aoVivo ? 1 : 0) + '|' + (l.link || '');
+        if (chave === telaAtual) return; telaAtual = chave;
+        $('tela').innerHTML = l.aoVivo && l.link
+            ? `<iframe src="${esc(l.link)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe><div class="barra"><span class="selo">AO VIVO</span><a href="${esc(l.link)}" target="_blank" rel="noopener">Não carregou? Abrir em outra aba ↗</a></div>`
+            : `<div class="sem">${l.aoVivo ? 'O Mestre ainda não colocou o link da live.' : 'A live acabou (ou ainda não começou).'}</div>`;
+    }
+    let sessaoChat = null;
+    function ouvirChat() {
+        const l = LIVES.get(ASSISTINDO) || {}, s = l.inicio || 0;
+        if (unsubChat && sessaoChat === s) return;
+        if (unsubChat) unsubChat(); sessaoChat = s;
+        const souMestre = l.mestre === USER.uid || window.__EH_SUPER;
+        unsubChat = db.collection('aovivo').doc(ASSISTINDO).collection('chat').where('sessao', '==', s).onSnapshot(q => {
+            const ms = []; q.forEach(d => ms.push(Object.assign({ id: d.id }, d.data()))); ms.sort((a, b) => (a.t || 0) - (b.t || 0));
+            const box = $('msgs'); if (!box) return; const noFim = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+            box.innerHTML = ms.slice(-300).map(m => `<div class="m ${m.mestre ? 'mestre' : ''}"><b>${esc(m.nome)}${m.mestre ? ' · Mestre' : ''}</b>${esc(m.txt)}${souMestre ? `<button class="x" data-apagar="${esc(m.id)}" title="Apagar">✕</button>` : ''}</div>`).join('') || '<div class="vazio" style="font-size:13px">Sem mensagens ainda.</div>';
+            if (noFim) box.scrollTop = box.scrollHeight;
+        });
+        $('msgs').onclick = e => { const b = e.target.closest('[data-apagar]'); if (b) db.collection('aovivo').doc(ASSISTINDO).collection('chat').doc(b.dataset.apagar).delete().catch(() => {}); };
+    }
+    function atualizarAssistindo() {
+        const l = LIVES.get(ASSISTINDO); if (!podeVer(l)) { sair(); return; }
+        pintarTela(l); ouvirChat();
+        $('titulo').innerHTML = esc(l.nome || ASSISTINDO) + '<span class="sub">' + esc(l.titulo || 'Ao vivo') + '</span>';
+    }
+    function sair() {
+        if (unsubChat) unsubChat(); unsubChat = null; sessaoChat = null; telaAtual = '';
+        history.replaceState(null, '', location.pathname); $('voltar').textContent = '← Hub'; $('voltar').onclick = null; lista();
+    }
+})();
+</script>
+</body>
+</html>
