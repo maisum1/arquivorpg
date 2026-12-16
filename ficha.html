@@ -829,6 +829,7 @@ body.somente-leitura .def-input-bonus, body.somente-leitura #bonus-dt{pointer-ev
 .ch-ignorado{color:var(--op-ink);opacity:.8}
 .ch-adiado{color:var(--op-red);animation:chPulsoTxt 2.4s ease-in-out infinite}
 .ch-perdido{color:var(--op-ink);opacity:.4}
+.chamado-fila{font:700 10px 'Inter',sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:.7;margin:-4px 0 10px}
 @keyframes chPulsoTxt{0%,100%{opacity:.35}50%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.ch-adiado{animation:none}}
 </style>
@@ -3201,12 +3202,13 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
             return;
         }
         if (d.chamadoUltimo === undefined) { db.collection("fichas").doc(atual).update({ chamadoUltimo: nex }).catch(() => {}); return; }   // fichas existentes: ponto de partida silencioso
-        const pend = NIVEIS_EXP.filter(l => l > d.chamadoUltimo && l <= nex);
-        if (pend.length && !chamadoAberto) abrirChamado(pend[pend.length - 1], false, pend.slice(0, -1));
+        const base = Math.max(parseInt(d.chamadoUltimo) || 0, window.__chUltLocal || 0);
+        const pend = NIVEIS_EXP.filter(l => l > base && l <= nex);
+        if (pend.length && !chamadoAberto) abrirChamado(pend[0], false, [], pend.length);   // salto: o mais baixo primeiro, os outros em seguida
     }
 
     // nivel = grau atual do chamado | reabrir = responder um chamado que ficou em espera | puladosAntes = graus que passaram sem resposta
-    function abrirChamado(nivel, reabrir, puladosAntes) {
+    function abrirChamado(nivel, reabrir, puladosAntes, fila) {
         if (chamadoAberto) return; chamadoAberto = true;
         const frase = CHAMADO_FRASES[(nivel / 5 | 0) % CHAMADO_FRASES.length];
         const ov = document.createElement('div'); ov.id = 'chamado-overlay'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'O chamado');
@@ -3214,6 +3216,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
             <div class="chamado-anel">✦</div>
             <div class="chamado-tit">${reabrir ? 'O chamado ainda espera' : 'Você sente o chamado'}</div>
             <div class="chamado-nivel"><small>EXPOSIÇÃO</small>${nivel}%</div>
+            ${fila > 1 ? `<div class="chamado-fila">Salto de exposição · mais ${fila - 1} depois deste</div>` : ''}
             <p class="chamado-texto">${frase}</p>
             <button class="chamado-op principal" data-r="atendido">ATENDER<small>ceder ao que chama</small></button>
             <button class="chamado-op" data-r="ignorado">IGNORAR<small>dar as costas</small></button>
@@ -3229,12 +3232,11 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
                 up['chamados.' + nivel] = r;
                 if (r === 'ignorado' && nivel < 99) up.pontosTreino = firebase.firestore.FieldValue.increment(nivel % 10 === 0 ? 2 : 1);   // recusou: +2 PT nas dezenas, +1 nas metades
                 if (!reabrir) {
-                    up.chamadoUltimo = nivel;
-                    (puladosAntes || []).forEach(l => { up['chamados.' + l] = 'perdido'; });                      // graus que passaram direto
+                    up.chamadoUltimo = nivel; window.__chUltLocal = Math.max(window.__chUltLocal || 0, nivel);
                 }
                 try { await db.collection("fichas").doc(atual).update(up); } catch (e) { console.warn(e); }
             }
-            setTimeout(() => { ov.remove(); chamadoAberto = false; }, 350);
+            setTimeout(() => { ov.remove(); chamadoAberto = false; if (r !== 'fechar') try { checarChamado(chamadoDados); } catch (e) {} }, 350);   // abre o próximo da fila
         });
     }
     window.abrirChamado = abrirChamado;
