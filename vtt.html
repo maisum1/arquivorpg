@@ -652,6 +652,7 @@
 
     const PARAMS = new URLSearchParams(location.search);
     const CODIGO = (PARAMS.get('campanha') || PARAMS.get('join') || '').trim().toUpperCase();
+    if (CODIGO && !PARAMS.get('camera')) { try { const r = JSON.parse(localStorage.getItem('vtt_recentes') || '[]').filter(c => c !== CODIGO); r.unshift(CODIGO); localStorage.setItem('vtt_recentes', JSON.stringify(r.slice(0, 30))); } catch (e) {} }
     if (!CODIGO) { const bq = document.getElementById('bloqueio'); if (bq) { bq.classList.add('on'); const h = bq.querySelector('h2'); if (h) h.textContent = 'VTT - Tabletop'; const tx = document.getElementById('bloqueio-txt'); if (tx) tx.textContent = 'Carregando suas campanhas…'; } }
     const SUPER_ADMIN = 'pedroacpr@gmail.com';
 
@@ -5168,7 +5169,9 @@
         } catch (e) { console.warn(e); }
         bloquear(itens.size ? 'Escolha a campanha:' : 'Você ainda não está em nenhuma campanha. Vincule uma persona pelo Hub.');
         const h2 = document.querySelector('#bloqueio h2'); if (h2) h2.textContent = 'VTT - Tabletop';
-        $('sel-lista').innerHTML = [...itens.values()].map(x => `<a href="vtt.html?campanha=${encodeURIComponent(x.cod)}">${esc(x.nome)}<small>${x.papel}</small></a>`).join('');
+        let REC = []; try { REC = JSON.parse(localStorage.getItem('vtt_recentes') || '[]'); } catch (e) {}
+        const ordem = x => { const i = REC.indexOf(x.cod); return i < 0 ? 999 : i; };
+        $('sel-lista').innerHTML = [...itens.values()].sort((a, b) => ordem(a) - ordem(b) || String(a.nome).localeCompare(String(b.nome), 'pt')).map(x => `<a href="vtt.html?campanha=${encodeURIComponent(x.cod)}">${esc(x.nome)}<small>${x.papel}</small></a>`).join('');
     }
 
     function ouvirFichas() {
