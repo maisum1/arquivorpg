@@ -337,6 +337,14 @@ dialog{ border-radius:4px !important }
 #paineis{ margin-top:10px }
 #paineis button{ justify-content:flex-start; border-color:transparent; padding:7px 8px }
 #paineis button .pi{ width:20px; text-align:center; opacity:.85 }
+.parq-sug{font-size:12px;color:var(--mu);margin-top:4px}
+.parq-sug button{padding:2px 7px !important;font-size:11px !important;text-transform:none !important;letter-spacing:0 !important}
+.dlg-mostrar{border:1px solid var(--ln);background:var(--pn);color:var(--tx);border-radius:4px;max-width:440px;width:92vw;padding:16px}
+.dlg-mostrar b{font:700 15px 'Crimson Text',serif;letter-spacing:1px;text-transform:uppercase}
+.dlg-mostrar label{display:block;font:900 9.5px 'Inter',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--mu);margin:10px 0 4px}
+.dlg-mostrar input,.dlg-mostrar textarea{width:100%;box-sizing:border-box}
+.dlg-mostrar .dm-aviso{font-size:12px;color:var(--mu);margin:6px 0}
+.dlg-mostrar .dm-bts{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 #campvazia{ position:absolute; inset:0; z-index:24; background:var(--bg); display:flex; align-items:center; justify-content:center; padding:20px }
 #campvazia .cv-card{ max-width:380px; width:100%; border:1px solid var(--ln); background:var(--pn); padding:18px; border-radius:4px; box-shadow:0 6px 20px var(--sombra) }
 #campvazia small{ font:900 9.5px 'Inter',sans-serif; letter-spacing:.14em; text-transform:uppercase; color:var(--mu) }
@@ -440,6 +448,15 @@ g[data-eid] > text{ fill:var(--tx) !important; font-family:'Courier Prime',monos
           <option value="4">Enorme</option>
         </select>
       </div>
+    </div>
+
+    <div id="f-arq" style="display:none">
+      <div id="parq-fw">
+        <label>Ficha no A.R.Q.U.I.V.O.</label>
+        <div style="display:flex;gap:4px"><select id="parq-ficha" style="flex:1;min-width:0"></select><button type="button" id="parq-abrir" title="Abrir a ficha (na Mesa, se ela estiver aberta)">📄 Abrir</button></div>
+        <div id="parq-sug" class="parq-sug"></div>
+      </div>
+      <button type="button" id="parq-mostrar" style="width:100%;margin-top:8px;justify-content:center">👁 Mostrar aos jogadores no VTT</button>
     </div>
 
     <div class="pgrid">
@@ -733,7 +750,7 @@ function renderSide(){
  const l=$('plist');l.innerHTML='';
  if(CAMP_URL||CAMPS.length<2){const d=document.createElement('div');d.className='camp-fixa';d.textContent=CAMP_ATUAL?nomeCamp(CAMP_ATUAL):(CAMPS.length?'':'Nenhuma campanha');l.append(d)}
  else{const se=document.createElement('select');se.id='campsel';se.innerHTML=CAMPS.map(c=>'<option value="'+escH(c.codigo)+'"'+(c.codigo===CAMP_ATUAL?' selected':'')+'>'+escH(c.nome)+(projDaCamp(c.codigo)?'':' · sem preparação')+'</option>').join('');
-  se.onchange=()=>{CAMP_ATUAL=se.value;try{localStorage.setItem('prep_camp',CAMP_ATUAL)}catch(e){}sel=null;pOpen=false;render()};l.append(se)}
+  se.onchange=()=>{CAMP_ATUAL=se.value;FICHAS_COD='';setTimeout(ouvirMostrando,0);try{localStorage.setItem('prep_camp',CAMP_ATUAL)}catch(e){}sel=null;pOpen=false;render()};l.append(se)}
  const id=projDaCamp(CAMP_ATUAL);
  if(id){const b=document.createElement('button');b.className='camp-desv';b.textContent='Desvincular';b.title='Solta esta preparação da campanha (nada é apagado)';
   b.onclick=()=>{if(confirm('Soltar esta preparação da campanha "'+nomeCamp(CAMP_ATUAL)+'"?\nNada é apagado: ela fica disponível para ser usada de novo.')){S.projects[id].camp=null;save();render()}};l.append(b)}
@@ -756,6 +773,48 @@ function importarParaCamp(){const inp=document.createElement('input');inp.type='
   let melhor=null;for(const p0 of ps){const p=JSON.parse(JSON.stringify(p0)),id=uid();p.camp=null;S.projects[id]=p;if(!melhor||(p.nodes||[]).length>(S.projects[melhor].nodes||[]).length)melhor=id}
   fixProjects();S.projects[melhor].camp=CAMP_ATUAL;S.cur=melhor;sel=null;pOpen=false;save();render();say('Backup trazido para '+nomeCamp(CAMP_ATUAL)+'.')};
  inp.click()}
+/* ===== Fase 2: ligar a caixa a uma ficha e mostrar a caixa aos jogadores no VTT ===== */
+let FICHAS_C=null,FICHAS_COD='',FICHAS_CARREG=false;
+const normN=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+async function carregarFichasCamp(){if(!CAMP_ATUAL||!user||FICHAS_CARREG)return;FICHAS_CARREG=true;const cod=CAMP_ATUAL,l=[];
+ try{(await DBF.collection('fichas').where('campanhaId','==',cod).get()).forEach(d=>{const f=d.data();l.push({ref:'fichas:'+d.id,nome:f.nome||'Sem nome',grupo:f.isNpcAmeaca?(f.npcLista==='npc'?'NPCs':'Ameaças (fichas)'):'Personas dos jogadores'})})}catch(e){console.warn(e)}
+ try{(await DBF.collection('ameacas').where('campanhasIds','array-contains',cod).get()).forEach(d=>{const a=d.data();l.push({ref:'ameacas:'+d.id,nome:a.nome||'Sem nome',grupo:'Ameaças'})})}catch(e){console.warn(e)}
+ l.sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));FICHAS_C=l;FICHAS_COD=cod;FICHAS_CARREG=false}
+function renderArq(n){const box=$('f-arq');if(!box)return;const ok=!!CAMP_ATUAL&&!!n&&n.type!=='texto';box.style.display=ok?'':'none';if(!ok)return;
+ $('parq-fw').style.display=n.type==='personagem'?'':'none';$('parq-mostrar').textContent=(MOSTRANDO&&MOSTRANDO.de===n.id)?'👁 Mostrando no VTT · clique para parar':'👁 Mostrar aos jogadores no VTT';
+ if(n.type!=='personagem')return;
+ const se=$('parq-ficha'),sug=$('parq-sug');
+ if(FICHAS_COD!==CAMP_ATUAL){se.innerHTML='<option>Carregando fichas…</option>';se.disabled=true;sug.innerHTML='';if(SINC_OK)carregarFichasCamp().then(()=>{if(cur()===n)renderArq(n)});return}
+ se.disabled=false;const grupos={};FICHAS_C.forEach(f=>(grupos[f.grupo]=grupos[f.grupo]||[]).push(f));
+ se.innerHTML='<option value="">— Nenhuma —</option>'+['NPCs','Ameaças','Ameaças (fichas)','Personas dos jogadores'].filter(g=>grupos[g]).map(g=>'<optgroup label="'+escH(g)+'">'+grupos[g].map(f=>'<option value="'+escH(f.ref)+'">'+escH(f.nome)+'</option>').join('')+'</optgroup>').join('')+(n.ficha&&!FICHAS_C.some(f=>f.ref===n.ficha)?'<option value="'+escH(n.ficha)+'">(ficha fora desta campanha)</option>':'');
+ se.value=n.ficha||'';$('parq-abrir').disabled=!n.ficha;
+ const igual=!n.ficha&&FICHAS_C.find(f=>normN(f.nome)===normN(n.title));
+ sug.innerHTML=igual?'Sugestão: <button type="button" data-sug="'+escH(igual.ref)+'">ligar a “'+escH(igual.nome)+'”</button>':''}
+$('parq-ficha').onchange=e=>{const v=e.target.value;upd(n=>{if(v)n.ficha=v;else delete n.ficha});renderArq(cur())};
+$('parq-sug').onclick=e=>{const b=e.target.closest('[data-sug]');if(!b)return;upd(n=>{n.ficha=b.dataset.sug});renderArq(cur());say('Caixa ligada à ficha.')};
+function abrirFichaArq(ref){const[col,id]=String(ref).split(':');if(!id)return;
+ const url=col==='ameacas'?'ameaca.html?id='+encodeURIComponent(id)+'&campanha='+encodeURIComponent(CAMP_ATUAL):'ficha.html?id='+encodeURIComponent(id);
+ let canal=null;try{canal=new BroadcastChannel('arquivo-mesa-'+CAMP_ATUAL)}catch(e){}
+ if(!canal){window.open(url,'_blank');return}
+ const nonce=Math.random().toString(36).slice(2);let ok=false;canal.onmessage=e=>{if(e.data&&e.data.tipo==='ok'&&e.data.nonce===nonce)ok=true};
+ canal.postMessage({tipo:'abrir',ref,nonce});setTimeout(()=>{canal.close();if(ok)say('📄 Aberta na Mesa.',1800);else window.open(url,'_blank')},450)}
+$('parq-abrir').onclick=()=>{const n=cur();if(n&&n.ficha)abrirFichaArq(n.ficha)};
+// ---- mostrar aos jogadores (vtt/{campanha}/mostrar/atual) ----
+let MOSTRANDO=null,unsubMostra=null;
+function ouvirMostrando(){if(unsubMostra){unsubMostra();unsubMostra=null}MOSTRANDO=null;if(!CAMP_ATUAL||!user)return;
+ unsubMostra=DBF.collection('vtt').doc(CAMP_ATUAL).collection('mostrar').doc('atual').onSnapshot(s=>{MOSTRANDO=s.exists?s.data():null;const n=cur();if(n)renderArq(n)},()=>{})}
+function comprimirImg(src,max=760000){return new Promise(ok=>{const im=new Image();im.onload=()=>{let lado=1400,q=.85,out='';
+ for(let i=0;i<8;i++){const k=Math.min(1,lado/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);if(out.length<=max)break;q=Math.max(.5,q-.1);lado=Math.round(lado*.8)}
+ ok(out.length<=max?out:'')};im.onerror=()=>ok('');im.src=src})}
+$('parq-mostrar').onclick=async()=>{const n=cur();if(!n||!CAMP_ATUAL)return;
+ if(MOSTRANDO&&MOSTRANDO.de===n.id){if(confirm('Parar de mostrar “'+(MOSTRANDO.titulo||'')+'” aos jogadores?'))try{await DBF.collection('vtt').doc(CAMP_ATUAL).collection('mostrar').doc('atual').delete()}catch(e){say('Não foi possível parar.')}return}
+ const dl=document.createElement('dialog');dl.className='dlg-mostrar';const temImg=!!(n.img&&String(n.img).startsWith('data:'));
+ dl.innerHTML='<form method="dialog"><b>👁 Mostrar no VTT</b><p class="dm-aviso">Aparece por cima do mapa para os jogadores de <b>'+escH(nomeCamp(CAMP_ATUAL))+'</b>. Apague do texto o que for segredo.</p><label>Título</label><input name="t"><label>Texto que eles vão ler</label><textarea name="x" rows="6"></textarea>'+(temImg?'<label style="display:flex;gap:8px;align-items:center;text-transform:none"><input type="checkbox" name="i" checked style="width:auto"> Mostrar a imagem da caixa</label>':'')+(MOSTRANDO?'<p class="dm-aviso">Isto substitui o que está sendo mostrado agora (“'+escH(MOSTRANDO.titulo||'')+'”).</p>':'')+'<div class="dm-bts"><button value="c">Cancelar</button><button value="ok" class="on">Mostrar</button></div></form>';
+ document.body.append(dl);dl.querySelector('[name=t]').value=n.title||'';dl.querySelector('[name=x]').value=n.type==='imagem'?'':(n.text||'');dl.showModal();
+ dl.addEventListener('close',async()=>{const v=dl.returnValue,t=dl.querySelector('[name=t]').value.trim(),x=dl.querySelector('[name=x]').value.trim(),usarImg=temImg&&dl.querySelector('[name=i]').checked;dl.remove();if(v!=='ok')return;
+  if(!t&&!x&&!usarImg)return say('Nada para mostrar.');
+  say('Enviando para o VTT…',8000);const img=usarImg?await comprimirImg(n.img):'';if(usarImg&&!img)say('A imagem é grande demais; vai só o texto.',4000);
+  try{await DBF.collection('vtt').doc(CAMP_ATUAL).collection('mostrar').doc('atual').set({titulo:t,texto:x,img,de:n.id,t:Date.now()});if(+(n.sec||0)!==2){n.sec=2;save();$('psec').value=2}say('👁 Mostrando no VTT.')}catch(e){console.warn(e);say('Não foi possível mostrar.')}})};
 async function carregarCamps(){try{const q=await DBF.collection('campanhas').where('dono','==',user.uid).get();CAMPS=[];q.forEach(d=>{const c=d.data();if(c.codigo)CAMPS.push({codigo:c.codigo,nome:c.nome||c.codigo})});CAMPS.sort((a,b)=>a.nome.localeCompare(b.nome,'pt'))}catch(e){console.warn(e)}
  if(!CAMP_ATUAL||(!CAMP_URL&&CAMPS.length&&!CAMPS.some(c=>c.codigo===CAMP_ATUAL))){const c=CAMPS.find(c=>projDaCamp(c.codigo))||CAMPS[0];CAMP_ATUAL=c?c.codigo:''}
  render()}
@@ -1446,7 +1505,7 @@ function renderPanel(){gboxUpdate();renderDraw();tfbarUpdate();const n=cur();$('
  if(document.activeElement!==$('ptext'))$('ptext').value=n.text||'';
  if(document.activeElement!==$('pwhen'))$('pwhen').value=n.when||'';
  pt.value=n.type;fieldsFor(n.type);clPanel(n);$('pskill').value=n.skill||'';renderDts(n);$('pdc').value=n.dc==null?'':n.dc;$('pszw').style.display=n.type==='imagem'?'none':'block';$('psec').value=n.sec||0;$('purl').value=n.url||'';
- renderWikiLinks(n);pmentRender(n);
+ renderWikiLinks(n);pmentRender(n);renderArq(n);
  $('psz').value=n.sz==null?2:n.sz;$('pwhenw').style.display=n.type==='evento'?'block':'none';
  const k=kids(n.id).length;$('popen').textContent='Abrir camada ▸'+(k?' ('+k+')':'');
  const m=$('pmove'),bad=new Set([n.id,...descendants(n.id)]);m.innerHTML='';
@@ -2199,7 +2258,7 @@ async function pull() {
 $('syncb').onclick = async () => { await pull(); await push(); };
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
 user = await window.__PREP_OK;
-if (user) { carregarCamps(); pull().finally(() => { SINC_OK = true; render(); }); } else syncUI('☁ Sem acesso');
+if (user) { carregarCamps().then(ouvirMostrando); pull().finally(() => { SINC_OK = true; render(); }); } else syncUI('☁ Sem acesso');
 })();
 </script>
 </body>
