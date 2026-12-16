@@ -594,6 +594,7 @@ body.tema-escuro .base-card .btn-open:hover {
             <button id="btn-biblioteca" class="tab-btn" style="display:none;" onclick="location.href='biblioteca.html'" title="Biblioteca do Mestre: traços, anomalias, vínculos, itens… você escolhe o que liberar">📚 BIBLIOTECA</button>
             <button id="btn-preparacao" class="tab-btn" style="display:none;" onclick="location.href='preparacao.html'" title="Preparação da campanha: fluxograma, linha do tempo, sessões e IA">🗂 PREPARAÇÃO</button>
             <button id="btn-livro" class="tab-btn" onclick="location.href='livro.html'" title="O livro de regras, folheável">📖 LIVRO</button>
+            <button id="btn-aovivo" class="tab-btn" onclick="location.href='aovivo.html'" title="Lives das sessões, só para quem tem conta">📺 AO VIVO</button>
         </div>
 
         <div id="hub-jogador" class="conteudo-hub">
@@ -2539,5 +2540,21 @@ document.addEventListener('click', function() {
 })();
 </script>
 
+<style>#btn-aovivo.live{color:#9e0b0f;border-color:#9e0b0f}#btn-aovivo.live::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#9e0b0f;margin-right:6px;vertical-align:1px;animation:av-p 1.4s infinite}@keyframes av-p{50%{opacity:.25}}</style>
+<script id="aviso-aovivo">
+(function () {
+    try {
+        firebase.auth().onAuthStateChanged(async u => {
+            if (!u) return; const db = firebase.firestore(), minhas = new Set();
+            try { (await db.collection('fichas').where('dono', '==', u.uid).get()).forEach(d => { const f = d.data(); if (f.campanhaId) minhas.add(String(f.campanhaId).toUpperCase()); }); } catch (e) {}
+            try { (await db.collection('campanhas').where('dono', '==', u.uid).get()).forEach(d => { const c = d.data(); if (c.codigo) minhas.add(c.codigo); }); } catch (e) {}
+            db.collection('aovivo').where('aoVivo', '==', true).onSnapshot(q => {
+                let tem = false; q.forEach(d => { const l = d.data(); if (l.quem !== 'campanha' || minhas.has(d.id)) tem = true; });
+                const b = document.getElementById('btn-aovivo'); if (b) { b.classList.toggle('live', tem); b.title = tem ? 'Tem live agora!' : 'Lives das sessões, só para quem tem conta'; }
+            }, () => {});
+        });
+    } catch (e) {}
+})();
+</script>
 </body>
 </html>
