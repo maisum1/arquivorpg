@@ -34,7 +34,10 @@
         .vol h2 { margin: 10px 0 6px; font: 700 26px/1.05 'Crimson Text', serif; letter-spacing: 1px; text-transform: uppercase; }
         .vol p { margin: 0; font: italic 14px/1.35 'Crimson Text', serif; color: var(--cor-geral); }
         .vol .rodape { margin-top: auto; display: flex; justify-content: space-between; align-items: center; font: 700 9.5px 'Inter', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--cor-geral); }
-        .vol .carimbo { position: absolute; right: -6px; top: 18px; transform: rotate(8deg); border: 2px solid var(--op-red); color: var(--op-red); font: 700 10px 'Inter', sans-serif; letter-spacing: .12em; padding: 3px 8px; text-transform: uppercase; opacity: .8; background: var(--bg-paper); }
+        .vol .fora { position: absolute; right: 6px; top: 6px; z-index: 2; width: 26px; height: 26px; border: none; background: transparent; color: var(--cor-geral); font-size: 15px; line-height: 1; cursor: pointer; border-radius: 3px; opacity: .55; display: none; }
+        .vol .fora:hover { opacity: 1; background: var(--card-hover); color: var(--op-ink); }
+        body.embutido .vol .fora { display: block; }
+        .vol .carimbo { position: absolute; right: -6px; top: 38px; transform: rotate(8deg); border: 2px solid var(--op-red); color: var(--op-red); font: 700 10px 'Inter', sans-serif; letter-spacing: .12em; padding: 3px 8px; text-transform: uppercase; opacity: .8; background: var(--bg-paper); }
         .vol.indisp { cursor: default; opacity: .55; }
         .vol.indisp:hover { transform: none; }
         .vol .cfg { position: absolute; right: 8px; bottom: 30px; border: 1px solid var(--card-border); background: var(--bg-paper); color: var(--op-ink); border-radius: 3px; cursor: pointer; font-size: 13px; padding: 2px 6px; }
@@ -91,7 +94,7 @@
 </head>
 <body>
     <header class="topo">
-        <a class="btn leve" href="index.html" id="l-hub">← Hub</a><script>if (new URLSearchParams(location.search).get('embed') === '1') document.getElementById('l-hub').style.display = 'none';</script>
+        <a class="btn leve" href="index.html" id="l-hub">← Hub</a><script>if (new URLSearchParams(location.search).get('embed') === '1') { document.getElementById('l-hub').style.display = 'none'; document.body.classList.add('embutido'); }</script>
         <h1>Presença Oculta<span class="sub">O livro · A.R.Q.U.I.V.O.</span></h1>
         <button type="button" class="btn-tema" id="btn-tema" title="Alternar modo claro/escuro">🌗</button>
     </header>
@@ -181,10 +184,11 @@
             const ok = EXISTE[v.id], vv = visDe(v);
             const selo = vv === 'mestres' ? 'Só mestres' : vv === 'ninguem' ? 'Oculto' : '';
             const pag = +localStorage.getItem('livro_pag_' + v.id) || 0;
-            return `<div class="vol ${ok ? '' : 'indisp'}" data-v="${v.id}" tabindex="0"><small>${esc(v.rot)}</small><h2>${esc(v.nome)}</h2><p>${esc(v.desc)}</p>${selo && (EH_SUPER || vv === 'mestres') ? `<span class="carimbo">${selo}</span>` : ''}${EH_SUPER ? `<button type="button" class="cfg" data-cfg="${v.id}" title="Quem vê e qual arquivo">⚙</button>` : ''}<div class="rodape"><span>${ok ? (pag > 1 ? 'Continuar na pág. ' + pag : 'Abrir') : 'Ainda não publicado'}</span><span>${ok ? '→' : ''}</span></div></div>`;
+            return `<div class="vol ${ok ? '' : 'indisp'}" data-v="${v.id}" tabindex="0">${ok ? `<button type="button" class="fora" data-fora="${v.id}" title="Abrir no navegador">↗</button>` : ''}<small>${esc(v.rot)}</small><h2>${esc(v.nome)}</h2><p>${esc(v.desc)}</p>${selo && (EH_SUPER || vv === 'mestres') ? `<span class="carimbo">${selo}</span>` : ''}${EH_SUPER ? `<button type="button" class="cfg" data-cfg="${v.id}" title="Quem vê e qual arquivo">⚙</button>` : ''}<div class="rodape"><span>${ok ? (pag > 1 ? 'Continuar na pág. ' + pag : 'Abrir') : 'Ainda não publicado'}</span><span>${ok ? '→' : ''}</span></div></div>`;
         }).join('') + '</div>' + (EH_SUPER ? '<p class="dica">⚙ em cada volume: quem vê e o arquivo. Os PDFs ficam na pasta <b>livro/</b> do site (parte1.pdf, parte2.pdf, parte3.pdf, guia.pdf).</p>' : '');
     }
     $('app').addEventListener('click', e => {
+        const f = e.target.closest('[data-fora]'); if (f) { e.stopPropagation(); window.open(new URL('livro.html?v=' + f.dataset.fora, location.href).href, '_blank', 'noopener'); return; }
         const c = e.target.closest('[data-cfg]'); if (c) { e.stopPropagation(); abrirCfg(VOLS.find(v => v.id === c.dataset.cfg)); return; }
         const el = e.target.closest('.vol'); if (!el || el.classList.contains('indisp')) return;
         abrir(VOLS.find(v => v.id === el.dataset.v));
