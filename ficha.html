@@ -2962,13 +2962,13 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         "Sinalizador": { nome: "Pistola Sinalizadora", dano: "1d6", tipo: "Fogo", alcance: "Curto", municao: "1/1", bonus: 0, pericia: "Balística (Pistolas)", atributo: "AGI", pressao: 0, categoria: "À Distância", classificacao: "Curto" },
         "PistolaSilenciada": { nome: "Pistola Silenciada", dano: "1d6", tipo: "Balístico", alcance: "Curto", municao: "10/10", bonus: 1, pericia: "Balística (Pistolas)", atributo: "AGI", pressao: 0, categoria: "À Distância", classificacao: "Curto", efeito: "Silenciada: abafa o disparo — quem estiver noutra sala precisa de Percepção (DT 16) para ouvir." },
         "Revolver": { nome: "Revólver .38", dano: "1d8", tipo: "Balístico", alcance: "Curto", municao: "6/6", bonus: 0, pericia: "Balística (Pistolas)", atributo: "AGI", pressao: 0, categoria: "À Distância", classificacao: "Curto" },
-        "Glock": { nome: "Glock 19", dano: "1d10", tipo: "Balístico", alcance: "Curto", municao: "15/15", bonus: 0, pericia: "Balística (Pistolas)", atributo: "AGI", pressao: 0, categoria: "À Distância", classificacao: "Curto" },
+        "Glock": { nome: "Glock 19 (9mm)", dano: "1d10", tipo: "Balístico", alcance: "Curto", municao: "15/15", bonus: 0, pericia: "Balística (Pistolas)", atributo: "AGI", pressao: 0, categoria: "À Distância", classificacao: "Curto" },
         "DesertEagle": { nome: "Desert Eagle", dano: "2d6", tipo: "Balístico", alcance: "Curto", municao: "7/7", bonus: -1, pericia: "Balística (Pistolas)", atributo: "FOR", pressao: 0, categoria: "À Distância", classificacao: "Curto" },
         "Submetralhadora": { nome: "Submetralhadora", dano: "2d6", tipo: "Balístico", alcance: "Curto", municao: "30/30", bonus: 0, pericia: "Balística (Pistolas)", atributo: "AGI", pressao: 0, categoria: "À Distância", classificacao: "Curto" },
-        "Escopeta": { nome: "Calibre 12", dano: "3d6", tipo: "Balístico", alcance: "Curto", municao: "6/6", bonus: 0, pericia: "Balística (Espingardas)", atributo: "FOR", pressao: 0, categoria: "À Distância", classificacao: "Curto" },
+        "Escopeta": { nome: "Escopeta Calibre 12", dano: "3d6", tipo: "Balístico", alcance: "Curto", municao: "6/6", bonus: 0, pericia: "Balística (Espingardas)", atributo: "FOR", pressao: 0, categoria: "À Distância", classificacao: "Curto" },
         "Besta": { nome: "Besta de Caça", dano: "1d10", tipo: "Perfurante", alcance: "Médio", municao: "1/1", bonus: 0, pericia: "Balística (Rifles)", atributo: "AGI", pressao: 0, categoria: "À Distância", classificacao: "Médio" },
         "Rifle": { nome: "Rifle de Caça", dano: "2d8", tipo: "Balístico", alcance: "Médio", municao: "1/1", bonus: 0, pericia: "Balística (Rifles)", atributo: "AGI", pressao: 0, categoria: "À Distância", classificacao: "Médio" },
-        "Fuzil": { nome: "AR-15", dano: "2d10", tipo: "Balístico", alcance: "Médio", municao: "30/30", bonus: 0, pericia: "Balística (Rifles)", atributo: "AGI", pressao: 0, categoria: "À Distância", classificacao: "Médio" },
+        "Fuzil": { nome: "Fuzil AR-15", dano: "2d10", tipo: "Balístico", alcance: "Médio", municao: "30/30", bonus: 0, pericia: "Balística (Rifles)", atributo: "AGI", pressao: 0, categoria: "À Distância", classificacao: "Médio" },
         "Metralhadora": { nome: "Metralhadora Ligeira", dano: "3d8", tipo: "Balístico", alcance: "Médio", municao: "100", bonus: -2, pericia: "Balística (Artilharia)", atributo: "FOR", pressao: 0, categoria: "À Distância", classificacao: "Médio" },
         "Sniper": { nome: "Sniper", dano: "2d10+2", tipo: "Balístico", alcance: "Longo/Extremo", municao: "5/5", bonus: 0, pericia: "Balística (Rifles)", atributo: "AGI", pressao: 0, categoria: "À Distância", classificacao: "Longo" },
         "Dinamite": { nome: "Granada / Dinamite", dano: "4d6", tipo: "Fogo/Impacto", alcance: "Curto (Área)", municao: "1/1", bonus: 0, pericia: "Pontaria", atributo: "AGI", pressao: 0, categoria: "À Distância", classificacao: "Curto", efeito: "Área: quem estiver nela faz Reflexos DT 12; se passar, sofre metade do dano." }
@@ -3083,10 +3083,18 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
     
     const nomesPericias = Object.keys(bancoPericias);
 
+    // listas em ordem alfabética, exceto a Munição Comum, que segue o alcance (Curto → Extremo)
+    const ORDEM_MUNICAO = ['MunicaoCurto', 'MunicaoMedio', 'MunicaoLongo', 'MunicaoExtremo'];
+    function cmpOpcaoTpl(ka, ta, kb, tb) {
+        const ia = ORDEM_MUNICAO.indexOf(ka), ib = ORDEM_MUNICAO.indexOf(kb);
+        if (ia >= 0 && ib >= 0) return ia - ib;
+        return String(ta).localeCompare(String(tb), 'pt', { sensitivity: 'base' });
+    }
+    window.cmpOpcaoTpl = cmpOpcaoTpl;
     function popularModais() {
         const add = (id, dict, textFn) => {
             const sel = document.getElementById(id); if(!sel) return;
-            Object.entries(dict).sort((a, b) => String(textFn(a[1])).localeCompare(String(textFn(b[1])), 'pt', { sensitivity: 'base' })).forEach(([k, v]) => {
+            Object.entries(dict).sort((a, b) => cmpOpcaoTpl(a[0], textFn(a[1]), b[0], textFn(b[1]))).forEach(([k, v]) => {
                 if (id === 'select-tpl-ataque' && k === 'Soco') return;   // o soco já vem fixo em toda ficha
                 const opt = document.createElement('option');
                 opt.value = k; 
@@ -12808,7 +12816,7 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
             const todos = lista.filter(e => e.paraTodos);
             if (todos.length) {
                 todos.forEach(e => sel.appendChild(opcao(e)));
-                const ops = [...sel.children].filter(x => x.tagName === 'OPTION' && x.value).sort((x, y) => String(x.text).localeCompare(String(y.text), 'pt'));
+                const ops = [...sel.children].filter(x => x.tagName === 'OPTION' && x.value).sort((x, y) => window.cmpOpcaoTpl(x.value, x.text, y.value, y.text));
                 const og1 = sel.querySelector('optgroup');
                 ops.forEach(o => og1 ? sel.insertBefore(o, og1) : sel.appendChild(o));   // tudo em ordem alfabética, como uma lista só
             }
