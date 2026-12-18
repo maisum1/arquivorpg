@@ -834,6 +834,8 @@ body.somente-leitura .def-input-bonus, body.somente-leitura #bonus-dt{pointer-ev
 @media (prefers-reduced-motion:reduce){.ch-adiado{animation:none}}
 .atq-sep{font:900 10px 'Inter',sans-serif;letter-spacing:.18em;text-transform:uppercase;opacity:.55;margin:14px 0 8px;padding-top:10px;border-top:1px dashed var(--card-border)}
 .d-atq-desc{font-style:italic;opacity:.9}
+#aviso-carga-ficha{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;background:#9e0b0f;color:#fff;font:700 12px 'Inter',sans-serif;letter-spacing:.03em;padding:10px 14px;border-radius:4px;box-shadow:0 6px 20px rgba(0,0,0,.35);max-width:92vw;display:flex;gap:10px;align-items:center}
+#aviso-carga-ficha button{background:#fff;color:#9e0b0f;border:none;border-radius:3px;font:700 11px 'Inter',sans-serif;padding:6px 10px;cursor:pointer}
 </style>
 
     
@@ -4112,8 +4114,9 @@ let filtroSubAtualAtaques = 'Todos';
     };
 
     function carregarFicha() {
-        db.collection("fichas").doc(atual).onSnapshot(doc => {
+        db.collection("fichas").doc(atual).onSnapshot(doc => window.__protegerCarga(doc, () => {
             window.isCarregandoFicha = true; // <--- TRAVA O RASTREADOR
+            window.__cargaEtapa = 0;
             
             const d_raw = doc.data(); 
             if(!d_raw) { window.isCarregandoFicha = false; return; }
@@ -4305,6 +4308,8 @@ let filtroSubAtualAtaques = 'Todos';
             recalcularBases(); atualizarStatusVisual('vida'); atualizarStatusVisual('san'); atualizarStatusVisual('pe'); aplicarStatusVisual(); aplicarSegredosUI(); aplicarModoSobrevivenciaVisuais(doc.data().modoSobrevivencia);
             
             window.isCarregandoFicha = false; // <--- LIBERA O RASTREADOR
+            window.__cargaEtapa = 1; window.__fichaPronta = true; window.__ultimaFichaCarregada = d_raw; window.__avisoCarga && window.__avisoCarga(false);
+            window.__backupDiario && window.__backupDiario(d_raw);
         
         // === GATILHO DA INICIATIVA ===
             // Se a ficha pertencer a uma campanha, inicializa o motor de combate
@@ -4314,10 +4319,75 @@ let filtroSubAtualAtaques = 'Todos';
             // =============================
 
             checarChamado(d_raw);
-        }); // Fecha o onSnapshot
+        })); // Fecha o onSnapshot
     } // Fecha a function carregarFicha()
 
+    // ===== PROTEÇÃO CONTRA FICHA ZERADA =====
+    // salvarFicha lê a tela inteira e grava. Se a tela não carregou direito (erro no meio da carga,
+    // internet ruim, aba antiga), ela gravaria nome vazio e tudo zerado por cima da ficha verdadeira.
+    window.__protegerCarga = function (doc, fn) {
+        try { fn(); }
+        catch (e) {
+            console.error('Erro ao carregar a ficha:', e);
+            window.isCarregandoFicha = false;
+            if (window.__cargaEtapa !== 1) { window.__fichaPronta = false; window.__avisoCarga && window.__avisoCarga(true); }
+        }
+    };
+    window.__avisoCarga = function (on) {
+        let b = document.getElementById('aviso-carga-ficha');
+        if (!on) { if (b) b.remove(); return; }
+        if (b) return;
+        b = document.createElement('div'); b.id = 'aviso-carga-ficha';
+        b.innerHTML = '⚠ A ficha não carregou direito. <b>Nada será salvo</b> até ela carregar. <button type="button" onclick="location.reload()">Recarregar</button>';
+        document.body.appendChild(b);
+    };
+    function fichaPareceVazia(pl, pO) {
+        const attrs = ['agi', 'for', 'sag', 'von', 'vig'];
+        const semNome = !String(pl.nome || '').trim();
+        const semAttr = attrs.every(k => !(parseInt(pl[k]) || 0));
+        const semPer = Object.values(pO || {}).every(x => !(parseInt(x.treino) || 0) && !(parseInt(x.bonus) || 0) && !(x.subsTreino || []).some(v => parseInt(v)) && !x.baseTreinado);
+        return semNome && semAttr && semPer;
+    }
+    function fichaTinhaDados(d) {
+        if (!d) return false;
+        const attrs = ['agi', 'for', 'sag', 'von', 'vig'];
+        return !!String(d.nome || '').trim() || attrs.some(k => parseInt(d[k]) || 0);
+    }
+
+    const __backupFeito = {};
+    window.__backupDiario = function (d) {
+        try {
+            if (!d || !fichaTinhaDados(d) || new URLSearchParams(location.search).get('view') === 'true') return;
+            const u = firebase.auth().currentUser; if (!u || (d.dono !== u.uid && !ehMestreFicha())) return;
+            const dia = new Date().toISOString().slice(0, 10), chave = atual + '|' + dia; if (__backupFeito[chave]) return; __backupFeito[chave] = true;
+            const col = db.collection('fichas').doc(atual).collection('backups');
+            col.doc(dia).get().then(s => {
+                if (s.exists) return;
+                const copia = JSON.parse(JSON.stringify(d)); copia.__backupEm = Date.now(); copia.__backupPor = u.email || u.uid;
+                return col.doc(dia).set(copia).then(() => col.get()).then(q => {
+                    const ids = []; q.forEach(x => ids.push(x.id)); ids.sort().reverse().slice(10).forEach(id => col.doc(id).delete().catch(() => {}));
+                });
+            }).catch(e => console.warn('backup da ficha', e));
+        } catch (e) { console.warn('backup da ficha', e); }
+    };
+    window.restaurarBackupFicha = async function () {
+        if (!ehMestreFicha()) { alert('Só o Mestre pode restaurar uma cópia.'); return; }
+        const col = db.collection('fichas').doc(atual).collection('backups');
+        let q; try { q = await col.get(); } catch (e) { alert('Não foi possível ler as cópias.'); return; }
+        const lista = []; q.forEach(x => lista.push({ id: x.id, d: x.data() })); lista.sort((a, b) => b.id < a.id ? -1 : 1);
+        if (!lista.length) { alert('Esta ficha ainda não tem cópias de segurança. Elas são feitas uma vez por dia, quando a ficha abre normalmente.'); return; }
+        const fmt = id => id.split('-').reverse().join('/');
+        const esc = prompt('Cópias de segurança desta ficha (uma por dia):\n\n' + lista.map((b, i) => (i + 1) + ') ' + fmt(b.id) + ' — ' + (b.d.nome || 'sem nome')).join('\n') + '\n\nDigite o número da cópia para restaurar:');
+        const n = parseInt(esc); if (!n || !lista[n - 1]) return;
+        const b = lista[n - 1];
+        if (!confirm('Restaurar a ficha como estava em ' + fmt(b.id) + '?\n\nVolta nome, atributos, perícias, status e tudo o que fica na ficha principal. Traços, armas, itens e anomalias não são afetados.')) return;
+        const dados = Object.assign({}, b.d); delete dados.__backupEm; delete dados.__backupPor;
+        try { await db.collection('fichas').doc(atual).set(dados); alert('Ficha restaurada.'); } catch (e) { alert('Não foi possível restaurar.'); }
+    };
+
     function salvarFicha() {
+        if (!atual) return;
+        if (!window.__fichaPronta || window.isCarregandoFicha) { console.warn('salvarFicha ignorado: a ficha ainda não terminou de carregar.'); return; }
         const hF = isHexatombe || globalHexatombe; const cu = auth.currentUser; const nj = cu ? (cu.displayName || cu.email) : "Desconhecido";
         const pO = {};
         
@@ -4398,6 +4468,11 @@ let filtroSubAtualAtaques = 'Todos';
             rU.hexatombe_data.hexatombe_subtractions = { ...window.__hexSubtractions };
             rU.agi = pl.agi; rU.for = pl.for; rU.sag = pl.sag; rU.von = pl.von; rU.vig = pl.vig; rU.pericias_hexa = pO; rU.origem = pl.origem; rU.nivelCredito = pl.nivelCredito; rU.nivelCreditoNome = pl.nivelCreditoNome; rU.fundoGastos = pl.fundoGastos; rU.dinheiroEspecie = pl.dinheiroEspecie; rU.patrimonioRecursos = pl.patrimonioRecursos; } 
         else { rU = { ...pl, ...rU }; rU.vidaAtual = iV; rU.sanAtual = iS; rU.peAtual = iP; rU.pericias = pO; }
+        if (fichaPareceVazia(pl, pO) && fichaTinhaDados(window.__ultimaFichaCarregada)) {
+            console.error('salvarFicha BLOQUEADO: a tela está em branco, mas a ficha tinha dados. Nada foi gravado.');
+            window.__avisoCarga && window.__avisoCarga(true);
+            return;
+        }
         db.collection("fichas").doc(atual).update(rU); recalcularBases();
     }
 
@@ -8112,6 +8187,7 @@ let filtroSubAtualAtaques = 'Todos';
             <details class="cfg-details">
                 <summary>TERMINAL</summary>
                 <div class="cfg-details-body">
+                    ${ehMestreFicha() ? '<button type="button" class="cfg-btn" style="width:100%;margin-bottom:8px" onclick="restaurarBackupFicha()">🗂 Restaurar cópia de segurança</button>' : ''}
                     <div class="cfg-input-inline" style="margin-top:2px;">
                         <input type="password" id="input-cheat" placeholder="Comando de terminal...">
                         <button type="button" class="cfg-btn" style="width:auto; padding:6px 10px;" onclick="verificarCheat()">▶</button>
