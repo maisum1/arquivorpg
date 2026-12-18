@@ -83,6 +83,22 @@
         }
         
         #login-screen { flex-direction: column; align-items: center; gap: 30px; text-align: center; padding: 60px 20px; width: 100%; max-width: 800px; }
+        .inst-app { width: 100%; max-width: 440px; text-align: left; font-family: 'Courier Prime', monospace; }
+        .inst-toggle { width: 100%; background: transparent; border: 1px dashed var(--card-border, rgba(0,0,0,.25)); color: inherit; font: 700 11px 'Inter', sans-serif; letter-spacing: 1px; text-transform: uppercase; padding: 10px 12px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; opacity: .8; }
+        .inst-toggle i { font-style: normal; transition: transform .2s; }
+        .inst-app.aberto .inst-toggle i { transform: rotate(180deg); }
+        .inst-corpo { display: none; border: 1px dashed var(--card-border, rgba(0,0,0,.25)); border-top: none; padding: 12px 14px 14px; font-size: 14px; line-height: 1.45; }
+        .inst-app.aberto .inst-corpo { display: block; }
+        .inst-dica { margin: 0 0 10px; font-size: 13px; opacity: .85; }
+        .inst-abas { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+        .inst-abas button { background: transparent; border: 1px solid var(--card-border, rgba(0,0,0,.25)); color: inherit; font: 700 10px 'Inter', sans-serif; letter-spacing: 1px; text-transform: uppercase; padding: 6px 10px; cursor: pointer; border-radius: 2px; }
+        .inst-abas button.on { background: var(--op-ink, #1a1a1a); color: var(--bg-paper, #dcd7cb); border-color: var(--op-ink, #1a1a1a); }
+        .inst-corpo ol { margin: 6px 0 0; padding-left: 20px; display: none; }
+        .inst-corpo ol.on { display: block; }
+        .inst-corpo li { margin: 4px 0; }
+        .inst-agora { width: 100%; margin-top: 12px; }
+        #convite-ios { border: 1px dashed var(--op-red, #9e0b0f); padding: 12px 14px; font-size: 14px; line-height: 1.45; }
+        #convite-ios b.cod { font-size: 18px; letter-spacing: 2px; }
         
         h1 { font-family: 'Crimson Text', serif; font-size: 3.5rem; font-weight: 900; letter-spacing: 4px; margin: 0; color: var(--op-ink); border-bottom: 4px double var(--op-ink); padding-bottom: 10px;}
         .barcode { font-family: 'Libre Barcode 39 Text', cursive; font-size: 40px; color: var(--op-ink); line-height: 0.8;}
@@ -466,6 +482,18 @@ body.tema-escuro .base-card .btn-open:hover {
         </div>
         <p style="color: #555; font-family: 'Special Elite', monospace; font-size: 1.1rem;">Acesso restrito a jogadores autorizados.</p>
         <button class="btn-google" onclick="login()">[ CARIMBAR CREDENCIAIS ]</button>
+        <div id="convite-ios" class="inst-app" style="display:none"></div>
+        <div id="instalar-app" class="inst-app">
+            <button type="button" class="inst-toggle" onclick="this.parentElement.classList.toggle('aberto')">📲 Instalar o A.R.Q.U.I.V.O. como app <i>▾</i></button>
+            <div class="inst-corpo">
+                <p class="inst-dica">Instale <b>antes</b> de entrar: no iPhone o app tem um login separado do Safari, e entrar só no app evita fazer login duas vezes.</p>
+                <div class="inst-abas"><button type="button" data-inst="ios">iPhone / iPad</button><button type="button" data-inst="android">Android</button><button type="button" data-inst="pc">Computador</button></div>
+                <ol data-inst-p="ios"><li>Abra este site no <b>Safari</b> (no Chrome do iPhone não funciona igual).</li><li>Toque em <b>Compartilhar</b> (o quadrado com a seta para cima, embaixo da tela).</li><li>Role a lista e toque em <b>Adicionar à Tela de Início</b> → <b>Adicionar</b>.</li><li>Feche o Safari e abra o <b>A.R.Q.U.I.V.O.</b> pelo ícone novo. Entre com sua conta por lá.</li></ol>
+                <ol data-inst-p="android"><li>Abra este site no <b>Chrome</b>.</li><li>Toque nos <b>⋮</b> (canto de cima, à direita).</li><li>Toque em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>) e confirme.</li><li>Abra pelo ícone novo. O login do Chrome já vale para o app.</li></ol>
+                <ol data-inst-p="pc"><li>Abra este site no <b>Chrome</b> ou no <b>Edge</b>.</li><li>Clique no ícone de <b>instalar</b> na barra de endereço (um monitor com uma setinha), ou em <b>⋮ → Instalar A.R.Q.U.I.V.O.</b></li><li>Ele abre numa janela própria e ganha atalho na área de trabalho.</li></ol>
+                <button type="button" class="btn-google inst-agora" id="inst-agora" style="display:none">INSTALAR AGORA</button>
+            </div>
+        </div>
     </div>
 
     <div id="modal-config" class="modal-padrao">
@@ -1334,6 +1362,28 @@ body.tema-escuro .base-card .btn-open:hover {
                 toggleModal('modal-vincular-campanha');
             }
         }
+
+        // ===== Instalar como app (tela de login) + convite aberto no Safari do iPhone =====
+        (function () {
+            const box = document.getElementById('instalar-app'); if (!box) return;
+            const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+            const ehIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            if (standalone) { box.style.display = 'none'; return; }
+            const sel = k => { box.querySelectorAll('[data-inst]').forEach(b => b.classList.toggle('on', b.dataset.inst === k)); box.querySelectorAll('[data-inst-p]').forEach(o => o.classList.toggle('on', o.dataset.instP === k)); };
+            box.querySelectorAll('[data-inst]').forEach(b => b.onclick = () => sel(b.dataset.inst));
+            sel(ehIOS ? 'ios' : (/android/i.test(navigator.userAgent) ? 'android' : 'pc'));
+            let pedido = null;   // Chrome/Edge (Android e computador) permitem instalar com um botão
+            addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedido = e; document.getElementById('inst-agora').style.display = ''; });
+            document.getElementById('inst-agora').onclick = async () => { if (!pedido) return; pedido.prompt(); try { await pedido.userChoice; } catch (er) {} pedido = null; document.getElementById('inst-agora').style.display = 'none'; };
+            // iPhone: links sempre abrem no Safari, nunca no app; se veio de um convite, mostra o código para usar dentro do app
+            const p = new URLSearchParams(location.search).get('join');
+            if (ehIOS && p && p.trim()) {
+                const cv = document.getElementById('convite-ios');
+                cv.innerHTML = 'Você abriu um convite de campanha. <b>Já tem o app instalado?</b> O iPhone abre links no Safari, não no app. Copie o código <b class="cod">' + p.trim().replace(/[^\w-]/g, '') + '</b> e, no app, abra o menu da sua persona → <b>📡 Vincular à Campanha</b> e cole lá. <button type="button" class="btn-google" style="width:100%;margin-top:10px" id="cv-copiar">COPIAR CÓDIGO</button>';
+                cv.style.display = '';
+                document.getElementById('cv-copiar').onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(p.trim()) : Promise.reject()).then(() => { this.textContent = '✓ COPIADO'; }).catch(() => {}); };
+            }
+        })();
 
         // ===== CONVITE: o link ?join=CÓDIGO abre a escolha da ficha =====
         (function () {
