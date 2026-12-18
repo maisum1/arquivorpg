@@ -2275,6 +2275,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
 <input type="file" id="fileUploader" accept="image/*" style="display:none" onchange="processarArquivo(this)">
 
 <button class="btn-edit-ficha" id="btn-edit-ficha" type="button" onclick="window.alternarModoEdicaoFicha()" title="Modo de edição (criação, evolução e ajustes)">✏️</button>
+<button class="btn-mapa-vtt" id="btn-mapa-vtt" type="button" onclick="window.abrirMapaVtt()" title="Abrir o mapa (VTT) da campanha sem sair da ficha" style="display:none">🗺️</button>
 <button class="btn-theme" onclick="alternarTema()" title="Alternar Modo Escuro/Claro">🌗</button>
 <button class="btn-config" onclick="toggleElem('modal-config')" title="Configurações e Comandos">⚙️</button>
 
@@ -2964,6 +2965,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         "TacoBasebol": { nome: "Taco de Basebol", dano: "1d6+FOR", tipo: "Impacto", alcance: "Corpo a corpo", municao: "-", bonus: 0, pericia: "Combate (Armas Leves)", atributo: "FOR", pressao: 0, categoria: "Corpo a Corpo", classificacao: "Leve", efeito: "Comum, fácil de improvisar." },
         "PeDeCabraArma": { nome: "Pé de Cabra", dano: "1d4+FOR", tipo: "Impacto", alcance: "Corpo a corpo", municao: "-", bonus: 0, pericia: "Combate (Armas Leves)", atributo: "FOR", pressao: 0, categoria: "Corpo a Corpo", classificacao: "Leve", efeito: "Concede Vantagem para forçar portas, janelas e tampas (Crime ou Atletismo)." },
         "BengalaEspada": { nome: "Bengala-Espada", dano: "1d6", tipo: "Corte", alcance: "Corpo a corpo", municao: "-", bonus: 0, pericia: "Combate (Armas Exóticas)", atributo: "AGI", pressao: 0, categoria: "Corpo a Corpo", classificacao: "Exótica", efeito: "Exige teste de Investigação (DT 16) para detectar a lâmina." },
+        "BengalaCombate": { nome: "Bengala de Combate", dano: "1d4+FOR", tipo: "Impacto", alcance: "Corpo a corpo", municao: "-", bonus: 0, pericia: "Combate (Armas Exóticas)", atributo: "FOR", pressao: 0, categoria: "Corpo a Corpo", classificacao: "Exótica", efeito: "Passa por acessório: ninguém a vê como arma. Bengala reforçada, no estilo do Bartitsu." },
         "Machado": { nome: "Machado de Incêndio", dano: "1d6+FOR", tipo: "Corte", alcance: "Corpo a corpo", municao: "-", bonus: 0, pericia: "Combate (Armas Pesadas)", atributo: "FOR", pressao: 0, categoria: "Corpo a Corpo", classificacao: "Pesada", efeito: "Concede Vantagem para destruir portas." },
         "MachadoLenhador": { nome: "Machado de Lenhador", dano: "1d8+FOR", tipo: "Corte", alcance: "Corpo a corpo", municao: "-", bonus: 0, pericia: "Combate (Armas Pesadas)", atributo: "FOR", pressao: 0, categoria: "Corpo a Corpo", classificacao: "Pesada", efeito: "Duas Mãos. Focado em corte bruto." },
         "Marreta": { nome: "Marreta de Demolição", dano: "1d10+FOR", tipo: "Impacto", alcance: "Corpo a corpo", municao: "-", bonus: -1, pericia: "Combate (Armas Pesadas)", atributo: "FOR", pressao: 0, categoria: "Corpo a Corpo", classificacao: "Pesada", efeito: "Duas Mãos. Requisito: FOR 1. Penetração 2." },
@@ -4328,7 +4330,7 @@ let filtroSubAtualAtaques = 'Todos';
             recalcularBases(); atualizarStatusVisual('vida'); atualizarStatusVisual('san'); atualizarStatusVisual('pe'); aplicarStatusVisual(); aplicarSegredosUI(); aplicarModoSobrevivenciaVisuais(doc.data().modoSobrevivencia);
             
             window.isCarregandoFicha = false; // <--- LIBERA O RASTREADOR
-            window.__cargaEtapa = 1; window.__fichaPronta = true; window.__ultimaFichaCarregada = d_raw; window.__avisoCarga && window.__avisoCarga(false);
+            window.__cargaEtapa = 1; window.__fichaPronta = true; window.__ultimaFichaCarregada = d_raw; window.__mapaVttCampanha && window.__mapaVttCampanha(d_raw.campanhaId); window.__avisoCarga && window.__avisoCarga(false);
             window.__backupDiario && window.__backupDiario(d_raw);
         
         // === GATILHO DA INICIATIVA ===
@@ -13143,5 +13145,65 @@ if (window.__visaoJogadorFicha) {   // aviso no topo, para quem não é o criado
     };
 })();
 </script>
+<script id="mapa-vtt-na-ficha">
+/* Mapa (VTT) dentro da ficha: abre por cima, numa camada que fica carregada.
+   Voltar para a ficha só esconde a camada; abrir de novo é instantâneo (não recarrega).
+   Escondido, o navegador para de desenhar o mapa, então quase não pesa. */
+(function () {
+    const SUPER = 'pedroacpr@gmail.com';
+    let camp = '', admins = [], ov = null, fr = null;
+    function podeVer() {
+        const u = firebase.auth().currentUser; if (!u || !camp) return false;
+        if (new URLSearchParams(location.search).get('embed') === '1') return false;
+        const ps = localStorage.getItem('arquivo_perspectiva_sim') || 'padrao';
+        if (ps !== 'padrao' || (window.__simulandoJogador && window.__simulandoJogador())) return false;
+        const em = String(u.email || '').toLowerCase();
+        return em === SUPER || admins.includes(em);   // por enquanto o VTT é segredo: só admins (igual ao Hub)
+    }
+    function pintarBotao() { const b = document.getElementById('btn-mapa-vtt'); if (b) b.style.display = podeVer() ? '' : 'none'; }
+    window.__mapaVttCampanha = c => { camp = String(c || '').trim().toUpperCase(); pintarBotao(); };
+    firebase.auth().onAuthStateChanged(() => {
+        try { firebase.firestore().collection('configuracoes').doc('sistema').onSnapshot(d => { admins = ((d.exists && d.data().listaAdmins) || []).map(x => String(x).toLowerCase()); pintarBotao(); }, () => {}); } catch (e) {}
+        pintarBotao();
+    });
+    window.abrirMapaVtt = function () {
+        if (!camp) return;
+        if (!ov) {
+            ov = document.createElement('div'); ov.id = 'mapa-vtt-ov';
+            ov.innerHTML = '<div class="mv-bar"><button type="button" class="mv-voltar">← Ficha</button><span>Mapa · ' + camp + '</span></div><iframe title="Mapa da campanha" allow="fullscreen; clipboard-write" allowfullscreen></iframe>';
+            document.body.appendChild(ov); fr = ov.querySelector('iframe');
+            ov.querySelector('.mv-voltar').onclick = () => window.fecharMapaVtt();
+            // escondido = mapa pausado: segura o desenho (requestAnimationFrame) do VTT até a ficha abrir o mapa de novo
+            fr.addEventListener('load', () => {
+                try {
+                    const w = fr.contentWindow, raf = w.requestAnimationFrame.bind(w), fila = [];
+                    w.__mapaPausado = false;
+                    w.requestAnimationFrame = cb => { if (w.__mapaPausado) { fila.push(cb); return 0; } return raf(cb); };
+                    w.__retomarMapa = () => { w.__mapaPausado = false; fila.splice(0).forEach(cb => raf(cb)); };
+                    // dentro da ficha, o "↩ Hub" do VTT vira "voltar para a ficha"
+                    fr.contentDocument.querySelectorAll('a.mt-voltar').forEach(l => { l.addEventListener('click', ev => { ev.preventDefault(); window.fecharMapaVtt(); }); l.title = 'Voltar para a ficha'; const s = l.querySelector('.txt'); if (s) s.textContent = ' FICHA'; });
+                } catch (e) {}
+            });
+        }
+        const src = (window.__VTT_SRC || 'vtt.html') + '?campanha=' + encodeURIComponent(camp);
+        if (fr.dataset.src !== src) { fr.dataset.src = src; fr.src = src; }   // só carrega na primeira vez (ou se mudar a campanha)
+        ov.style.display = 'flex'; document.documentElement.classList.add('mapa-vtt-aberto');
+        try { fr.contentWindow.__retomarMapa && fr.contentWindow.__retomarMapa(); fr.contentWindow.dispatchEvent(new Event('resize')); } catch (e) {}
+    };
+    window.fecharMapaVtt = function () {
+        if (ov) ov.style.display = 'none'; document.documentElement.classList.remove('mapa-vtt-aberto');
+        try { fr.contentWindow.__mapaPausado = true; } catch (e) {}
+    };
+})();
+</script>
+<style>
+.btn-mapa-vtt{ position:fixed; top:14px; right:146px; z-index:999; background:none; border:none; font-size:19px; line-height:1; width:32px; height:32px; cursor:pointer; opacity:.55; transition:.2s; }
+.btn-mapa-vtt:hover{ opacity:1; }
+#mapa-vtt-ov{ position:fixed; inset:0; z-index:100000; display:none; flex-direction:column; background:#111; }
+#mapa-vtt-ov .mv-bar{ height:34px; flex:none; display:flex; align-items:center; gap:12px; padding:0 8px; background:#141414; color:#bbb; font:700 10px 'Inter',sans-serif; letter-spacing:.14em; text-transform:uppercase; border-bottom:1px solid #2a2a2a; }
+#mapa-vtt-ov .mv-voltar{ background:#dcd7cb; color:#1a1a1a; border:none; border-radius:3px; font:700 11px 'Inter',sans-serif; letter-spacing:.06em; padding:6px 12px; cursor:pointer; }
+#mapa-vtt-ov iframe{ flex:1; width:100%; border:0; background:#111; }
+html.mapa-vtt-aberto, html.mapa-vtt-aberto body{ overflow:hidden !important; }
+</style>
 </body>
 </html>
