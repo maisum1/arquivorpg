@@ -836,6 +836,10 @@ body.somente-leitura .def-input-bonus, body.somente-leitura #bonus-dt{pointer-ev
 .d-atq-desc{font-style:italic;opacity:.9}
 #aviso-carga-ficha{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;background:#9e0b0f;color:#fff;font:700 12px 'Inter',sans-serif;letter-spacing:.03em;padding:10px 14px;border-radius:4px;box-shadow:0 6px 20px rgba(0,0,0,.35);max-width:92vw;display:flex;gap:10px;align-items:center}
 #aviso-carga-ficha button{background:#fff;color:#9e0b0f;border:none;border-radius:3px;font:700 11px 'Inter',sans-serif;padding:6px 10px;cursor:pointer}
+#menu-criar-hab{position:fixed;z-index:9999;display:flex;flex-direction:column;min-width:140px;background:var(--bg-paper,#dcd7cb);border:1px solid var(--op-ink,#1a1a1a);box-shadow:0 6px 18px rgba(0,0,0,.3)}
+#menu-criar-hab button{background:transparent;border:none;border-bottom:1px dashed var(--card-border,rgba(0,0,0,.2));color:var(--op-ink,#1a1a1a);font:700 11px 'Inter',sans-serif;letter-spacing:1px;text-transform:uppercase;padding:11px 14px;text-align:left;cursor:pointer}
+#menu-criar-hab button:last-child{border-bottom:none}
+#menu-criar-hab button:hover{background:rgba(0,0,0,.06)}
 </style>
 
     
@@ -2430,10 +2434,10 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
 </div>
 
 <div id="modal-tpl-traco" class="modal-padrao">
-    <h3 class="section-header" style="margin:0 0 15px 0; display: block;">BANCO DE TRAÇOS</h3>
-    <input type="text" class="search-banco" placeholder="Pesquisar traço..." onkeyup="filtrarBanco(this, 'select-tpl-traco')">
+    <h3 class="section-header" style="margin:0 0 15px 0; display: block;">BANCO DE TRAÇOS E TALENTOS</h3>
+    <input type="text" class="search-banco" placeholder="Pesquisar traço ou talento..." onkeyup="filtrarBanco(this, 'select-tpl-traco')">
     <select id="select-tpl-traco" class="lista-padronizada" size="6" onchange="previewTemplate('traco')">
-        <option value="" style="color:var(--hp-red) !important; font-weight:bold;">Selecione um Traço...</option>
+        <option value="" style="color:var(--hp-red) !important; font-weight:bold;">Selecione um Traço ou Talento...</option>
     </select>
     <div id="preview-traco" style="font-size: 11px; color: var(--cor-geral); font-family: 'Special Elite', monospace; margin-bottom: 20px; min-height: 40px;"></div>
     <div style="display:flex; gap:10px; justify-content:center;">
@@ -2830,7 +2834,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
             <div class="carac-sec">
                 <div class="carac-cab">
                     <h3 class="section-header">TRAÇOS E TALENTOS</h3>
-                    <div class="carac-bts" id="bts-tracos"><button class="cris-btn" onclick="toggleElem('modal-tpl-traco')">+ LISTA</button><div class="cris-btn btn-criar" onclick="novaHabilidade()">+ CRIAR</div></div>
+                    <div class="carac-bts" id="bts-tracos"><button class="cris-btn" onclick="toggleElem('modal-tpl-traco')">+ LISTA</button><div class="cris-btn btn-criar" onclick="menuCriarHabilidade(this, event)">+ CRIAR</div></div>
                 </div>
                 <div id="lista-habilidades"></div>
             </div>
@@ -5245,11 +5249,26 @@ let filtroSubAtualAtaques = 'Todos';
         setTimeout(() => { let el = document.getElementById('pod-' + novaRef.id); if(el) el.parentElement.scrollIntoView({behavior: "smooth", block: "center"}); }, 300);
     }
     
-    async function novaHabilidade() { 
+    // + CRIAR na aba Traços e Talentos: um menuzinho para escolher o que criar
+    function menuCriarHabilidade(btn, ev) {
+        if (ev) ev.stopPropagation();
+        let m = document.getElementById('menu-criar-hab');
+        if (m) { m.remove(); return; }
+        m = document.createElement('div'); m.id = 'menu-criar-hab';
+        m.innerHTML = '<button type="button" data-t="traco">Traço</button><button type="button" data-t="talento">Talento</button>';
+        document.body.appendChild(m);
+        const r = btn.getBoundingClientRect();
+        m.style.top = (r.bottom + 4) + 'px'; m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + 'px';
+        m.onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; m.remove(); novaHabilidade(b.dataset.t); };
+        setTimeout(() => document.addEventListener('click', function fora(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('click', fora, true); } }, true), 0);
+    }
+    window.menuCriarHabilidade = menuCriarHabilidade;
+    async function novaHabilidade(tipo) { 
         const p = (isHexatombe || globalHexatombe) ? "hexa_habilidades" : "habilidades"; 
         let novaRef = db.collection("fichas").doc(atual).collection(p).doc();
         menusAbertos.add('hab-' + novaRef.id);
-        await novaRef.set({ nome: "Novo Traço", descricao: "", custoPf: "", custoPl: "", custoAdicional: "", concluido: false }); 
+        const tal = tipo === 'talento';
+        await novaRef.set({ nome: tal ? "Novo Talento" : "Novo Traço", tipoHab: tal ? 'talento' : 'traco', descricao: "", custoPf: "", custoPl: "", custoAdicional: "", concluido: false }); 
         setTimeout(() => { let el = document.getElementById('hab-' + novaRef.id); if(el) el.parentElement.scrollIntoView({behavior: "smooth", block: "center"}); }, 300);
     }
     
@@ -12881,13 +12900,14 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
                 const k = 'bib_' + e.id;
                 dict[k] = Object.assign({}, e.dados, { bibId: e.id });
                 const o = document.createElement('option'); o.value = k; o.dataset.bib = '1';
-                o.text = e.dados.nome || e.nome || 'Sem nome';
+                o.text = (e.dados.nome || e.nome || 'Sem nome') + (col === 'habilidades' && e.dados.tipoHab === 'talento' ? ' (Talento)' : '');
                 if (e.dados.categoria) o.dataset.categoria = e.dados.categoria;
                 if (e.dados.classificacao) o.dataset.classificacao = e.dados.classificacao;
                 if (e.dados.alcance) o.dataset.alcance = e.dados.alcance;
                 return o;
             };
-            const grupo = (rot, arr) => { if (!arr.length) return; const og = document.createElement('optgroup'); og.label = rot; og.dataset.bib = '1'; arr.forEach(e => og.appendChild(opcao(e))); sel.appendChild(og); };
+            const grupo = (rot, arr, topo) => { if (!arr.length) return; const og = document.createElement('optgroup'); og.label = rot; og.dataset.bib = '1'; arr.forEach(e => og.appendChild(opcao(e)));
+                if (topo) { const ph = [...sel.children].find(x => x.tagName === 'OPTION' && !x.value); if (ph) ph.after(og); else sel.prepend(og); } else sel.appendChild(og); };
             // 1) todo mundo: no meio das opções normais
             const todos = lista.filter(e => e.paraTodos);
             if (todos.length) {
@@ -12897,7 +12917,7 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
                 ops.forEach(o => og1 ? sel.insertBefore(o, og1) : sel.appendChild(o));   // tudo em ordem alfabética, como uma lista só
             }
             // 2) liberado só para esta persona/campanha  3) oculto (só o Mestre)
-            grupo('✦ Liberado para você', lista.filter(e => !e.paraTodos && e.__lib));
+            grupo('✦ Liberado para você', lista.filter(e => !e.paraTodos && e.__lib), true);   // no topo: é o que foi feito para esta persona
             grupo('🔒 Biblioteca (oculto)', lista.filter(e => !e.paraTodos && !e.__lib));
         });
     }
