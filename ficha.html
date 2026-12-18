@@ -3017,10 +3017,10 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         "MacoCigarros": { nome: "Maço de Cigarros", categoria: "Consumível", pressao: 0, quantidade: 1, descricao: "Uma tragada para acalmar os nervos. Recupera 1d3 de Lucidez (tolerância própria, à parte da dos remédios). Entretanto, quem fuma perde permanentemente 1 de Vitalidade máxima para cada década de vida como fumante." },
         "CantilBebida": { nome: "Cantil com Uísque", categoria: "Consumível", pressao: 0, quantidade: 1, descricao: "Um gole para acalmar os nervos. Recupera 1 de Lucidez, mas você sofre −1 em testes de AGI e SAG por 1 hora. A tolerância dura só enquanto o efeito dura: um novo gole dentro dessa hora exige dose dobrada; depois que passa, vale como o primeiro." },
         "GalaoGasolina": { nome: "Galão de Gasolina", categoria: "Consumível", pressao: 0, quantidade: 1, desgaste: "1-2", descricao: "Combustível (ex.: Motosserra). Role o Desgaste (1d6) ao fim de cada cena em que for usado: com 1 ou 2, o tanque seca. Também pode ser derramado (Ação Padrão) para incendiar uma área: quem estiver nela quando pegar fogo entra Em Chamas." },
-        "MunicaoCurto": { nome: "Munição Comum (Curto)", categoria: "Consumível", pressao: 0, quantidade: 1, descricao: "Balas padrão para armas de alcance Curto (pistolas, revólveres, submetralhadoras e escopetas). Cada unidade é um disparo: atirou, apague e anote a nova quantidade. Recarregar é uma Ação de Movimento." },
-        "MunicaoMedio": { nome: "Munição Comum (Médio)", categoria: "Consumível", pressao: 0, quantidade: 1, descricao: "Munição padrão para armas de alcance Médio (rifles, fuzis e bestas). Cada unidade é um disparo: atirou, apague e anote a nova quantidade. Recarregar é uma Ação de Movimento." },
-        "MunicaoLongo": { nome: "Munição Comum (Longo)", categoria: "Consumível", pressao: 0, quantidade: 1, descricao: "Munição padrão para armas de alcance Longo (rifles de precisão). Cada unidade é um disparo: atirou, apague e anote a nova quantidade. Recarregar é uma Ação de Movimento." },
-        "MunicaoExtremo": { nome: "Munição Comum (Extremo)", categoria: "Consumível", pressao: 0, quantidade: 1, descricao: "Munição padrão para armas de alcance Extremo (fuzis de precisão / sniper). Cada unidade é um disparo: atirou, apague e anote a nova quantidade. Recarregar é uma Ação de Movimento." },
+        "MunicaoCurto": { nome: "Munição Comum (Curto)", categoria: "Consumível", pressao: 0, quantidade: 1, descricao: "Cada unidade é uma recarga completa de qualquer arma de alcance Curto. Ao recarregar a arma (botão ⟳), gaste uma unidade." },
+        "MunicaoMedio": { nome: "Munição Comum (Médio)", categoria: "Consumível", pressao: 0, quantidade: 1, descricao: "Cada unidade é uma recarga completa de qualquer arma de alcance Médio. Ao recarregar a arma (botão ⟳), gaste uma unidade." },
+        "MunicaoLongo": { nome: "Munição Comum (Longo)", categoria: "Consumível", pressao: 0, quantidade: 1, descricao: "Cada unidade é uma recarga completa de qualquer arma de alcance Longo. Ao recarregar a arma (botão ⟳), gaste uma unidade." },
+        "MunicaoExtremo": { nome: "Munição Comum (Extremo)", categoria: "Consumível", pressao: 0, quantidade: 1, descricao: "Cada unidade é uma recarga completa de qualquer arma de alcance Extremo. Ao recarregar a arma (botão ⟳), gaste uma unidade." },
         "MunicaoPontaOca": { nome: "Munição Ponta Oca", categoria: "Consumível", pressao: 0, quantidade: 1, descricao: "+2 de dano contra alvos de Carne, mas o dano é cortado pela metade se o alvo tiver Proteção ou Cobertura de RD 4 ou mais." },
         "MunicaoPerfurante": { nome: "Munição Perfurante", categoria: "Consumível", pressao: 0, quantidade: 1, descricao: "Penetração 4. Atravessa: o dano que passar da vida restante do alvo segue para o próximo ser adjacente na linha de tiro (descontando RD 2)." },
         "Algemas": { nome: "Algemas Táticas", categoria: "Equipamento", pressao: 0, quantidade: 1, descricao: "Feitas de aço reforçado. Exigem um teste de Força DT 24 ou Crime DT 20 para escapar." },
@@ -6603,9 +6603,21 @@ let filtroSubAtualAtaques = 'Todos';
         inp.value = b !== '' ? n + '/' + b : String(n);
         clearTimeout(window['__munT' + id]); window['__munT' + id] = setTimeout(() => updateSub(id, 'ataques', 'municao', inp.value), 350);
     };
-    window.munRec = function(btn, id) {
+    // ⟳ Recarregar: enche a arma e gasta 1 Munição Comum do alcance dela (1 unidade = 1 recarga completa)
+    window.munRec = async function(btn, id) {
         const inp = btn.parentElement.querySelector('.mun-val'); const t = String(inp.value || '');
-        if (!t.includes('/')) return; const b = t.split('/')[1].trim(); inp.value = b + '/' + b;
+        if (!t.includes('/')) return; const b = t.split('/')[1].trim();
+        const card = btn.closest('[data-alcance]'), alc = String(card ? card.getAttribute('data-alcance') : '').trim();
+        const faixa = (alc.match(/curto|m[ée]dio|longo|extremo/i) || [''])[0].toLowerCase().replace('medio', 'médio');
+        if (faixa) {
+            const rot = faixa.charAt(0).toUpperCase() + faixa.slice(1), alvo = 'munição comum (' + faixa + ')';
+            const col = db.collection('fichas').doc(atual).collection((isHexatombe || globalHexatombe) ? 'hexa_inventario' : 'inventario');
+            let item = null;
+            try { const q = await col.get(); q.forEach(d => { const v = d.data(); if (!item && String(v.nome || '').trim().toLowerCase() === alvo) item = { id: d.id, q: parseInt(v.quantidade) || 0 }; }); } catch (e) {}
+            if (item && item.q > 0) { try { await col.doc(item.id).update({ quantidade: item.q - 1 }); } catch (e) {} }
+            else if (!confirm('Sem Munição Comum (' + rot + ') no inventário.\n\nRecarregar mesmo assim (munição especial, emprestada, achada na cena)?')) return;
+        }
+        inp.value = b + '/' + b;
         updateSub(id, 'ataques', 'municao', inp.value);
     };
     window.ajQtdItem = function(btn, id, d) {
