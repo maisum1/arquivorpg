@@ -1123,7 +1123,7 @@ body.tema-escuro .base-card .btn-open:hover {
         async function criarNovaFicha() {
             const user = auth.currentUser;
             const nomeJogador = window.nomeJogadorGlobal || (user.displayName ? user.displayName : user.email);
-            const ref = await db.collection("fichas").add({ dono: user.uid, nomeJogador: nomeJogador, nome: "NOVA PERSONA", nex: "5%", forca: 0, agilidade: 0, sagacidade: 0, vigor: 0, vontade: 0, vidaAtual: 12, vidaMax: 12, sanAtual: 50, sanMax: 50, peAtual: 2, peMax: 2, pX: 50, pY: 50, pZ: 1, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+            const ref = await db.collection("fichas").add({ dono: user.uid, perfil: window.perfilNova ? window.perfilNova() : 'jogador', nomeJogador: nomeJogador, nome: "NOVA PERSONA", nex: "5%", forca: 0, agilidade: 0, sagacidade: 0, vigor: 0, vontade: 0, vidaAtual: 12, vidaMax: 12, sanAtual: 50, sanMax: 50, peAtual: 2, peMax: 2, pX: 50, pY: 50, pZ: 1, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
             window.location.href = `ficha.html?id=${ref.id}`;
         }
 
@@ -1289,6 +1289,10 @@ body.tema-escuro .base-card .btn-open:hover {
             }
             
             html += '<button class="dropdown-item" onclick="if(window.clonarFicha) window.clonarFicha(\'' + id + '\')">📋 Duplicar</button>';
+            if (window.__perfilAtivo && extraContext === 'hub-proprio') {
+                const outro = window.perfilAtual() === 'mestre' ? 'jogador' : 'mestre';
+                html += '<button class="dropdown-item" onclick="window.moverPerfil(\'' + id + '\', \'' + outro + '\')">↔ Mover para o perfil ' + (outro === 'mestre' ? 'Mestre' : 'Jogador') + '</button>';
+            }
             
             if (isMestre || isSuperAdmin) {
                 if (extraContext === 'hub-proprio') {
@@ -2078,6 +2082,7 @@ let botoesAcao = `<button class="btn-action-node" style="font-size: 16px; opacit
                     ...dadosOriginais,
                     nome: novoNome,
                     dono: currentUser ? currentUser.uid : dadosOriginais.dono,
+                    perfil: window.perfilNova ? window.perfilNova() : (dadosOriginais.perfil || 'jogador'),
                     nomeJogador: currentUser ? (window.nomeJogadorGlobal || currentUser.displayName || currentUser.email) : dadosOriginais.nomeJogador,   // a cópia é minha: leva o meu nome
                     campanhaId: null,      
                     campanhaNome: null,    
@@ -2307,9 +2312,28 @@ document.addEventListener('click', function() {
         ov().classList.add('on');
         const b = ov().querySelector('.perfil'); if (b) b.focus();
     };
+    window.perfilAtual = () => (localStorage.getItem('arquivo_perspectiva_sim') || '') === 'jogador' ? 'jogador' : 'mestre';
+    // persona nova: quem não é Mestre sempre cria como jogador
+    window.perfilNova = () => window.__perfilAtivo ? window.perfilAtual() : 'jogador';
+    window.moverPerfil = async (id, perfil) => {
+        try { await db.collection('fichas').doc(id).update({ perfil }); alert('Persona movida para o perfil ' + (perfil === 'mestre' ? 'Mestre' : 'Jogador') + '.'); }
+        catch (e) { console.warn(e); alert('Não foi possível mover.'); }
+    };
+    // uma vez: personas antigas (sem perfil) vão para Jogador se estão em campanha de outro Mestre; o resto fica no Mestre
+    async function migrarPerfis(user) {
+        const k = 'arquivo_perfis_migrados_' + user.uid; if (localStorage.getItem(k)) return;
+        try {
+            const minhas = new Set(); (await db.collection('campanhas').where('dono', '==', user.uid).get()).forEach(d => { const c = d.data().codigo; if (c) minhas.add(String(c).toUpperCase()); });
+            const fs = await db.collection('fichas').where('dono', '==', user.uid).get(), ups = [];
+            fs.forEach(d => { const f = d.data(); if (f.perfil || f.isNpcAmeaca) return; const cod = String(f.campanhaId || '').toUpperCase(); ups.push(d.ref.update({ perfil: (cod && !minhas.has(cod)) ? 'jogador' : 'mestre' })); });
+            await Promise.all(ups); localStorage.setItem(k, '1');
+        } catch (e) { console.warn('perfis', e); }
+    }
     let jaVerificou = false;
     window.verificarPerfil = async function(user) {
         if (jaVerificou || !user) return; jaVerificou = true;
+        window.__perfilAtivo = true;
+        migrarPerfis(user).then(() => { if (window.carregarFichasJogador && window.__fichasJogadorUid) window.carregarFichasJogador(window.__fichasJogadorUid); });
         const bt = document.getElementById('btn-trocar-perfil'); if (bt) bt.style.display = 'block';
         let perfil = localStorage.getItem(CHAVE);
         if (!perfil) {
@@ -2566,6 +2590,8 @@ document.addEventListener('click', function() {
             ordenarDocs(snap).forEach(doc => {
                 const docData = doc.data();
                 const docId = doc.id;
+                // Mestre e Jogador têm personas separadas: cada perfil só vê as suas
+                if (window.__perfilAtivo && !docData.isNpcAmeaca && (docData.perfil || 'mestre') !== window.perfilAtual()) return;
                 minhasFichasGlobais.push({ id: docId, nome: docData.nome || 'Persona Desconhecida', npcAmeaca: !!docData.isNpcAmeaca });
 
                 if (docData.isNpcAmeaca) {
