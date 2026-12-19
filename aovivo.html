@@ -47,6 +47,25 @@
         details.guia ol { padding-left: 20px; }
         details.guia code { background: var(--card-hover); padding: 1px 4px; border-radius: 2px; }
         .msg-ok { color: var(--ok); font-size: 12px; }
+        .gravs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+        .grav-camp { font: 700 15px 'Crimson Text', serif; letter-spacing: 1px; text-transform: uppercase; margin: 12px 0 6px; }
+        .grav { display: flex; align-items: center; gap: 12px; border: 1px solid var(--card-border); background: var(--card-bg); border-radius: 4px; padding: 10px 12px; cursor: pointer; }
+        .grav:hover { background: var(--card-hover); }
+        .grav-play { width: 34px; height: 34px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--op-ink); color: var(--bg-paper); font-size: 13px; }
+        .grav-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+        .grav-txt b { font: 700 16px 'Crimson Text', serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .grav-txt small { font-size: 12px; color: var(--cor-geral); }
+        .grav-x { border: none; background: none; color: var(--cor-geral); cursor: pointer; font-size: 14px; }
+        #grav-ov { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.8); display: flex; align-items: center; justify-content: center; padding: 14px; }
+        .grav-caixa { width: min(1100px, 100%); background: var(--bg-paper); border-radius: 4px; padding: 10px; }
+        .grav-topo { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+        .grav-topo b { font: 700 18px 'Crimson Text', serif; letter-spacing: 1px; text-transform: uppercase; }
+        .grav-video { position: relative; aspect-ratio: 16/9; background: #000; }
+        .grav-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+        .grav-fora { display: inline-block; margin-top: 8px; font-size: 12px; color: var(--cor-geral); }
+        .aviso-push { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; border: 1px dashed var(--card-border); border-radius: 4px; padding: 10px 12px; font-size: 13px; margin-bottom: 4px; }
+        details.guia input { width: 100%; font: 13px 'Courier Prime', monospace; padding: 7px; background: transparent; color: var(--op-ink); border: 1px solid var(--card-border); border-radius: 3px; }
+        details.guia label { display: block; font: 900 9.5px 'Inter', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--cor-geral); margin: 10px 0 4px; }
         /* ---- assistir ---- */
         .assistir { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 330px; }
         .tela { background: #000; position: relative; min-height: 0; display: flex; flex-direction: column; }
@@ -98,7 +117,7 @@
     if (localStorage.getItem('temaFichaAmeaca') === 'escuro') document.body.classList.add('tema-escuro');
     $('btn-tema').onclick = () => { const e = !document.body.classList.contains('tema-escuro'); document.body.classList.toggle('tema-escuro', e); document.documentElement.classList.remove('pre-escuro'); localStorage.setItem('temaFichaAmeaca', e ? 'escuro' : 'claro'); };
 
-    let USER = null, NOME = '', MINHAS = new Map(), MESTRE_DE = new Map(), LIVES = new Map(), unsubLives = null, unsubChat = null, ASSISTINDO = null;
+    let CFG_PUSH = {}, USER = null, NOME = '', MINHAS = new Map(), MESTRE_DE = new Map(), LIVES = new Map(), unsubLives = null, unsubChat = null, ASSISTINDO = null;
     const bloquear = m => { $('app').innerHTML = `<div class="bloqueio">${m}</div>`; };
 
     auth.onAuthStateChanged(async user => {
@@ -116,6 +135,8 @@
             cs.forEach(d => { const c = d.data(); if (c.codigo) { MESTRE_DE.set(c.codigo, c.nome || c.codigo); MINHAS.set(c.codigo, c.nome || c.codigo); } });
         } catch (e) {}
         window.__EH_SUPER = email === SUPER_ADMIN && ps === 'padrao';
+        try { const c = await db.collection('config').doc('push').get(); CFG_PUSH = c.exists ? c.data() : {}; } catch (e) { CFG_PUSH = {}; }
+        atualizarCampsAviso();
         unsubLives = db.collection('aovivo').onSnapshot(q => {
             LIVES.clear(); q.forEach(d => LIVES.set(d.id, Object.assign({ id: d.id }, d.data())));
             const v = new URLSearchParams(location.search).get('ver');
@@ -128,8 +149,9 @@
     function lista() {
         ASSISTINDO = null; $('titulo').innerHTML = 'Ao vivo<span class="sub">Transmissões do A.R.Q.U.I.V.O. · só para quem tem conta</span>';
         const ativas = [...LIVES.values()].filter(l => l.aoVivo && podeVer(l));
-        let h = '<div class="pagina"><div class="sec">Agora</div>';
+        let h = '<div class="pagina"><div id="avisos-box"></div><div class="sec">Agora</div>';
         h += ativas.length ? '<div class="lives">' + ativas.map(l => `<div class="live" data-ver="${esc(l.id)}"><span class="selo">AO VIVO</span><h3>${esc(l.nome || l.id)}</h3><p>${esc(l.titulo || 'Sessão em andamento')}</p></div>`).join('') + '</div>' : '<div class="vazio">Ninguém transmitindo agora.</div>';
+        h += '<div id="grav-box"></div>';
         if (MESTRE_DE.size) {
             const cods = [...MESTRE_DE.keys()], sel = localStorage.getItem('aovivo_camp') && MESTRE_DE.has(localStorage.getItem('aovivo_camp')) ? localStorage.getItem('aovivo_camp') : cods[0], l = LIVES.get(sel) || {};
             h += `<div class="sec">Transmitir (Mestre)</div><div class="painel">
@@ -138,17 +160,25 @@
                 <label>Título da sessão (opcional)</label><input id="m-tit" placeholder="Ex.: Sessão 7 — O hospital" value="${esc(l.titulo || '')}">
                 <label>Quem pode assistir</label><select id="m-quem"><option value="todos" ${l.quem !== 'campanha' ? 'selected' : ''}>Todo mundo com conta no A.R.Q.U.I.V.O.</option><option value="campanha" ${l.quem === 'campanha' ? 'selected' : ''}>Só quem joga esta campanha</option></select>
                 <div class="linha">${l.aoVivo ? '<button type="button" class="btn verm" id="m-parar">⏹ Encerrar live</button><button type="button" class="btn leve" id="m-salvar">Salvar</button><button type="button" class="btn leve" data-ver="' + esc(sel) + '">Ver a live e o chat</button><span class="selo">VOCÊ ESTÁ AO VIVO</span>' : '<button type="button" class="btn cheio" id="m-ir">🔴 Começar live</button><button type="button" class="btn leve" id="m-salvar">Salvar sem começar</button>'}<span class="msg-ok" id="m-ok"></span></div>
+                <details class="guia" open><summary>🎞 Adicionar gravação desta campanha</summary>
+                    <label>Título</label><input id="g-tit" placeholder="Ex.: Sessão 7 — O hospital">
+                    <label>Link do YouTube (não listado) ou do Google Drive</label><input id="g-url" placeholder="https://youtu.be/…  ou  https://drive.google.com/file/d/…">
+                    <div class="linha"><button type="button" class="btn" id="g-add">Adicionar</button><span class="msg-ok" id="g-ok"></span></div>
+                </details>
                 <details class="guia"><summary>Como configurar o OBS (uma vez só)</summary><ol>
                     <li>Abra <b>meshcast.io</b> no navegador e vá na parte <b>WHIP</b>. Copie o <b>link de assistir</b> e cole aqui em cima.</li>
-                    <li>No OBS: <b>Configurações → Transmissão → Serviço: WHIP</b>. Cole o <b>servidor</b> e o <b>token</b> que o Meshcast mostra.</li>
-                    <li>Em <b>Saída</b> (modo avançado): intervalo de keyframe <code>1 s</code>, preset <code>veryfast</code>, perfil <code>high</code>, tune <code>fastdecode</code> e <code>bframes=0</code> nas opções do x264 (as configurações que o Meshcast recomenda).</li>
+                    <li>No OBS: <b>Configurações → Transmissão → Serviço: WHIP</b>. Em <b>Servidor</b>, cole o <b>WHIP URL</b> do Meshcast; deixe o <b>Bearer Token</b> em branco.</li>
+                    <li>Em <b>Saída</b> (modo avançado): intervalo de keyframe <code>1 s</code>, controle de taxa <code>CRF 23</code>, preset <code>veryfast</code>, perfil <code>high</code>, tune <code>fastdecode</code> e <code>bframes=0</code> nas opções do x264 (as configurações que o Meshcast recomenda).</li>
                     <li>Para guardar a sessão, marque também <b>Gravar</b> no OBS: o vídeo fica no seu PC.</li>
                     <li>No dia: clique <b>Iniciar transmissão</b> no OBS e <b>🔴 Começar live</b> aqui. Os amigos entram no Hub → 📺 AO VIVO.</li>
                 </ol></details>
+                ${window.__EH_SUPER ? htmlCfgPush() : ''}
             </div>`;
         }
         h += '</div>';
         $('app').innerHTML = h;
+        pintarAvisos(); ligarCfgPush(); ouvirGravacoes(); pintarGravacoes();
+        if ($('g-add')) $('g-add').onclick = adicionarGravacao;
         const camp = $('m-camp'); if (camp) camp.onchange = () => { localStorage.setItem('aovivo_camp', camp.value); lista(); };
         const dadosForm = () => {
             const c = $('m-camp').value, link = $('m-link').value.trim();
@@ -161,9 +191,152 @@
             try { await db.collection('aovivo').doc(f.c).set(Object.assign(f.d, extra || {}), { merge: true }); if ($('m-ok')) $('m-ok').textContent = msg; } catch (e) { alert('Não foi possível salvar.'); }
         };
         if ($('m-salvar')) $('m-salvar').onclick = () => gravar(null, '✓ Salvo');
-        if ($('m-ir')) $('m-ir').onclick = () => gravar({ aoVivo: true, inicio: Date.now() }, '');
+        if ($('m-ir')) $('m-ir').onclick = async () => { const c = $('m-camp').value; await gravar({ aoVivo: true, inicio: Date.now() }, ''); avisarLive(c); };
         if ($('m-parar')) $('m-parar').onclick = () => { if (confirm('Encerrar a live? (Pare também a transmissão no OBS.)')) gravar({ aoVivo: false }, ''); };
     }
+    // ================= gravações (VOD): o vídeo fica no YouTube/Drive, o player aparece aqui =================
+    const GRAV = new Map(), unsubGrav = new Map();
+    function embedDe(url) {
+        const u = String(url || '').trim(); let m;
+        if ((m = u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|live\/|shorts\/|embed\/))([\w-]{11})/))) return 'https://www.youtube-nocookie.com/embed/' + m[1] + '?rel=0&modestbranding=1';
+        if ((m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]{20,})/))) return 'https://drive.google.com/file/d/' + m[1] + '/preview';
+        return '';
+    }
+    function campsComGravacao() { const s = new Set(); LIVES.forEach(l => { if (podeVer(l)) s.add(l.id); }); MESTRE_DE.forEach((_, c) => s.add(c)); return s; }
+    function ouvirGravacoes() {
+        campsComGravacao().forEach(c => {
+            if (unsubGrav.has(c)) return;
+            unsubGrav.set(c, db.collection('aovivo').doc(c).collection('gravacoes').onSnapshot(q => {
+                const arr = []; q.forEach(d => arr.push(Object.assign({ id: d.id, camp: c }, d.data())));
+                arr.sort((a, b) => (b.t || 0) - (a.t || 0)); GRAV.set(c, arr); pintarGravacoes();
+            }, () => {}));
+        });
+    }
+    function pintarGravacoes() {
+        const box = $('grav-box'); if (!box) return;
+        const camps = [...campsComGravacao()].filter(c => (GRAV.get(c) || []).length);
+        if (!camps.length) { box.innerHTML = MESTRE_DE.size ? '<div class="sec">Gravações</div><div class="vazio" style="font-size:14px">Nenhuma gravação ainda. Adicione no painel do Mestre, aqui embaixo.</div>' : ''; return; }
+        const nomeC = c => (LIVES.get(c) && LIVES.get(c).nome) || MESTRE_DE.get(c) || MINHAS.get(c) || c;
+        box.innerHTML = '<div class="sec">Gravações</div>' + camps.map(c => `${camps.length > 1 ? `<div class="grav-camp">${esc(nomeC(c))}</div>` : ''}<div class="gravs">` + GRAV.get(c).map(g => `<div class="grav" data-grav="${esc(c)}|${esc(g.id)}"><span class="grav-play">▶</span><span class="grav-txt"><b>${esc(g.titulo || 'Sessão')}</b><small>${g.t ? new Date(g.t).toLocaleDateString('pt-BR') : ''}${camps.length > 1 ? '' : ' · ' + esc(nomeC(c))}</small></span>${(MESTRE_DE.has(c) || window.__EH_SUPER) ? `<button type="button" class="grav-x" data-apagar-grav="${esc(c)}|${esc(g.id)}" title="Apagar">✕</button>` : ''}</div>`).join('') + '</div>').join('');
+    }
+    async function adicionarGravacao() {
+        const c = $('m-camp').value, url = $('g-url').value.trim(), tit = $('g-tit').value.trim();
+        if (!embedDe(url)) { alert('Cole um link do YouTube (youtu.be/… ou youtube.com/watch?v=…) ou do Google Drive (drive.google.com/file/d/…).'); return; }
+        try {
+            const atual = LIVES.get(c) || {};
+            await db.collection('aovivo').doc(c).set({ nome: MESTRE_DE.get(c), quem: atual.quem || 'todos', mestre: USER.uid }, { merge: true });
+            await db.collection('aovivo').doc(c).collection('gravacoes').add({ titulo: tit || ('Sessão de ' + new Date().toLocaleDateString('pt-BR')), url, t: Date.now() });
+            $('g-url').value = ''; $('g-tit').value = ''; $('g-ok').textContent = '✓ Gravação adicionada';
+        } catch (e) { alert('Não foi possível salvar.'); }
+    }
+    function abrirGravacao(c, id) {
+        const g = (GRAV.get(c) || []).find(x => x.id === id); if (!g) return;
+        const ov = document.createElement('div'); ov.id = 'grav-ov';
+        ov.innerHTML = `<div class="grav-caixa"><div class="grav-topo"><b>${esc(g.titulo || 'Sessão')}</b><button type="button" class="btn leve" id="grav-fechar">✕ Fechar</button></div><div class="grav-video"><iframe src="${esc(embedDe(g.url))}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe></div><a class="grav-fora" href="${esc(g.url)}" target="_blank" rel="noopener">Não carregou? Abrir no ${/drive\.google/.test(g.url) ? 'Drive' : 'YouTube'} ↗</a></div>`;
+        document.body.appendChild(ov);
+        const fechar = () => ov.remove();
+        $('grav-fechar').onclick = fechar; ov.addEventListener('click', e => { if (e.target === ov) fechar(); });
+    }
+
+    // ================= avisos no celular (Web Push) =================
+    const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const u8 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); s += '='.repeat((4 - s.length % 4) % 4); return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+    const ehIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const pushPronto = () => !!(CFG_PUSH && CFG_PUSH.publica && CFG_PUSH.worker);
+    const idAviso = ep => { let h = 0; for (let i = 0; i < ep.length; i++) h = (h * 31 + ep.charCodeAt(i)) | 0; return USER.uid + '_' + (h >>> 0).toString(36); };
+    const caixaAviso = (txt, bt) => `<div class="aviso-push"><span>${txt}</span>${bt || ''}</div>`;
+    async function pintarAvisos() {
+        const box = $('avisos-box'); if (!box) return;
+        if (!pushPronto()) { box.innerHTML = ''; return; }
+        if (ehIOS() && !instalado()) { box.innerHTML = caixaAviso('📲 Para receber aviso de live no iPhone: no Safari, toque em <b>Compartilhar → Adicionar à Tela de Início</b> e abra o A.R.Q.U.I.V.O. pelo ícone.'); return; }
+        if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) { box.innerHTML = caixaAviso('Este navegador não recebe avisos de live.'); return; }
+        if (Notification.permission === 'denied') { box.innerHTML = caixaAviso('🔕 Os avisos deste site estão bloqueados nas configurações do aparelho.'); return; }
+        let sub = null; try { const reg = await navigator.serviceWorker.register('sw.js'); sub = await reg.pushManager.getSubscription(); } catch (e) {}
+        const ligado = !!sub && Notification.permission === 'granted' && localStorage.getItem('aovivo_push_id') === idAviso(sub.endpoint);
+        box.innerHTML = ligado ? caixaAviso('🔔 Você recebe aviso quando começar uma live.', '<button type="button" class="btn leve" id="push-off">Desligar</button>')
+                               : caixaAviso('🔕 Quer ser avisado no celular quando começar uma live?', '<button type="button" class="btn" id="push-on">🔔 Me avisar</button>');
+        if ($('push-on')) $('push-on').onclick = ligarAvisos;
+        if ($('push-off')) $('push-off').onclick = desligarAvisos;
+    }
+    async function ligarAvisos() {
+        const b = $('push-on'); if (b) { b.disabled = true; b.textContent = 'Ligando…'; }
+        try {
+            if (await Notification.requestPermission() !== 'granted') { pintarAvisos(); return; }
+            const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+            let sub = await reg.pushManager.getSubscription();
+            if (sub && sub.options && sub.options.applicationServerKey && b64u(sub.options.applicationServerKey) !== CFG_PUSH.publica) { await sub.unsubscribe(); sub = null; }
+            if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(CFG_PUSH.publica) });
+            const id = idAviso(sub.endpoint);
+            await db.collection('push').doc(id).set({ uid: USER.uid, nome: NOME, endpoint: sub.endpoint, camps: [...MINHAS.keys()], aparelho: ehIOS() ? 'iPhone/iPad' : (/android/i.test(navigator.userAgent) ? 'Android' : 'Computador'), t: Date.now() });
+            localStorage.setItem('aovivo_push_id', id);
+        } catch (e) { console.warn(e); alert('Não foi possível ligar os avisos neste aparelho.'); }
+        pintarAvisos();
+    }
+    async function desligarAvisos() {
+        try { const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); if (sub) { await db.collection('push').doc(idAviso(sub.endpoint)).delete().catch(() => {}); await sub.unsubscribe(); } } catch (e) {}
+        localStorage.removeItem('aovivo_push_id'); pintarAvisos();
+    }
+    async function atualizarCampsAviso() {   // mantém a lista de campanhas do aparelho em dia
+        const id = localStorage.getItem('aovivo_push_id'); if (!id || !id.startsWith(USER.uid + '_')) return;
+        try { await db.collection('push').doc(id).set({ camps: [...MINHAS.keys()], nome: NOME }, { merge: true }); } catch (e) {}
+    }
+    async function avisarLive(camp, teste) {
+        if (!CFG_PUSH.worker) return null;
+        try {
+            const r = await fetch(CFG_PUSH.worker, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(teste ? { teste: true, uid: USER.uid } : { camp }) });
+            const j = await r.json(); const ok = $('m-ok');
+            if (ok && j && j.ok && !j.jaAvisado) ok.textContent = '📣 Aviso enviado para ' + (j.enviados || 0) + ' aparelho(s).';
+            return j;
+        } catch (e) { console.warn(e); return { erro: 'Não consegui falar com o Worker (' + (e.message || e) + ')' }; }
+    }
+    // ---- configuração única (só super admin) ----
+    function htmlCfgPush() {
+        const ok1 = !!CFG_PUSH.publica, ok2 = !!CFG_PUSH.worker;
+        return `<details class="guia" id="cfg-push" ${ok1 && ok2 ? '' : 'open'}><summary>🔔 Avisos no celular — configuração (uma vez só) ${ok1 && ok2 ? '· ✓ pronto' : ''}</summary>
+            <p><b>1. Chaves.</b> <span id="cp-st">${ok1 ? '✓ Já geradas.' : 'Ainda não geradas.'}</span> <button type="button" class="btn leve" id="cp-gerar">${ok1 ? 'Gerar de novo' : 'Gerar chaves'}</button></p>
+            <div id="cp-chaves" style="display:none">
+                <label>Chave pública (VAPID_PUBLICA)</label><div style="display:flex;gap:6px"><input id="cp-pub" readonly><button type="button" class="btn leve" data-copiar="cp-pub">Copiar</button></div>
+                <label>Chave privada (VAPID_PRIVADA) — copie agora: ela não fica salva em lugar nenhum</label><div style="display:flex;gap:6px"><input id="cp-priv" readonly><button type="button" class="btn leve" data-copiar="cp-priv">Copiar</button></div>
+            </div>
+            <p><b>2. O carteiro (Cloudflare, grátis).</b></p>
+            <ol>
+                <li>Entre em <b>dash.cloudflare.com</b> e crie uma conta grátis (não pede cartão).</li>
+                <li>No menu, vá em <b>Workers &amp; Pages</b> (às vezes fica dentro de <b>Compute</b>) → <b>Create</b> → comece pelo <b>Hello World</b>, dê o nome <code>arquivo-avisos</code> e clique em <b>Deploy</b>.</li>
+                <li>Clique em <b>Edit code</b>, apague tudo, cole o arquivo <code>worker-notificacoes.js</code> e clique em <b>Deploy</b>.</li>
+                <li>Em <b>Settings → Variables and Secrets</b>, adicione <code>VAPID_PUBLICA</code> (tipo Text) com a chave pública e <code>VAPID_PRIVADA</code> (tipo Secret) com a chave privada. Salve.</li>
+                <li>Copie o endereço do Worker (algo como <code>https://arquivo-avisos.SEU-NOME.workers.dev</code>). Abrindo ele no navegador deve aparecer <i>chaves: configuradas</i>.</li>
+            </ol>
+            <label>3. Endereço do Worker</label><div style="display:flex;gap:6px"><input id="cp-worker" placeholder="https://arquivo-avisos….workers.dev" value="${esc(CFG_PUSH.worker || '')}"><button type="button" class="btn leve" id="cp-salvar">Salvar</button></div>
+            <p><b>4.</b> Ligue os avisos lá em cima (🔔 Me avisar) e teste: <button type="button" class="btn leve" id="cp-teste" ${ok1 && ok2 ? '' : 'disabled'}>Enviar aviso de teste para mim</button> <span class="msg-ok" id="cp-msg"></span></p>
+        </details>`;
+    }
+    function ligarCfgPush() {
+        if (!$('cfg-push')) return;
+        $('cfg-push').addEventListener('click', e => { const b = e.target.closest('[data-copiar]'); if (!b) return; const i = $(b.dataset.copiar); i.select(); (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).then(() => { b.textContent = '✓ Copiado'; }).catch(() => { document.execCommand('copy'); b.textContent = '✓ Copiado'; }); });
+        $('cp-gerar').onclick = async () => {
+            if (CFG_PUSH.publica && !confirm('Gerar chaves novas desliga os avisos de todos os aparelhos (cada um vai precisar tocar em 🔔 de novo) e você terá que trocar as duas variáveis no Worker. Continuar?')) return;
+            const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+            const pub = b64u(await crypto.subtle.exportKey('raw', kp.publicKey)), priv = JSON.stringify(await crypto.subtle.exportKey('jwk', kp.privateKey));
+            try { await db.collection('config').doc('push').set({ publica: pub }, { merge: true }); CFG_PUSH.publica = pub; } catch (e) { alert('Não foi possível salvar a chave pública.'); return; }
+            $('cp-pub').value = pub; $('cp-priv').value = priv; $('cp-chaves').style.display = ''; $('cp-st').textContent = '✓ Geradas agora: copie as duas para o Worker.';
+            $('cp-gerar').textContent = 'Gerar de novo'; localStorage.removeItem('aovivo_push_id'); pintarAvisos();
+        };
+        $('cp-salvar').onclick = async () => {
+            const u = $('cp-worker').value.trim().replace(/\/+$/, '');
+            if (u && !/^https:\/\//i.test(u)) { alert('O endereço precisa começar com https://'); return; }
+            try { await db.collection('config').doc('push').set({ worker: u }, { merge: true }); CFG_PUSH.worker = u; $('cp-msg').textContent = '✓ Salvo'; $('cp-teste').disabled = !pushPronto(); pintarAvisos(); } catch (e) { alert('Não foi possível salvar.'); }
+        };
+        $('cp-teste').onclick = async () => {
+            $('cp-msg').textContent = 'Enviando…'; const j = await avisarLive(null, true);
+            $('cp-msg').textContent = !j ? 'Falta o endereço do Worker.' : j.erro ? '✗ ' + j.erro : (j.aparelhos ? '✓ Enviado para ' + j.enviados + ' de ' + j.aparelhos + ' aparelho(s) seu(s).' : 'Nenhum aparelho seu com avisos ligados. Toque em 🔔 Me avisar primeiro.');
+        };
+    }
+
+    $('app').addEventListener('click', e => {
+        const ap = e.target.closest('[data-apagar-grav]'); if (ap) { e.stopPropagation(); const [c, id] = ap.dataset.apagarGrav.split('|'); if (confirm('Apagar esta gravação da lista? (O vídeo continua no YouTube/Drive.)')) db.collection('aovivo').doc(c).collection('gravacoes').doc(id).delete().catch(() => alert('Não foi possível apagar.')); return; }
+        const gv = e.target.closest('[data-grav]'); if (gv) { const [c, id] = gv.dataset.grav.split('|'); abrirGravacao(c, id); }
+    });
     $('app').addEventListener('click', e => { const v = e.target.closest('[data-ver]'); if (v) assistir(v.dataset.ver); });
 
     // ---------------- assistir + chat ----------------
