@@ -298,7 +298,13 @@
         .abas button i { font-style: normal; font-size: 17px; line-height: 1; }
         .abas button span { font: 900 7.5px 'Inter', sans-serif !important; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
         /* ---------- navegador de cenas ---------- */
-        .cenas-nav { position: fixed; top: var(--topo); left: 0; right: 0; z-index: 60; max-height: min(52vh, 460px); display: flex; flex-direction: column; background: var(--bg-paper); border-bottom: 2px solid var(--op-ink); box-shadow: 0 12px 30px rgba(0,0,0,.45); transform: translateY(-110%); transition: transform .22s ease; visibility: hidden; }
+        .cenas-nav { position: fixed; top: var(--topo); left: 0; right: 0; z-index: 60; max-height: min(52vh, 460px); display: flex; flex-direction: column; background: var(--bg-paper); border-bottom: 2px solid var(--op-ink); box-shadow: 0 12px 30px rgba(0,0,0,.45); transform: translateY(-100%); transition: transform .22s ease, visibility .22s; visibility: hidden; }
+        body:not(.mestre) .cenas-nav { display: none; }
+        /* aba das cenas (como a do Roll20): pendurada na barra, no canto do mapa junto ao painel da direita */
+        .cn-aba { position: absolute; top: 100%; right: 14px; margin-top: 2px; width: 40px; height: 32px; visibility: visible; display: flex; align-items: center; justify-content: center; background: #1d1d1d; color: #e8e2d4; border: 1px solid #3a3a3a; border-top: 0; border-radius: 0 0 5px 5px; box-shadow: 0 4px 10px rgba(0,0,0,.45); cursor: pointer; padding: 0; }
+        .cn-aba:hover { background: #2a2a2a; }
+        .cn-aba svg { width: 20px; height: 20px; transition: transform .22s; }
+        .cenas-nav.on .cn-aba svg { transform: rotate(180deg); }
         body.tema-escuro .cenas-nav { background: #151515; border-color: #333; }
         .cenas-nav.on { transform: none; visibility: visible; }
         body.lado-on .cenas-nav { right: var(--lado); }
@@ -468,7 +474,6 @@
 <header class="vtt-top">
     <a href="index.html" class="mt-voltar" title="Voltar ao Hub">↩<span class="txt"> HUB</span></a>
     <div class="mt-titulo"><small id="t-sub">VTT</small><b id="t-camp">—</b></div>
-    <button type="button" class="mt-cenas so-mestre" id="b-cenas" title="Cenas: ver todas, trocar, configurar e levar os jogadores">🗺️<span> Cenas</span></button>
     <div class="mt-ferr">
         <button type="button" class="mt-pill so-mestre" id="b-aberto" title="Abrir ou fechar o VTT para os jogadores">🔒<span class="txt"> Fechado</span></button>
         <div class="mt-icones">
@@ -524,6 +529,7 @@
 
 <!-- editor de token -->
 <div class="cenas-nav" id="cenas-nav">
+    <button type="button" class="cn-aba" id="b-cenas" title="Cenas: ver todas, trocar, configurar e levar os jogadores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="7" y="3" width="13" height="10" rx="1"/><path d="M4 7v9a1 1 0 0 0 1 1h12"/><path d="M10 21l2-2 2 2"/></svg></button>
     <div class="cn-cab"><b>🗺️ Cenas</b><span class="dica">Clique para abrir · ⚙ configura · arraste a <i class="fita-mini"></i> fita amarela para levar os jogadores</span><span class="esp"></span><button type="button" class="btn" id="cn-r20" title="Trazer as páginas de um backup do Roll20 (ZIP do R20Exporter)">⇪ Importar do Roll20</button><button type="button" class="btn solido" id="cn-nova">＋ Nova cena</button><button type="button" class="cn-x" id="cn-x" title="Fechar">✕</button></div>
     <div class="cn-grade" id="cn-grade"></div>
 </div>
@@ -4450,7 +4456,7 @@
     function passosTut() {
         if (EH_MESTRE) return [
             { t: 'Bem-vindo ao VTT', x: 'Aqui você monta as cenas e os jogadores veem tudo no PC ou tablet deles, na hora. Os arquivos (mapas, artes, músicas, vídeos) ficam <b>só no seu computador</b> e vão direto para eles. Passe o mouse em qualquer botão para ver o que ele faz.' },
-            { a: '#b-cenas', t: '1. Cenas', x: '<b>🗺️ Cenas</b> abre todas as cenas com miniatura. Clique para abrir, <b>⚙</b> configura (imagem do mapa, <b>escala</b>, grade, luz) e <b>⋮</b> duplica ou apaga. A <b>fita amarela</b> marca onde os jogadores estão: <b>arraste-a</b> para levá-los a outra cena.' },
+            { a: '#b-cenas', t: '1. Cenas', x: 'A <b>aba de Cenas</b> (no canto de cima do mapa, junto ao painel) abre todas as cenas com miniatura. Clique para abrir, <b>⚙</b> configura (imagem do mapa, <b>escala</b>, grade, luz) e <b>⋮</b> duplica ou apaga. A <b>fita amarela</b> marca onde os jogadores estão: <b>arraste-a</b> para levá-los a outra cena.' },
             { a: '#b-cenas', t: '2. Escala (importante)', x: 'No ⚙ da cena, diga quantos <b>pixels do mapa valem 1 metro</b> (ou use <b>📏 Calibrar com a régua</b>: meça uma rua ou casa e diga o tamanho real). Os tokens têm <b>tamanho real em metros</b>, então ficam certos em qualquer mapa — da sala à cidade inteira.' },
             { a: '#b-lado', t: '3. O painel', x: 'A alça <b>☰</b> abre e fecha o painel: 📇 Fichas, ♟ Tokens, 📦 Objetos, ⌂ Casas, 🎵 Som, 📄 Documentos, 🎬 Cinemáticas e 👥 Jogadores.' },
             { a: '[data-aba=fichas]', antes: () => abrirLado('fichas'), t: '4. Fichas', x: 'Personas, NPCs, Bestiário e Acervo, como no Hub. Clique para abrir a ficha; <b>＋♟</b> põe o token no mapa.' },
