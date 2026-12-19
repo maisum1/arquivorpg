@@ -3120,7 +3120,7 @@
                 if (DRAG) soltarArrasto();
                 else if (duplo(sx, sy)) {
                     const it = itemDe(A.k);
-                    if (A.k[0] === 'm' && EH_MESTRE) { if (it && it.ficha) abrirFichaMesa(it.ficha); else abrirEditorTk(A.k.slice(2)); }
+                    if (A.k[0] === 'm' && EH_MESTRE) abrirEditorTk(A.k.slice(2));
                     else if (it && it.tipo === 'desenho' && it.forma === 'texto') { const t = prompt('Texto:', it.texto || ''); if (t !== null && t.trim()) salvarOps([opMudar(refDe(A.k), it, { texto: t.trim() })]); }
                     else if (it && it.tipo === 'luz') editarLuz(A.k.slice(2));
                 }
@@ -5711,6 +5711,29 @@
         const pAud = mudouAud === undefined ? Promise.resolve() : mudouAud ? col.set({ d: mudouAud.d, t: Date.now() }).then(() => AUDS.set(k, mudouAud.d)) : col.delete().then(() => AUDS.delete(k));
         pAud.then(() => rVtt().collection('notasMestre').doc(k).set({ txt: v, nome: nomeTk(t), aud, t: Date.now() })).catch(e => { console.warn(e); toast('Não foi possível salvar a nota.'); });
     }
+    // ↗ no canto de cima à esquerda do token selecionado: abre a ficha (Mestre: na Mesa, se estiver aberta; jogador: a própria ficha)
+    const FIC_BTN = (() => {
+        const b = document.createElement('button'); b.id = 'fic-btn'; b.type = 'button'; b.title = 'Abrir a ficha';
+        b.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+        b.style.cssText = 'position:fixed;z-index:45;display:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--card-border);background:var(--bg-paper);color:var(--op-ink);cursor:pointer;padding:0;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.35)';
+        ['pointerdown', 'wheel', 'contextmenu'].forEach(ev => b.addEventListener(ev, e => e.stopPropagation()));
+        b.onclick = () => {
+            const k = [...SEL][0], t = k && k[0] === 'm' ? itemDe(k) : null; if (!t) return;
+            const ref = t.ficha || ((typeof prepDe === 'function' && prepDe(t)) || {}).ficha; if (!ref) return;
+            if (EH_MESTRE && !VER_JOG) abrirFichaMesa(ref); else abrirFicha(ref);
+        };
+        document.body.append(b); return b;
+    })();
+    (function tickFicha() {
+        requestAnimationFrame(tickFicha);
+        const k = SEL.size === 1 && !CAMERA ? [...SEL][0] : null, t = k && k[0] === 'm' ? itemDe(k) : null;
+        const ref = t && (t.ficha || ((typeof prepDe === 'function' && prepDe(t)) || {}).ficha);
+        const pode = t && ref && ((EH_MESTRE && !VER_JOG) || (donoTk(t) && donoTk(t) === meu()));
+        const r = pode ? retItem(k) : null;
+        if (!r) { FIC_BTN.style.display = 'none'; return; }
+        FIC_BTN.style.display = 'flex';
+        FIC_BTN.style.left = Math.round(r.x - 18) + 'px'; FIC_BTN.style.top = Math.round(r.y - 18) + 'px';
+    })();
     (function tick() {
         requestAnimationFrame(tick);
         const ok = EH_MESTRE && !VER_JOG && !CAMERA && SEL.size === 1;
