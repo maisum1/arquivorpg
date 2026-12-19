@@ -67,6 +67,11 @@
         .pasta-acoes button { background: rgba(0,0,0,.65); color: #fff; border: 0; padding: 3px 7px; cursor: pointer; font-size: 12px; border-radius: 2px; }
         .pasta-nova .pasta-capa { background: transparent; border-bottom: 1px dashed var(--card-border); color: var(--cor-geral); }
         .pasta-nova { border-style: dashed; box-shadow: none; }
+        .pasta-menu { position: absolute; left: 8px; right: 8px; top: 8px; z-index: 4; background: var(--bg-paper); border: 2px solid var(--op-ink); box-shadow: 0 8px 20px rgba(0,0,0,.35); padding: 8px; display: flex; flex-direction: column; gap: 4px; cursor: default; }
+        .pasta-menu b { font: 900 10px 'Inter', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--cor-geral); }
+        .pasta-menu button { text-align: left; background: none; border: 1px dashed var(--card-border); padding: 6px 8px; cursor: pointer; color: inherit; font: 700 14px 'Crimson Text', serif; letter-spacing: 1px; text-transform: uppercase; }
+        .pasta-menu button:hover { background: var(--op-ink); color: var(--bg-paper); }
+        .pasta-menu label { font: 11px 'Inter', sans-serif; color: var(--cor-geral); display: flex; gap: 6px; align-items: center; margin-top: 2px; }
         .grav-voltar { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
         .grav-voltar b { font: 700 18px 'Crimson Text', serif; letter-spacing: 1px; text-transform: uppercase; }
         .grav-mover { font-size: 11px; max-width: 130px; }
@@ -206,7 +211,6 @@
                 <details class="guia" open><summary>🎞 Adicionar gravação desta campanha</summary>
                     <label>Título</label><input id="g-tit" placeholder="Ex.: Sessão 7 — O hospital">
                     <label>Link do YouTube (não listado) ou do Google Drive</label><input id="g-url" placeholder="https://youtu.be/…  ou  https://drive.google.com/file/d/…">
-                    <label>Pasta</label><select id="g-pasta"></select>
                     <div class="linha"><button type="button" class="btn" id="g-add">Adicionar</button><span class="msg-ok" id="g-ok"></span></div>
                 </details>
                 <details class="guia"><summary>Como configurar o OBS (uma vez só)</summary><ol>
@@ -223,7 +227,6 @@
         $('app').innerHTML = h;
         pintarAvisos(); ligarCfgPush(); ligarCfgEmojis(); ouvirGravacoes(); pintarGravacoes();
         if ($('g-add')) $('g-add').onclick = adicionarGravacao;
-        pintarSelPasta(); if ($('m-camp')) $('m-camp').addEventListener('change', pintarSelPasta);
         const camp = $('m-camp'); if (camp) camp.onchange = () => { localStorage.setItem('aovivo_camp', camp.value); lista(); };
         const dadosForm = () => {
             const c = $('m-camp').value, link = $('m-link').value.trim();
@@ -258,52 +261,35 @@
             }, () => {}));
             db.collection('aovivo').doc(c).collection('pastas').onSnapshot(q => {
                 const arr = []; q.forEach(d => arr.push(Object.assign({ id: d.id, camp: c }, d.data())));
-                arr.sort((a, b) => (a.ordem || 0) - (b.ordem || 0)); PASTAS.set(c, arr); pintarGravacoes(); pintarSelPasta();
+                arr.sort((a, b) => (a.ordem || 0) - (b.ordem || 0)); PASTAS.set(c, arr); pintarGravacoes();
             }, () => {});
         });
     }
-    // pastas de gravações: cada campanha pode ter várias, com capa; vídeos sem pasta ficam em "Outros vídeos"
+    // pastas de gravações: UMA por campanha (com capa); dentro dela ficam todos os vídeos da campanha
     const PASTAS = new Map(); let GRAV_ABERTA = null;
     const nomeC = c => (LIVES.get(c) && LIVES.get(c).nome) || MESTRE_DE.get(c) || MINHAS.get(c) || c;
     const podeEditarC = c => MESTRE_DE.has(c) || !!window.__EH_SUPER;
-    function pastasDe(c) {
-        const ps = (PASTAS.get(c) || []).map(p => ({ c, id: p.id, nome: p.nome || 'Pasta', capa: p.capa || '', vids: (GRAV.get(c) || []).filter(g => g.pasta === p.id) }));
-        const ids = new Set(ps.map(p => p.id)), soltos = (GRAV.get(c) || []).filter(g => !g.pasta || !ids.has(g.pasta));
-        if (soltos.length) ps.push({ c, id: '', nome: ps.length ? 'Outros vídeos' : nomeC(c), capa: '', vids: soltos, virtual: true });
-        return ps;
-    }
+    const pastaDe = c => { const l = PASTAS.get(c) || [], d = l.find(x => x.id === 'pasta') || l[0]; const vids = GRAV.get(c) || []; return (d || vids.length) ? { c, nome: (d && d.nome) || nomeC(c), capa: (d && d.capa) || '', criada: !!d, vids } : null; };
     function pintarGravacoes() {
         const box = $('grav-box'); if (!box) return;
-        const camps = [...campsComGravacao()].filter(c => (GRAV.get(c) || []).length || (PASTAS.get(c) || []).length || podeEditarC(c));
+        const ps = [...campsComGravacao()].map(pastaDe).filter(Boolean);
+        const livres = [...MESTRE_DE.keys()].filter(c => !pastaDe(c));
         if (GRAV_ABERTA) {
-            const [c, id] = GRAV_ABERTA.split('|'), pa = pastasDe(c).find(p => p.id === id);
+            const pa = pastaDe(GRAV_ABERTA);
             if (pa) {
-                const ed = podeEditarC(c), opts = (PASTAS.get(c) || []).map(p => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('');
-                box.innerHTML = `<div class="sec">Gravações</div><div class="grav-voltar"><button type="button" class="btn leve" data-pasta-voltar="1">← Pastas</button><b>${esc(pa.nome)}</b><small style="color:var(--cor-geral)">${esc(nomeC(c))}</small></div>`
-                    + (pa.vids.length ? '<div class="gravs">' + pa.vids.map(g => `<div class="grav" data-grav="${esc(c)}|${esc(g.id)}"><span class="grav-play">▶</span><span class="grav-txt"><b>${esc(g.titulo || 'Sessão')}</b><small>${g.t ? new Date(g.t).toLocaleDateString('pt-BR') : ''}</small></span>${ed ? `<select class="campo grav-mover" data-mover-grav="${esc(c)}|${esc(g.id)}" title="Mover para outra pasta"><option value="">📁 Sem pasta</option>${opts}</select><button type="button" class="grav-x" data-apagar-grav="${esc(c)}|${esc(g.id)}" title="Apagar">✕</button>` : ''}</div>`).join('') + '</div>' : '<div class="vazio" style="font-size:14px">Nenhum vídeo nesta pasta ainda.</div>');
-                box.querySelectorAll('[data-mover-grav]').forEach(sel => { const [cc, gid] = sel.dataset.moverGrav.split('|'); const g = (GRAV.get(cc) || []).find(x => x.id === gid); sel.value = (g && g.pasta) || ''; });
+                const ed = podeEditarC(pa.c), c = pa.c;
+                box.innerHTML = `<div class="sec">Gravações</div><div class="grav-voltar"><button type="button" class="btn leve" data-pasta-voltar="1">← Pastas</button><b>${esc(pa.nome)}</b></div>`
+                    + (pa.vids.length ? '<div class="gravs">' + pa.vids.map(g => `<div class="grav" data-grav="${esc(c)}|${esc(g.id)}"><span class="grav-play">▶</span><span class="grav-txt"><b>${esc(g.titulo || 'Sessão')}</b><small>${g.t ? new Date(g.t).toLocaleDateString('pt-BR') : ''}</small></span>${ed ? `<button type="button" class="grav-x" data-apagar-grav="${esc(c)}|${esc(g.id)}" title="Apagar">✕</button>` : ''}</div>`).join('') + '</div>' : '<div class="vazio" style="font-size:14px">Nenhum vídeo nesta pasta ainda. Adicione pelo painel do Mestre, aqui embaixo.</div>');
                 return;
             }
             GRAV_ABERTA = null;
         }
-        if (!camps.length) { box.innerHTML = ''; return; }
-        let h = '<div class="sec">Gravações</div>';
-        camps.forEach(c => {
-            const ps = pastasDe(c), ed = podeEditarC(c);
-            if (!ps.length && !ed) return;
-            if (camps.length > 1) h += `<div class="grav-camp">${esc(nomeC(c))}</div>`;
-            h += '<div class="pastas">' + ps.map(p => `<div class="pasta" data-pasta="${esc(c)}|${esc(p.id)}">
+        if (!ps.length && !livres.length) { box.innerHTML = ''; return; }
+        box.innerHTML = '<div class="sec">Gravações</div><div class="pastas">' + ps.map(p => `<div class="pasta" data-pasta="${esc(p.c)}">
                 <div class="pasta-capa" style="${p.capa ? `background-image:url('${esc(p.capa)}')` : ''}">${p.capa ? '' : '🎞'}</div>
                 <div class="pasta-txt"><b>${esc(p.nome)}</b><small>${p.vids.length} vídeo${p.vids.length === 1 ? '' : 's'}</small></div>
-                ${ed && !p.virtual ? `<div class="pasta-acoes"><button type="button" data-pasta-capa="${esc(c)}|${esc(p.id)}" title="Trocar a capa">🖼</button><button type="button" data-pasta-nome="${esc(c)}|${esc(p.id)}" title="Renomear">✎</button><button type="button" data-pasta-del="${esc(c)}|${esc(p.id)}" title="Apagar a pasta">✕</button></div>` : ''}
-            </div>`).join('') + (ed ? `<div class="pasta pasta-nova" data-pasta-nova="${esc(c)}"><div class="pasta-capa">＋</div><div class="pasta-txt"><b>Nova pasta</b><small>com capa, para organizar os vídeos</small></div></div>` : '') + '</div>';
-        });
-        box.innerHTML = h;
-    }
-    function pintarSelPasta() {
-        const sel = $('g-pasta'), c = $('m-camp') && $('m-camp').value; if (!sel || !c) return;
-        const v = sel.value; sel.innerHTML = '<option value="">Sem pasta</option>' + (PASTAS.get(c) || []).map(p => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('');
-        if ([...sel.options].some(o => o.value === v)) sel.value = v;
+                ${podeEditarC(p.c) ? `<div class="pasta-acoes"><button type="button" data-pasta-capa="${esc(p.c)}" title="Trocar a capa">🖼</button><button type="button" data-pasta-nome="${esc(p.c)}" title="Renomear">✎</button>${!p.vids.length ? `<button type="button" data-pasta-del="${esc(p.c)}" title="Apagar a pasta">✕</button>` : ''}</div>` : ''}
+            </div>`).join('') + (livres.length ? `<div class="pasta pasta-nova" data-pasta-nova="1"><div class="pasta-capa">＋</div><div class="pasta-txt"><b>Nova pasta</b><small>uma por campanha, com capa</small></div></div>` : '') + '</div>';
     }
     function escolherCapa() {
         return new Promise(res => {
@@ -320,11 +306,22 @@
         });
     }
     async function garantirDocLive(c) { const atual = LIVES.get(c) || {}; if (!LIVES.has(c)) await db.collection('aovivo').doc(c).set({ nome: MESTRE_DE.get(c) || c, quem: atual.quem || 'todos', mestre: USER.uid }, { merge: true }); }
-    async function novaPasta(c) {
-        const nome = (prompt('Nome da pasta (ex.: Arco 1 — O Hospital):') || '').trim(); if (!nome) return;
-        const capa = confirm('Escolher uma imagem de capa agora?') ? await escolherCapa() : '';
-        try { await garantirDocLive(c); await db.collection('aovivo').doc(c).collection('pastas').add({ nome, capa, ordem: Date.now() }); }
-        catch (e) { console.warn(e); alert('Não foi possível criar a pasta.'); }
+    const refPasta = c => db.collection('aovivo').doc(c).collection('pastas').doc('pasta');
+    async function criarPasta(c, comCapa) {
+        try {
+            await garantirDocLive(c);
+            const capa = comCapa ? await escolherCapa() : '';
+            await refPasta(c).set(Object.assign({ nome: MESTRE_DE.get(c) || nomeC(c), ordem: Date.now() }, capa ? { capa } : {}), { merge: true });
+        } catch (e) { console.warn(e); alert('Não foi possível criar a pasta.'); }
+    }
+    function escolherCampanhaPasta(ancora) {
+        const livres = [...MESTRE_DE.keys()].filter(c => !pastaDe(c)); if (!livres.length) return;
+        document.querySelectorAll('.pasta-menu').forEach(m => m.remove());
+        const m = document.createElement('div'); m.className = 'pasta-menu';
+        m.innerHTML = '<b>Pasta de qual campanha?</b>' + livres.map(c => `<button type="button" data-pasta-camp="${esc(c)}">${esc(MESTRE_DE.get(c) || c)}</button>`).join('') + '<label><input type="checkbox" id="pm-capa" checked> escolher a capa agora</label>';
+        ancora.appendChild(m);
+        m.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('[data-pasta-camp]'); if (b) { const capa = $('pm-capa').checked; m.remove(); criarPasta(b.dataset.pastaCamp, capa); } });
+        setTimeout(() => document.addEventListener('click', function f(ev) { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener('click', f); } }), 0);
     }
     async function adicionarGravacao() {
         const c = $('m-camp').value, url = $('g-url').value.trim(), tit = $('g-tit').value.trim();
@@ -332,8 +329,8 @@
         try {
             const atual = LIVES.get(c) || {};
             await db.collection('aovivo').doc(c).set({ nome: MESTRE_DE.get(c), quem: atual.quem || 'todos', mestre: USER.uid }, { merge: true });
-            const pasta = ($('g-pasta') && $('g-pasta').value) || '';
-            await db.collection('aovivo').doc(c).collection('gravacoes').add(Object.assign({ titulo: tit || ('Sessão de ' + new Date().toLocaleDateString('pt-BR')), url, t: Date.now() }, pasta ? { pasta } : {}));
+            await db.collection('aovivo').doc(c).collection('gravacoes').add({ titulo: tit || ('Sessão de ' + new Date().toLocaleDateString('pt-BR')), url, t: Date.now() });
+            if (!(PASTAS.get(c) || []).length) refPasta(c).set({ nome: MESTRE_DE.get(c) || c, ordem: Date.now() }, { merge: true }).catch(() => {});
             $('g-url').value = ''; $('g-tit').value = ''; $('g-ok').textContent = '✓ Gravação adicionada';
         } catch (e) { alert('Não foi possível salvar.'); }
     }
@@ -456,18 +453,14 @@
 
     $('app').addEventListener('click', e => {
         const ap = e.target.closest('[data-apagar-grav]'); if (ap) { e.stopPropagation(); const [c, id] = ap.dataset.apagarGrav.split('|'); if (confirm('Apagar esta gravação da lista? (O vídeo continua no YouTube/Drive.)')) db.collection('aovivo').doc(c).collection('gravacoes').doc(id).delete().catch(() => alert('Não foi possível apagar.')); return; }
-        if (e.target.closest('[data-mover-grav]')) return;
-        const pc = e.target.closest('[data-pasta-capa]'); if (pc) { e.stopPropagation(); const [c, id] = pc.dataset.pastaCapa.split('|'); escolherCapa().then(capa => { if (capa) db.collection('aovivo').doc(c).collection('pastas').doc(id).update({ capa }).catch(() => alert('Não foi possível salvar a capa.')); }); return; }
-        const pn = e.target.closest('[data-pasta-nome]'); if (pn) { e.stopPropagation(); const [c, id] = pn.dataset.pastaNome.split('|'); const p = (PASTAS.get(c) || []).find(x => x.id === id); const n = (prompt('Novo nome da pasta:', p ? p.nome : '') || '').trim(); if (n) db.collection('aovivo').doc(c).collection('pastas').doc(id).update({ nome: n }).catch(() => alert('Não foi possível renomear.')); return; }
-        const pd = e.target.closest('[data-pasta-del]'); if (pd) { e.stopPropagation(); const [c, id] = pd.dataset.pastaDel.split('|'); if (confirm('Apagar esta pasta? Os vídeos dela vão para "Outros vídeos".')) db.collection('aovivo').doc(c).collection('pastas').doc(id).delete().catch(() => alert('Não foi possível apagar.')); return; }
-        const nv = e.target.closest('[data-pasta-nova]'); if (nv) { novaPasta(nv.dataset.pastaNova); return; }
+        const pc = e.target.closest('[data-pasta-capa]'); if (pc) { e.stopPropagation(); const c = pc.dataset.pastaCapa; escolherCapa().then(capa => { if (capa) refPasta(c).set({ capa, nome: (pastaDe(c) || {}).nome || nomeC(c) }, { merge: true }).catch(() => alert('Não foi possível salvar a capa.')); }); return; }
+        const pn = e.target.closest('[data-pasta-nome]'); if (pn) { e.stopPropagation(); const c = pn.dataset.pastaNome, n = (prompt('Nome da pasta:', (pastaDe(c) || {}).nome || nomeC(c)) || '').trim(); if (n) refPasta(c).set({ nome: n }, { merge: true }).catch(() => alert('Não foi possível renomear.')); return; }
+        const pd = e.target.closest('[data-pasta-del]'); if (pd) { e.stopPropagation(); if (confirm('Apagar esta pasta (ela está vazia)?')) refPasta(pd.dataset.pastaDel).delete().catch(() => alert('Não foi possível apagar.')); return; }
+        if (e.target.closest('.pasta-menu')) return;
+        const nv = e.target.closest('[data-pasta-nova]'); if (nv) { e.stopPropagation(); escolherCampanhaPasta(nv); return; }
         const vt = e.target.closest('[data-pasta-voltar]'); if (vt) { GRAV_ABERTA = null; pintarGravacoes(); return; }
         const pa = e.target.closest('[data-pasta]'); if (pa) { GRAV_ABERTA = pa.dataset.pasta; pintarGravacoes(); $('grav-box').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
         const gv = e.target.closest('[data-grav]'); if (gv) { const [c, id] = gv.dataset.grav.split('|'); abrirGravacao(c, id); }
-    });
-    $('app').addEventListener('change', e => {
-        const m = e.target.closest('[data-mover-grav]'); if (!m) return; const [c, id] = m.dataset.moverGrav.split('|');
-        db.collection('aovivo').doc(c).collection('gravacoes').doc(id).update({ pasta: m.value ? m.value : firebase.firestore.FieldValue.delete() }).catch(() => alert('Não foi possível mover.'));
     });
     $('app').addEventListener('click', e => { const v = e.target.closest('[data-ver]'); if (v) assistir(v.dataset.ver); });
 
