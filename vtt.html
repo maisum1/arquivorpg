@@ -3600,7 +3600,7 @@
     }
     async function addPersonas() {
         const ja = new Set([...TOK.values()].map(t => t.ficha).filter(Boolean));
-        const novas = [...FICHAS.entries()].filter(([id, f]) => !f.isNpcAmeaca && !ja.has('fichas:' + id));
+        const novas = [...FICHAS.entries()].filter(([id, f]) => !f.isNpcAmeaca && !ja.has('fichas:' + id) && aceito(f.dono));
         if (!novas.length) { toast('Todas as personas da campanha já têm token nesta cena.'); return; }
         const ops = novas.map(([id, f], i) => {
             const p = posNova(i), nome = (f.nome || 'Persona').trim();
@@ -4680,7 +4680,7 @@
         const am = [...AMEACAS.entries()].map(([id, a]) => ({ id, a, c: classAmeaca(a) }));
         const it = (ref, f, sub) => ({ ref, nome: f.nome || '—', sub: sub || '', foto: f.portrait || '' });
         const secs = [
-            ['personas', 'Personas', 'dos jogadores', [...FICHAS.entries()].filter(([, f]) => !f.isNpcAmeaca && f.dono !== VTT.dono).map(([id, f]) => it('fichas:' + id, f, f.nomeJogador || ''))],
+            ['personas', 'Personas', 'dos jogadores', [...FICHAS.entries()].filter(([, f]) => !f.isNpcAmeaca && f.dono !== VTT.dono && aceito(f.dono)).map(([id, f]) => it('fichas:' + id, f, f.nomeJogador || ''))],
             ['npcs', 'NPCs', 'humanos não hostis', am.filter(x => x.c.npc).map(x => it('ameacas:' + x.id, x.a)).concat([...FICHAS.entries()].filter(([, f]) => !f.isNpcAmeaca && f.dono === VTT.dono).map(([id, f]) => it('fichas:' + id, f, 'ficha sua')))],
             ['bestiario', 'Bestiário', 'criaturas e anomalias', am.filter(x => !x.c.npc && x.c.sub === 'bestiario').map(x => it('ameacas:' + x.id, x.a))],
             ['acervo', 'Acervo Humanoide', 'humanos, paranormais e criaturas complexas', am.filter(x => !x.c.npc && x.c.sub === 'acervo').map(x => it('ameacas:' + x.id, x.a)).concat([...FICHAS.entries()].filter(([, f]) => f.isNpcAmeaca).map(([id, f]) => it('fichas:' + id, f, 'persona transferida')))]
@@ -5351,6 +5351,7 @@
     }
 
     let MEMBROS = null;   // quem o Mestre aceitou na campanha (registro "codigos")
+    const aceito = uid => !MEMBROS || !uid || MEMBROS.has(uid) || uid === (VTT.dono || '') || uid === meu();
     function atualizarJogadoresVtt() {
         if (!EH_MESTRE || CAMERA || !VTT_OK) return;
         const jog = [...new Set([...FICHAS.values()].filter(f => !f.isNpcAmeaca && f.dono && (!MEMBROS || MEMBROS.has(f.dono))).map(f => f.dono))].sort();
@@ -5404,7 +5405,7 @@
             const rc = db.collection('codigos').doc(CODIGO), sc = await rc.get();
             if (!sc.exists && CAMP.dono === USER.uid) { const membros = [...jog].filter(u => u !== USER.uid); await rc.set({ dono: USER.uid, campanha: CAMP.id, membros, iniciado: Date.now() }); MEMBROS = new Set(membros); }
             else if (sc.exists) MEMBROS = new Set(sc.data().membros || []);
-            rc.onSnapshot(x => { MEMBROS = x.exists ? new Set(x.data().membros || []) : null; atualizarJogadoresVtt(); }, () => {});
+            rc.onSnapshot(x => { MEMBROS = x.exists ? new Set(x.data().membros || []) : null; atualizarJogadoresVtt(); redesenhar(); renderPainel(); }, () => {});
         } catch (e) { console.warn('codigos', e); }
         if (!CAMERA) await rVtt().set({ dono: CAMP.dono, campId: CAMP.id, codigo: CODIGO, jogadores: [...jog].filter(u => !MEMBROS || MEMBROS.has(u)).sort() }, { merge: true });
 
@@ -5462,7 +5463,7 @@
     function jogadoresReais() {
         const m = new Map();
         FICHAS.forEach(f => {
-            if (f.isNpcAmeaca || !f.dono || f.dono === (VTT.dono || meu())) return;
+            if (f.isNpcAmeaca || !f.dono || f.dono === (VTT.dono || meu()) || !aceito(f.dono)) return;
             const x = m.get(f.dono) || { jogador: f.nomeJogador || '', personas: [] }; x.personas.push(String(f.nome || 'Persona').split(/\s+/)[0]); if (!x.jogador && f.nomeJogador) x.jogador = f.nomeJogador; m.set(f.dono, x);
         });
         return m;
