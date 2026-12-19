@@ -467,6 +467,14 @@ body.tema-escuro .base-card .btn-open:hover {
         
         
     </style>
+<style id="estilo-arquivo">
+    /* ===== estilo unificado com a ficha de persona/ameaça =====
+       abas e botões: tracejado, Inter 900, cantos retos; ativo = faixa preta em Crimson Text com sombra;
+       cabeçalhos de seção: faixa preta em Crimson Text (como "Aptidões Naturais" na ficha) */
+    :root { --sombra-carimbo: 3px 3px 0 rgba(0,0,0,.4); }
+
+    #menu-abas .tab-btn { border-radius: 2px; }
+</style>
 </head>
 <body>
     <button class="btn-theme" onclick="alternarTema()" title="Alternar Modo Escuro/Claro">🌗</button>
@@ -502,6 +510,7 @@ body.tema-escuro .base-card .btn-open:hover {
         <input type="text" id="input-nome-jogador" class="hub-input" placeholder="Seu Nome...">
         <button class="btn-google" onclick="salvarNomeJogador()" style="width: 100%;">SALVAR IDENTIFICAÇÃO</button>
         <button class="btn-google" onclick="toggleModal('modal-config'); abrirLivro()" style="width: 100%; margin-top: 15px; border-color: var(--op-ink);">CONSULTAR LIVRO DO SISTEMA</button>
+        <button class="btn-google" id="btn-trocar-perfil" onclick="toggleModal('modal-config'); window.abrirPerfis(true)" style="width: 100%; margin-top: 15px; border-color: var(--op-ink); display:none;">TROCAR DE PERFIL</button>
         <button onclick="toggleModal('modal-config')" style="margin-top:15px; width:100%; background:transparent; color:var(--cor-geral); border:none; padding:10px; cursor:pointer; font-weight:bold; letter-spacing: 1px; font-family: 'Inter', sans-serif; font-size: 11px;">FECHAR PAINEL</button>
     </div>
 
@@ -971,6 +980,7 @@ body.tema-escuro .base-card .btn-open:hover {
                     listarAmeacas(user.uid); 
                     listarCampanhas(user.uid);
                     if (typeof carregarMonitorMestre === 'function') carregarMonitorMestre();
+                    window.verificarPerfil && window.verificarPerfil(user);
                 }
 
                 if (userEmail && !isSuperAdmin) {
@@ -985,6 +995,7 @@ body.tema-escuro .base-card .btn-open:hover {
                             listarAmeacas(user.uid); 
                             listarCampanhas(user.uid);
                             if (typeof carregarMonitorMestre === 'function') carregarMonitorMestre();
+                            window.verificarPerfil && window.verificarPerfil(user);
                         } else {
                             document.getElementById('btn-ameacas').style.display = 'none';
                             document.getElementById('btn-npcs').style.display = 'none';
@@ -2246,6 +2257,82 @@ document.addEventListener('click', function() {
 
 <div id="badge-simulacao-ativa" onclick="window.setPerspectivaSimulada('padrao')" title="Clique para voltar à visão de Criador (Super Admin)"></div>
 
+<style id="perfis-css">
+    #perfis-ov { position: fixed; inset: 0; z-index: 99998; background: #0d0d0d; color: #e8e2d4; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 34px; padding: 24px; }
+    #perfis-ov.on { display: flex; }
+    #perfis-ov h2 { margin: 0; font: 400 clamp(26px, 4vw, 40px) 'Special Elite', monospace; letter-spacing: 2px; text-align: center; }
+    #perfis-ov .perfis { display: flex; gap: clamp(18px, 4vw, 44px); flex-wrap: wrap; justify-content: center; }
+    #perfis-ov .perfil { background: none; border: 0; color: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 12px; font: 700 13px 'Inter', sans-serif; letter-spacing: 2px; text-transform: uppercase; opacity: .75; transition: opacity .15s, transform .15s; }
+    #perfis-ov .perfil:hover, #perfis-ov .perfil:focus-visible { opacity: 1; transform: scale(1.04); outline: none; }
+    #perfis-ov .av { width: clamp(110px, 16vw, 150px); aspect-ratio: 1; border: 3px solid transparent; display: flex; align-items: center; justify-content: center; font-size: clamp(48px, 7vw, 66px); background: #1c1a17; }
+    #perfis-ov .perfil:hover .av, #perfis-ov .perfil:focus-visible .av { border-color: #e8e2d4; }
+    #perfis-ov .perfil.mestre .av { background: linear-gradient(160deg, #3a0d0f, #1a0607); }
+    #perfis-ov .perfil.jogador .av { background: linear-gradient(160deg, #22303a, #0f161b); }
+    #perfis-ov small { display: block; font: 400 11px 'Inter', sans-serif; letter-spacing: .5px; text-transform: none; opacity: .7; margin-top: 4px; }
+    #perfis-ov .atual .av { border-color: #9e0b0f; }
+    #perfis-ov .pf-nota { font: 12px 'Inter', sans-serif; opacity: .55; text-align: center; max-width: 420px; }
+    #perfil-chip { position: fixed; left: 12px; bottom: 12px; z-index: 9990; display: none; background: #22303a; color: #e8e2d4; border: 0; padding: 6px 12px; font: 800 10px/1 'Inter', sans-serif; letter-spacing: 1px; text-transform: uppercase; border-radius: 2px; cursor: pointer; box-shadow: 3px 3px 0 rgba(0,0,0,.45); }
+    body.perfil-jogador #perfil-chip { display: block; }
+    body.perfil-jogador #btn-ameacas, body.perfil-jogador #btn-npcs, body.perfil-jogador #btn-campanhas, body.perfil-jogador #btn-mestre,
+    body.perfil-jogador #btn-biblioteca, body.perfil-jogador #btn-preparacao { display: none !important; }
+</style>
+<div id="perfis-ov" role="dialog" aria-label="Escolher perfil">
+    <h2>Quem está usando?</h2>
+    <div class="perfis">
+        <button type="button" class="perfil mestre" data-perfil="mestre"><span class="av">🕯️</span>Mestre<small>campanhas, ameaças e a mesa</small></button>
+        <button type="button" class="perfil jogador" data-perfil="jogador"><span class="av">👤</span>Jogador<small>só as suas personas</small></button>
+    </div>
+    <div class="pf-nota">A escolha fica salva. Para trocar depois: ⚙ Configurações → Trocar de perfil.</div>
+</div>
+<button type="button" id="perfil-chip" onclick="window.abrirPerfis(true)" title="Você está no perfil de jogador">👤 Perfil Jogador · Trocar</button>
+<script id="perfis-hub">
+(function() {
+    // Perfil (estilo Netflix): quem é Mestre escolhe uma vez entre Mestre e Jogador; fica salvo até trocar.
+    const CHAVE = 'arquivo_perfil';
+    const ov = () => document.getElementById('perfis-ov');
+    function aplicar(perfil) {
+        const sim = localStorage.getItem('arquivo_perspectiva_sim') || 'padrao';
+        if (perfil === 'jogador') localStorage.setItem('arquivo_perspectiva_sim', 'jogador');
+        else if (sim === 'jogador') localStorage.removeItem('arquivo_perspectiva_sim');
+        localStorage.setItem(CHAVE, perfil);
+    }
+    function marcarHub() {
+        const jog = (localStorage.getItem('arquivo_perspectiva_sim') || '') === 'jogador';
+        document.body.classList.toggle('perfil-jogador', jog);
+        if (jog && typeof mudarAbaHub === 'function') { try { mudarAbaHub('jogador'); } catch (e) {} }
+    }
+    window.abrirPerfis = function(trocando) {
+        const atual = localStorage.getItem(CHAVE) || '';
+        ov().querySelectorAll('.perfil').forEach(b => b.classList.toggle('atual', !!trocando && b.dataset.perfil === atual));
+        ov().classList.add('on');
+        const b = ov().querySelector('.perfil'); if (b) b.focus();
+    };
+    let jaVerificou = false;
+    window.verificarPerfil = async function(user) {
+        if (jaVerificou || !user) return; jaVerificou = true;
+        const bt = document.getElementById('btn-trocar-perfil'); if (bt) bt.style.display = 'block';
+        let perfil = localStorage.getItem(CHAVE);
+        if (!perfil) {
+            try { const s = await db.collection('usuarios').doc(user.uid).get(); perfil = s.exists ? (s.data().perfil || '') : ''; } catch (e) {}
+            if (perfil) { aplicar(perfil); if (perfil === 'jogador') { location.reload(); return; } }
+        }
+        if (!perfil) { window.abrirPerfis(false); return; }
+        marcarHub();
+    };
+    document.addEventListener('click', async e => {
+        const b = e.target.closest('#perfis-ov [data-perfil]'); if (!b) return;
+        const novo = b.dataset.perfil, antes = localStorage.getItem('arquivo_perspectiva_sim') || 'padrao';
+        aplicar(novo);
+        const u = auth.currentUser; if (u) db.collection('usuarios').doc(u.uid).set({ perfil: novo }, { merge: true }).catch(() => {});
+        const depois = localStorage.getItem('arquivo_perspectiva_sim') || 'padrao';
+        ov().classList.remove('on');
+        if (antes !== depois) location.reload(); else marcarHub();
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && ov().classList.contains('on') && localStorage.getItem(CHAVE)) ov().classList.remove('on'); });
+    // jogadores sem permissão de Mestre nunca veem a escolha; quem já escolheu "Jogador" cai direto nesse perfil
+    auth.onAuthStateChanged(u => { if (u) { setTimeout(marcarHub, 300); setTimeout(marcarHub, 1200); } });
+})();
+</script>
 <script id="simulador-perspectiva-hub">
 (function() {
     const PERSPECTIVAS = {
@@ -2295,7 +2382,7 @@ document.addEventListener('click', function() {
         const modo = window.getPerspectivaSimulada();
         const badge = document.getElementById('badge-simulacao-ativa');
 
-        if (modo !== 'padrao' && badge) {
+        if (modo !== 'padrao' && badge && modo !== 'jogador') {
             badge.style.display = 'block';
             badge.innerText = `👁️ VISÃO: ${PERSPECTIVAS[modo]} [ × SAIR ]`;
         }
