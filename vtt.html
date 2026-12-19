@@ -1429,11 +1429,32 @@
         ctx.closePath();
     }
 
+    // fundo ao redor do mapa: a cor que mais aparece no chão, um pouco mais escura (continua a tonalidade do mapa)
+    const COR_FUNDO = new WeakMap();
+    function corFundo(im) {
+        if (!im) return '#0b0b0b';
+        if (COR_FUNDO.has(im)) return COR_FUNDO.get(im);
+        let cor = '#0b0b0b';
+        try {
+            const N = 48, c2 = document.createElement('canvas'); c2.width = N; c2.height = N;
+            const g = c2.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, N, N);
+            const d = g.getImageData(0, 0, N, N).data, grupos = new Map();
+            for (let i = 0; i < d.length; i += 4) {
+                if (d[i + 3] < 200) continue;                                  // ignora partes transparentes
+                const k = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4);
+                const gr = grupos.get(k) || [0, 0, 0, 0]; gr[0] += d[i]; gr[1] += d[i + 1]; gr[2] += d[i + 2]; gr[3]++; grupos.set(k, gr);
+            }
+            let melhor = null; grupos.forEach(gr => { if (!melhor || gr[3] > melhor[3]) melhor = gr; });
+            if (melhor) { const f = .72, r = Math.round(melhor[0] / melhor[3] * f), gg = Math.round(melhor[1] / melhor[3] * f), b = Math.round(melhor[2] / melhor[3] * f); cor = `rgb(${r},${gg},${b})`; }
+        } catch (e) { /* imagem de outro site sem permissão de leitura: fica o preto */ }
+        COR_FUNDO.set(im, cor); return cor;
+    }
     function desenhar() {
         const dpr = window.devicePixelRatio || 1, cw = cv.clientWidth, ch = cv.clientHeight;
         if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.fillStyle = '#0b0b0b'; ctx.fillRect(0, 0, cw, ch);
+        { const c0 = cenaAtual(), ch0 = c0 && c0.camadas && c0.camadas.chao; ctx.fillStyle = corFundo(ch0 ? img(ch0) : null); }
+        ctx.fillRect(0, 0, cw, ch);
         const c = cenaAtual();
         atualizarVazio(c);
         if (!c) { renderHud(); return; }
