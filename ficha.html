@@ -5707,7 +5707,7 @@ let filtroSubAtualAtaques = 'Todos';
             const painel = document.getElementById('painel-iniciativa-combate');
             if (!btn || !idDaCampanhaAtiva) return;
             const ativo = combateEstaAtivo(window.__ultimoCombate);
-            const mostrar = ativo || souMestreDestaCampanha;
+            const mostrar = (ativo && window.__aceitoCamp !== false) || souMestreDestaCampanha;
             btn.style.display = mostrar ? 'block' : 'none';
             if (!mostrar && painel) painel.style.display = 'none';
             const tg = document.getElementById('btn-combate-toggle');
@@ -5756,6 +5756,14 @@ let filtroSubAtualAtaques = 'Todos';
                     }
                     window.__iniPapel = { chave: chavePapel, mestre: ehMestre };
                     aplicarPapelIniciativa(ehMestre);
+                    // jogador: só entra no combate depois que o Mestre aceitar a entrada dele na campanha
+                    if (window.__aceitoUnsub) window.__aceitoUnsub();
+                    window.__aceitoCamp = true;
+                    if (!ehMestre) window.__aceitoUnsub = db.collection('codigos').doc(campanhaId).onSnapshot(s => {
+                        const d = s.exists ? s.data() : null;
+                        window.__aceitoCamp = !d || d.dono === usuarioLogado.uid || (d.membros || []).includes(usuarioLogado.uid);
+                        window.atualizarVisibilidadeCombate();
+                    }, () => {});
                     if (ehMestre) carregarCombatentesDisponiveis();
                 } catch (e) { console.log("Erro ao validar mestre."); }
             }
