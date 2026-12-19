@@ -69,7 +69,11 @@
         /* ---- assistir ---- */
         .assistir { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 330px; }
         .tela { background: #000; position: relative; min-height: 0; display: flex; flex-direction: column; }
-        .tela iframe { flex: 1; width: 100%; border: 0; background: #000; }
+        .tela .video { flex: 1; position: relative; min-height: 0; background: #000; }
+        .tela iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+        .marca { position: absolute; z-index: 2; pointer-events: none; user-select: none; color: #fff; opacity: .22; font: 700 clamp(11px, 1.6vw, 17px) 'Courier Prime', monospace; text-shadow: 0 0 3px #000; white-space: nowrap; transition: left 1.2s ease, top 1.2s ease; }
+        .tela .barra button { background: none; border: 1px solid #555; color: #ccc; font: 12px 'Courier Prime', monospace; padding: 2px 8px; cursor: pointer; border-radius: 3px; }
+        .tela:fullscreen .barra { position: absolute; left: 0; right: 0; bottom: 0; opacity: 0; transition: opacity .3s; z-index: 3; } .tela:fullscreen:hover .barra { opacity: 1; }
         .tela .sem { flex: 1; display: flex; align-items: center; justify-content: center; color: #bbb; font: 400 18px 'Special Elite', monospace; text-align: center; padding: 20px; }
         .tela .barra { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; background: #0d0d0d; color: #ccc; font: 12px 'Courier Prime', monospace; }
         .tela .barra a { color: #ccc; }
@@ -85,7 +89,7 @@
         .chat input { flex: 1; min-width: 0; font: 16px 'Courier Prime', monospace; padding: 8px; background: transparent; color: var(--op-ink); border: 1px solid var(--card-border); border-radius: 3px; }
         @media (max-width: 760px) {
             .assistir { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-            .tela iframe, .tela .sem { flex: none; aspect-ratio: 16/9; }
+            .tela .video, .tela .sem { flex: none; aspect-ratio: 16/9; }
             .chat { border-left: none; border-top: 2px solid var(--op-ink); }
             .topo h1 { font-size: 17px; }
         }
@@ -308,7 +312,7 @@
                 <li>Copie o endereço do Worker (algo como <code>https://arquivo-avisos.SEU-NOME.workers.dev</code>). Abrindo ele no navegador deve aparecer <i>chaves: configuradas</i>.</li>
             </ol>
             <label>3. Endereço do Worker</label><div style="display:flex;gap:6px"><input id="cp-worker" placeholder="https://arquivo-avisos….workers.dev" value="${esc(CFG_PUSH.worker || '')}"><button type="button" class="btn leve" id="cp-salvar">Salvar</button></div>
-            <p><b>4.</b> Ligue os avisos lá em cima (🔔 Me avisar) e teste: <button type="button" class="btn leve" id="cp-teste" ${ok1 && ok2 ? '' : 'disabled'}>Enviar aviso de teste para mim</button> <span class="msg-ok" id="cp-msg"></span></p>
+            <p><b>4.</b> Ligue os avisos lá em cima (🔔 Me avisar) e teste: <button type="button" class="btn leve" id="cp-teste" ${ok1 && ok2 ? '' : 'disabled'}>Enviar aviso de teste para mim</button> <button type="button" class="btn leve" id="cp-local">Testar só este aparelho</button> <span class="msg-ok" id="cp-msg"></span></p>
         </details>`;
     }
     function ligarCfgPush() {
@@ -326,6 +330,18 @@
             const u = $('cp-worker').value.trim().replace(/\/+$/, '');
             if (u && !/^https:\/\//i.test(u)) { alert('O endereço precisa começar com https://'); return; }
             try { await db.collection('config').doc('push').set({ worker: u }, { merge: true }); CFG_PUSH.worker = u; $('cp-msg').textContent = '✓ Salvo'; $('cp-teste').disabled = !pushPronto(); pintarAvisos(); } catch (e) { alert('Não foi possível salvar.'); }
+        };
+        $('cp-local').onclick = async () => {
+            const m = $('cp-msg');
+            try {
+                if (!('Notification' in window)) { m.textContent = '✗ Este navegador não mostra notificações.'; return; }
+                if (Notification.permission !== 'granted') { const r = await Notification.requestPermission(); if (r !== 'granted') { m.textContent = '✗ O navegador está bloqueando as notificações deste site (cadeado ao lado do endereço → Notificações → Permitir).'; return; } }
+                const txt = await fetch('sw.js', { cache: 'no-store' }).then(r => r.text()).catch(() => '');
+                if (!/addEventListener\(\s*['"]push/.test(txt)) { m.textContent = '✗ O sw.js do site está desatualizado: suba o sw.js novo junto com os outros arquivos.'; return; }
+                const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; await reg.update().catch(() => {});
+                await reg.showNotification('A.R.Q.U.I.V.O.', { body: 'Teste local: se você está vendo isto, o aparelho mostra os avisos.', tag: 'arquivo-local' });
+                m.textContent = '✓ Notificação local disparada. Se não apareceu, o bloqueio é do sistema (Windows/Android/iPhone), não do site.';
+            } catch (e) { m.textContent = '✗ ' + (e && e.message || e); }
         };
         $('cp-teste').onclick = async () => {
             $('cp-msg').textContent = 'Enviando…'; const j = await avisarLive(null, true);
@@ -359,8 +375,21 @@
         const chave = (l.aoVivo ? 1 : 0) + '|' + (l.link || '');
         if (chave === telaAtual) return; telaAtual = chave;
         $('tela').innerHTML = l.aoVivo && l.link
-            ? `<iframe src="${esc(l.link)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe><div class="barra"><span class="selo">AO VIVO</span><a href="${esc(l.link)}" target="_blank" rel="noopener">Não carregou? Abrir em outra aba ↗</a></div>`
+            ? `<div class="video"><iframe src="${esc(l.link)}" allow="autoplay"></iframe><div class="marca" id="marca"></div></div><div class="barra"><span class="selo">AO VIVO</span><span>${(l.mestre === USER.uid || window.__EH_SUPER) ? `<a href="${esc(l.link)}" target="_blank" rel="noopener">Abrir em outra aba ↗</a> ` : ''}<button type="button" id="b-cheia">⛶ Tela cheia</button></span></div>`
             : `<div class="sem">${l.aoVivo ? 'O Mestre ainda não colocou o link da live.' : 'A live acabou (ou ainda não começou).'}</div>`;
+        const bc = $('b-cheia');
+        if (bc) bc.onclick = () => { const t = $('tela'); if (document.fullscreenElement) document.exitFullscreen(); else (t.requestFullscreen || t.webkitRequestFullscreen || (() => {})).call(t); };
+        moverMarca();
+    }
+    // marca d'água com quem está assistindo: quem gravar a tela grava o próprio nome junto
+    let marcaT = null;
+    function moverMarca() {
+        clearTimeout(marcaT);
+        const m = $('marca'); if (!m) return;
+        const quem = (NOME || 'Convidado') + ' · ' + ((USER && USER.email) || '');
+        m.textContent = quem + ' · ' + new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        m.style.left = (5 + Math.random() * 55) + '%'; m.style.top = (6 + Math.random() * 80) + '%';
+        marcaT = setTimeout(moverMarca, 20000);
     }
     let sessaoChat = null;
     function ouvirChat() {
