@@ -85,6 +85,17 @@
         .m.mestre b { color: var(--op-red); }
         .m .x { display: none; position: absolute; right: 0; top: 3px; border: none; background: none; color: var(--cor-geral); cursor: pointer; }
         .m:hover .x { display: block; }
+        .chat { position: relative; }
+        .pts { font-weight: 900; color: var(--op-red); cursor: help; letter-spacing: .04em; }
+        .emo { height: 1.7em; vertical-align: middle; margin: 0 1px; }
+        #emo-pick { position: absolute; left: 8px; right: 8px; bottom: 58px; max-height: 46%; overflow: auto; background: var(--bg-paper); border: 2px solid var(--op-ink); box-shadow: 0 8px 22px rgba(0,0,0,.35); padding: 8px; display: none; z-index: 5; }
+        #emo-pick.on { display: block; }
+        #emo-pick .emo-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; }
+        #emo-pick button { background: none; border: 1px dashed var(--card-border); border-radius: 3px; padding: 4px 2px; cursor: pointer; color: inherit; font: 10px 'Courier Prime', monospace; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+        #emo-pick button img { width: 34px; height: 34px; object-fit: contain; }
+        #emo-pick button.trava img { filter: grayscale(1) brightness(.6); }
+        #emo-pick button.trava { opacity: .8; }
+        #emo-pick .emo-info { font: 11px 'Inter', sans-serif; color: var(--cor-geral); margin-bottom: 6px; }
         .chat form { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--card-border); }
         .chat input { flex: 1; min-width: 0; font: 16px 'Courier Prime', monospace; padding: 8px; background: transparent; color: var(--op-ink); border: 1px solid var(--card-border); border-radius: 3px; }
         @media (max-width: 760px) {
@@ -94,6 +105,19 @@
             .topo h1 { font-size: 17px; }
         }
     </style>
+<style id="estilo-arquivo">
+    /* ===== estilo unificado com a ficha de persona/ameaça =====
+       abas e botões: tracejado, Inter 900, cantos retos; ativo = faixa preta em Crimson Text com sombra;
+       cabeçalhos de seção: faixa preta em Crimson Text (como "Aptidões Naturais" na ficha) */
+    :root { --sombra-carimbo: 3px 3px 0 rgba(0,0,0,.4); }
+
+    .btn { border-style: dashed; border-radius: 2px; font-weight: 900; }
+    .btn:hover { box-shadow: var(--sombra-carimbo); }
+    .btn.verm { border-style: solid; }
+    .sec { font: 900 13px 'Crimson Text', serif; letter-spacing: 2px; color: var(--bg-paper); background: var(--op-ink); display: inline-block; padding: 4px 12px; box-shadow: var(--sombra-carimbo); }
+    body.tema-escuro .sec { background: #222; color: var(--accent-gold); }
+    .chat-tit { font-family: 'Crimson Text', serif; font-size: 13px; letter-spacing: 2px; }
+</style>
 </head>
 <body>
     <header class="topo">
@@ -141,6 +165,7 @@
         window.__EH_SUPER = email === SUPER_ADMIN && ps === 'padrao';
         try { const c = await db.collection('config').doc('push').get(); CFG_PUSH = c.exists ? c.data() : {}; } catch (e) { CFG_PUSH = {}; }
         atualizarCampsAviso();
+        ouvirPontosEmojis();
         unsubLives = db.collection('aovivo').onSnapshot(q => {
             LIVES.clear(); q.forEach(d => LIVES.set(d.id, Object.assign({ id: d.id }, d.data())));
             const v = new URLSearchParams(location.search).get('ver');
@@ -176,12 +201,12 @@
                     <li>Para guardar a sessão, marque também <b>Gravar</b> no OBS: o vídeo fica no seu PC.</li>
                     <li>No dia: clique <b>Iniciar transmissão</b> no OBS e <b>🔴 Começar live</b> aqui. Os amigos entram no Hub → 📺 AO VIVO.</li>
                 </ol></details>
-                ${window.__EH_SUPER ? htmlCfgPush() : ''}
+                ${window.__EH_SUPER ? htmlCfgPush() + htmlCfgEmojis() : ''}
             </div>`;
         }
         h += '</div>';
         $('app').innerHTML = h;
-        pintarAvisos(); ligarCfgPush(); ouvirGravacoes(); pintarGravacoes();
+        pintarAvisos(); ligarCfgPush(); ligarCfgEmojis(); ouvirGravacoes(); pintarGravacoes();
         if ($('g-add')) $('g-add').onclick = adicionarGravacao;
         const camp = $('m-camp'); if (camp) camp.onchange = () => { localStorage.setItem('aovivo_camp', camp.value); lista(); };
         const dadosForm = () => {
@@ -362,10 +387,13 @@
         ASSISTINDO = id; history.replaceState(null, '', '?ver=' + encodeURIComponent(id));
         $('titulo').innerHTML = esc(l.nome || id) + '<span class="sub">' + esc(l.titulo || 'Ao vivo') + '</span>';
         $('voltar').textContent = '← Voltar'; $('voltar').onclick = ev => { ev.preventDefault(); sair(); };
-        $('app').innerHTML = `<div class="assistir"><div class="tela" id="tela"></div><aside class="chat"><div class="chat-tit"><span>Chat</span><span id="chat-n"></span></div><div id="msgs"></div><form id="f-chat"><input id="in-chat" maxlength="300" placeholder="Mandar mensagem…" autocomplete="off"><button class="btn" type="submit">➤</button></form></aside></div>`;
+        $('app').innerHTML = `<div class="assistir"><div class="tela" id="tela"></div><aside class="chat"><div class="chat-tit"><span>Chat</span><span class="pts" id="pts" title="Pontos: 1 por minuto assistindo ao vivo. Use para desbloquear emojis.">⭐ 0</span></div><div id="msgs"></div><div id="emo-pick"></div><form id="f-chat"><button class="btn" type="button" id="b-emo" title="Emojis">😀</button><input id="in-chat" maxlength="300" placeholder="Mandar mensagem…" autocomplete="off"><button class="btn" type="submit">➤</button></form></aside></div>`;
+        $('b-emo').onclick = () => { $('emo-pick').classList.toggle('on'); pintarEmojis(); };
+        $('emo-pick').onclick = e => { const b = e.target.closest('[data-emo]'); if (b) escolherEmoji(b.dataset.emo); };
+        pintarPontos();
         pintarTela(l);
         $('f-chat').onsubmit = async ev => {
-            ev.preventDefault(); const t = $('in-chat').value.trim(); if (!t) return; $('in-chat').value = '';
+            ev.preventDefault(); const t = limparCodigos($('in-chat').value.trim()); if (!t) return; $('in-chat').value = ''; $('emo-pick').classList.remove('on');
             const L = LIVES.get(ASSISTINDO) || {};
             try { await db.collection('aovivo').doc(ASSISTINDO).collection('chat').add({ uid: USER.uid, nome: NOME, txt: t.slice(0, 300), t: Date.now(), sessao: L.inicio || 0, mestre: L.mestre === USER.uid }); } catch (e) { alert('Não foi possível enviar.'); }
         };
@@ -401,7 +429,7 @@
         unsubChat = db.collection('aovivo').doc(ASSISTINDO).collection('chat').where('sessao', '==', s).onSnapshot(q => {
             const ms = []; q.forEach(d => ms.push(Object.assign({ id: d.id }, d.data()))); ms.sort((a, b) => (a.t || 0) - (b.t || 0));
             const box = $('msgs'); if (!box) return; const noFim = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
-            box.innerHTML = ms.slice(-300).map(m => `<div class="m ${m.mestre ? 'mestre' : ''}"><b>${esc(m.nome)}${m.mestre ? ' · Mestre' : ''}</b>${esc(m.txt)}${souMestre ? `<button class="x" data-apagar="${esc(m.id)}" title="Apagar">✕</button>` : ''}</div>`).join('') || '<div class="vazio" style="font-size:13px">Sem mensagens ainda.</div>';
+            box.innerHTML = ms.slice(-300).map(m => `<div class="m ${m.mestre ? 'mestre' : ''}"><b>${esc(m.nome)}${m.mestre ? ' · Mestre' : ''}</b>${comEmojis(m.txt)}${souMestre ? `<button class="x" data-apagar="${esc(m.id)}" title="Apagar">✕</button>` : ''}</div>`).join('') || '<div class="vazio" style="font-size:13px">Sem mensagens ainda.</div>';
             if (noFim) box.scrollTop = box.scrollHeight;
         });
         $('msgs').onclick = e => { const b = e.target.closest('[data-apagar]'); if (b) db.collection('aovivo').doc(ASSISTINDO).collection('chat').doc(b.dataset.apagar).delete().catch(() => {}); };
@@ -410,6 +438,93 @@
         const l = LIVES.get(ASSISTINDO); if (!podeVer(l)) { sair(); return; }
         pintarTela(l); ouvirChat();
         $('titulo').innerHTML = esc(l.nome || ASSISTINDO) + '<span class="sub">' + esc(l.titulo || 'Ao vivo') + '</span>';
+    }
+    // ---------------- pontos por tempo assistido + emojis desbloqueáveis ----------------
+    let EMOJIS = {}, PTS = 0, DESB = {}, TEM_PONTOS = false;
+    const refPts = () => db.collection('pontos').doc(USER.uid);
+    function ouvirPontosEmojis() {
+        db.collection('config').doc('emojis').onSnapshot(s => { EMOJIS = (s.exists && s.data().lista) || {}; pintarEmojis(); if ($('cfg-emo')) pintarCfgEmojis(); }, () => {});
+        refPts().onSnapshot(s => { TEM_PONTOS = s.exists; const d = s.exists ? s.data() : {}; PTS = d.pts || 0; DESB = d.desb || {}; pintarPontos(); pintarEmojis(); }, () => {});
+        setInterval(ganharPonto, 60000);
+    }
+    const ehMestreDaLive = () => { const l = LIVES.get(ASSISTINDO) || {}; return !!window.__EH_SUPER || l.mestre === USER.uid; };
+    const temEmoji = id => ehMestreDaLive() || !!DESB[id];
+    async function ganharPonto() {
+        const l = ASSISTINDO && LIVES.get(ASSISTINDO);
+        if (!l || !l.aoVivo || document.hidden) return;
+        try {
+            if (!TEM_PONTOS) { await refPts().set({ pts: 0, desb: {}, ultimo: '', camp: ASSISTINDO, ts: firebase.firestore.FieldValue.serverTimestamp() }); return; }
+            await refPts().update({ pts: firebase.firestore.FieldValue.increment(1), camp: ASSISTINDO, ts: firebase.firestore.FieldValue.serverTimestamp() });
+        } catch (e) { console.warn('pontos', e); }
+    }
+    function pintarPontos() { const el = $('pts'); if (el) el.textContent = '⭐ ' + PTS; }
+    const codigoDe = e => ':' + String(e.nome || '').replace(/[^\w]/g, '') + ':';
+    function emojiPorCodigo(cod) { for (const [id, e] of Object.entries(EMOJIS)) if (codigoDe(e) === cod) return [id, e]; return null; }
+    function comEmojis(txt) {
+        return esc(txt).replace(/:[\w]{1,30}:/g, c => { const x = emojiPorCodigo(c); return x ? `<img class="emo" src="${esc(x[1].img)}" alt="${esc(c)}" title="${esc(c)}">` : c; });
+    }
+    // só manda emoji que a pessoa já desbloqueou
+    function limparCodigos(t) { return t.replace(/:[\w]{1,30}:/g, c => { const x = emojiPorCodigo(c); return !x || temEmoji(x[0]) ? c : ''; }).trim(); }
+    function pintarEmojis() {
+        const box = $('emo-pick'); if (!box || !box.classList.contains('on')) return;
+        const ids = Object.keys(EMOJIS).sort((a, b) => (EMOJIS[a].custo || 0) - (EMOJIS[b].custo || 0) || String(EMOJIS[a].nome).localeCompare(String(EMOJIS[b].nome), 'pt'));
+        box.innerHTML = ids.length ? `<div class="emo-info">${ehMestreDaLive() ? 'Como Mestre, você tem todos.' : `Você tem <b>⭐ ${PTS}</b>. Os cinzas se desbloqueiam com pontos.`}</div><div class="emo-grade">` + ids.map(id => {
+            const e = EMOJIS[id], ok = temEmoji(id);
+            return `<button type="button" data-emo="${esc(id)}" class="${ok ? '' : 'trava'}" title="${esc(codigoDe(e))}"><img src="${esc(e.img)}" alt="">${ok ? esc(codigoDe(e)) : '🔒 ' + (e.custo || 0)}</button>`;
+        }).join('') + '</div>' : '<div class="emo-info">O Mestre ainda não criou emojis.</div>';
+    }
+    async function escolherEmoji(id) {
+        const e = EMOJIS[id]; if (!e) return;
+        if (temEmoji(id)) { const i = $('in-chat'); i.value = (i.value ? i.value.replace(/\s*$/, ' ') : '') + codigoDe(e) + ' '; i.focus(); return; }
+        const c = e.custo || 0;
+        if (PTS < c) { alert(`Faltam ${c - PTS} ponto(s) para desbloquear ${codigoDe(e)}. Você ganha 1 por minuto assistindo ao vivo.`); return; }
+        if (!confirm(`Desbloquear ${codigoDe(e)} por ${c} ponto(s)?`)) return;
+        try {
+            if (!TEM_PONTOS) throw new Error('sem pontos');
+            await refPts().update({ ['desb.' + id]: true, pts: firebase.firestore.FieldValue.increment(-c), ultimo: id });
+        } catch (er) { console.warn(er); alert('Não foi possível desbloquear agora.'); }
+    }
+    // configuração (super admin): criar emojis e o custo de cada um
+    function htmlCfgEmojis() {
+        return `<details class="guia" id="cfg-emo"><summary>😀 Emojis do chat e recompensas</summary>
+            <p>Quem assiste ganha <b>1 ponto por minuto</b> de live (com a aba aberta). Os pontos desbloqueiam os emojis abaixo; você e o Mestre da live têm todos.</p>
+            <div id="cfg-emo-lista"></div>
+            <label>Novo emoji: imagem (PNG de fundo transparente fica melhor)</label><input type="file" id="ce-arq" accept="image/*">
+            <label>Nome (vira o código, ex.: <code>:susto:</code>)</label><input id="ce-nome" maxlength="20" placeholder="susto">
+            <label>Custo em pontos (0 = todo mundo já tem)</label><input id="ce-custo" type="number" min="0" step="1" value="30">
+            <div class="linha"><button type="button" class="btn" id="ce-add">Adicionar emoji</button><span class="msg-ok" id="ce-ok"></span></div>
+        </details>`;
+    }
+    function pintarCfgEmojis() {
+        const box = $('cfg-emo-lista'); if (!box) return;
+        const ids = Object.keys(EMOJIS);
+        box.innerHTML = ids.length ? ids.map(id => { const e = EMOJIS[id]; return `<div class="linha" style="align-items:center;margin:4px 0"><img src="${esc(e.img)}" alt="" style="width:30px;height:30px;object-fit:contain"><code style="flex:1">${esc(codigoDe(e))}</code><input type="number" min="0" step="1" value="${e.custo || 0}" data-ce-custo="${esc(id)}" style="width:90px" title="Custo em pontos"><button type="button" class="btn leve" data-ce-del="${esc(id)}">✕</button></div>`; }).join('') : '<p>Nenhum emoji ainda.</p>';
+    }
+    function reduzirImagem(file) {
+        return new Promise((res, rej) => {
+            const im = new Image(); im.onload = () => {
+                const lado = 96, k = Math.min(1, lado / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+                c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+                c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/png'));
+            }; im.onerror = rej; im.src = URL.createObjectURL(file);
+        });
+    }
+    function ligarCfgEmojis() {
+        if (!$('cfg-emo')) return;
+        pintarCfgEmojis();
+        const ref = db.collection('config').doc('emojis');
+        $('ce-add').onclick = async () => {
+            const f = $('ce-arq').files[0], nome = $('ce-nome').value.trim().replace(/[^\w]/g, ''), custo = Math.max(0, parseInt($('ce-custo').value, 10) || 0);
+            if (!f || !nome) { $('ce-ok').textContent = 'Escolha a imagem e o nome.'; return; }
+            if (Object.values(EMOJIS).some(e => e.nome === nome)) { $('ce-ok').textContent = 'Já existe um emoji com esse nome.'; return; }
+            try {
+                const img = await reduzirImagem(f), id = 'e' + Date.now().toString(36);
+                await ref.set({ lista: { [id]: { nome, img, custo } } }, { merge: true });
+                $('ce-arq').value = ''; $('ce-nome').value = ''; $('ce-ok').textContent = '✓ Adicionado';
+            } catch (e) { console.warn(e); $('ce-ok').textContent = 'Não foi possível salvar.'; }
+        };
+        $('cfg-emo').addEventListener('change', e => { const i = e.target.closest('[data-ce-custo]'); if (i) ref.update({ ['lista.' + i.dataset.ceCusto + '.custo']: Math.max(0, parseInt(i.value, 10) || 0) }).catch(() => alert('Não foi possível salvar.')); });
+        $('cfg-emo').addEventListener('click', e => { const b = e.target.closest('[data-ce-del]'); if (b && confirm('Apagar este emoji? Quem já desbloqueou perde.')) ref.update({ ['lista.' + b.dataset.ceDel]: firebase.firestore.FieldValue.delete() }).catch(() => alert('Não foi possível apagar.')); });
     }
     function sair() {
         if (unsubChat) unsubChat(); unsubChat = null; sessaoChat = null; telaAtual = '';
