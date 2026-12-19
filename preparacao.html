@@ -354,6 +354,17 @@ dialog{ border-radius:4px !important }
 g[data-eid] > rect{ fill:var(--pn) !important; fill-opacity:1 !important; stroke:var(--ln) }
 g[data-eid] > text{ fill:var(--tx) !important; font-family:'Courier Prime',monospace; font-size:12.5px }
 </style>
+<style id="estilo-arquivo">
+    /* ===== estilo unificado com a ficha de persona/ameaça =====
+       abas e botões: tracejado, Inter 900, cantos retos; ativo = faixa preta em Crimson Text com sombra;
+       cabeçalhos de seção: faixa preta em Crimson Text (como "Aptidões Naturais" na ficha) */
+    :root { --sombra-carimbo: 3px 3px 0 rgba(0,0,0,.4); }
+
+    .tgroup { border-radius: 2px !important; box-shadow: var(--sombra-carimbo) !important; }
+    .tgroup button { border-radius: 2px !important; font-family: 'Inter', sans-serif !important; font-weight: 900 !important; letter-spacing: 1px !important; }
+    #panel, #bar, dialog, #nmenu, #libdlg, #libdlg .lc, .go, .oi, #cmddlg, #logdlg, #instdlg, #aggdlg, #imgdlg, #eddlg, #histdlg, #cldlg, .hrow, #drawbar, #tfbar, .clr { border-radius: 2px !important; }
+    .fb { border-radius: 2px !important; }
+</style>
 </head>
 <body>
 <aside id="side">
@@ -457,6 +468,7 @@ g[data-eid] > text{ fill:var(--tx) !important; font-family:'Courier Prime',monos
         <div id="parq-sug" class="parq-sug"></div>
       </div>
       <button type="button" id="parq-mostrar" style="width:100%;margin-top:8px;justify-content:center">👁 Mostrar aos jogadores no VTT</button>
+      <button type="button" id="parq-vtt" style="width:100%;margin-top:6px;justify-content:center;display:none" title="Cria uma cena com a imagem deste lugar e os tokens (ocultos) dos personagens que estão nele">🗺 Montar cena no VTT</button>
     </div>
 
     <div class="pgrid">
@@ -773,6 +785,69 @@ function importarParaCamp(){const inp=document.createElement('input');inp.type='
   let melhor=null;for(const p0 of ps){const p=JSON.parse(JSON.stringify(p0)),id=uid();p.camp=null;S.projects[id]=p;if(!melhor||(p.nodes||[]).length>(S.projects[melhor].nodes||[]).length)melhor=id}
   fixProjects();S.projects[melhor].camp=CAMP_ATUAL;S.cur=melhor;sel=null;pOpen=false;save();render();say('Backup trazido para '+nomeCamp(CAMP_ATUAL)+'.')};
  inp.click()}
+/* ===== Fase 4: a Preparação mexe no resto do site (VTT, Dossiê) e obedece a comandos (texto ou voz) ===== */
+// arquivos do VTT: mesmo banco local que o vtt.html usa (originais do Mestre neste aparelho)
+function vttIdb(){return new Promise((res,rej)=>{const r=indexedDB.open('arquivo_vtt',1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('mestre'))d.createObjectStore('mestre',{keyPath:'hash'});if(!d.objectStoreNames.contains('cache'))d.createObjectStore('cache',{keyPath:'hash'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function vttGuardar(blob,nome){const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))].slice(0,16).map(b=>b.toString(16).padStart(2,'0')).join('');
+ const d=await vttIdb();await new Promise((res,rej)=>{const t=d.transaction('mestre','readwrite');t.objectStore('mestre').put({hash:h,blob,nome,mime:blob.type,tam:blob.size,ts:Date.now()});t.oncomplete=res;t.onerror=()=>rej(t.error)});
+ const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(blob)});
+ return{tipo:'local',hash:h,nome,tam:blob.size,mime:blob.type,w:im.naturalWidth,h:im.naturalHeight}}
+const CORES_TK=['#9e0b0f','#2b6a85','#5b3a8c','#3f7d3a','#b8731c','#a3477a','#1f8a8a','#4a4a4a'];
+async function montarNoVtt(n){
+ if(!n||n.type!=='lugar')return say('Escolha uma caixa de Lugar para montar a cena.');
+ if(!CAMP_ATUAL)return say('Ligue esta preparação a uma campanha primeiro.');
+ const p=P(),ids=new Set([n.id]);
+ // personagens dentro do lugar ou ligados a ele por uma seta
+ const pers=p.nodes.filter(x=>x.type==='personagem'&&(x.parent===n.id||p.edges.some(e=>(e.from===n.id&&e.to===x.id)||(e.to===n.id&&e.from===x.id))));
+ say('Montando a cena no VTT…',10000);
+ try{
+  let chao=null;const src=n.img||(n.lib&&typeof libData==='function'?libData(n.lib):'');
+  if(src&&String(src).startsWith('data:'))chao=await vttGuardar(await (await fetch(src)).blob(),(n.title||'lugar')+'.png');
+  const V=DBF.collection('vtt').doc(CAMP_ATUAL),ref=V.collection('cenas').doc(),tam=70;
+  const W=chao?chao.w:tam*30,H=chao?chao.h:tam*20;
+  await ref.set({nome:(n.title||'Lugar').trim(),ordem:Date.now(),prep:n.id,camadas:{chao,interior:null,telhados:null},grade:{tam,ox:0,oy:0,mostrar:true,snap:true,cor:'#000000',alfa:.25},metros:1.5,casas:{},corTelhado:'#3b2b24',nevoa:{ativa:false},luz:{ativa:false,ambiente:'claro',compartilhada:true},desenhoJog:true});
+  const tks=[];
+  pers.forEach((x,i)=>{const nome=String(x.title||'?').trim(),d={nome,ini:(nome[0]||'?').toUpperCase(),img:null,forma:'circulo',metros:1.5,cor:CORES_TK[i%CORES_TK.length],dono:'',prep:x.id,barra:false,oculto:true,x:Math.min(W-tam,tam*(1.5+i*1.5)),y:tam*1.5,ts:Date.now()};if(x.ficha)d.ficha=x.ficha;tks.push(d)});
+  for(let i=0;i<tks.length;i+=5){const lote=DBF.batch();tks.slice(i,i+5).forEach(d=>lote.set(ref.collection('marcadores').doc(),d));await lote.commit()}
+  say('🗺 Cena «'+(n.title||'Lugar')+'» criada no VTT'+(chao?' com a imagem':' (sem imagem: ponha o mapa no ⚙ da cena)')+(pers.length?' e '+pers.length+' token(s) oculto(s).':'.'),7000);
+ }catch(e){console.warn(e);say('Não foi possível montar a cena no VTT.',5000)}}
+$('parq-vtt').onclick=()=>montarNoVtt(cur());
+window.__prep4={montarNoVtt,executarAcoes,abrirResumo,P:()=>P(),camp:c=>{CAMP_ATUAL=c}};   // para testes
+// resumo da sessão -> Dossiê (seção "acontecimentos")
+async function resumoSessao(sx){
+ const key=localStorage.getItem('prep_gkey');if(!key){$('dlg').showModal();return}
+ const its=(sx.items||[]).map(i=>nodeById(i.n)).filter(Boolean).map(x=>'- ['+(TYPES[x.type]||TYPES.nota)[0]+'] '+x.title+(x.text?': '+String(x.text).slice(0,300):''));
+ const ctx='SESSÃO: '+(sx.name||'Sessão')+(sx.date?' ('+sx.date+')':'')+'\nOBJETIVO: '+(sx.goal||'-')+'\nDIÁRIO DO MESTRE:\n'+(sx.log||'-')+'\nCENAS E ELEMENTOS:\n'+(its.join('\n')||'-');
+ say('Escrevendo o resumo da sessão…',15000);
+ try{
+  const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({model:DEF_MODEL,response_format:{type:'json_object'},messages:[
+   {role:'system',content:'Você resume uma sessão de RPG de horror investigativo (Inglaterra, 1922) para o Dossiê da campanha, em português do Brasil, com tom de registro histórico e sem inventar fatos que não estejam no material. Priorize o diário do mestre (o que aconteceu de verdade); o planejado só entra se o diário não contradisser. Devolva SOMENTE JSON: {"resumo":"um parágrafo de até 120 palavras","acontecimentos":["de 2 a 5 frases curtas, cada uma um acontecimento que mudou o cenário, em ordem"]}'},
+   {role:'user',content:ctx.slice(0,9000)}]})});
+  if(!r.ok)throw new Error(r.status===429?'Limite gratuito do Groq atingido. Aguarde um minuto.':'Erro '+r.status);
+  const o=JSON.parse((await r.json()).choices[0].message.content.replace(/```json|```/g,''));
+  sx.resumo=String(o.resumo||'');save();abrirResumo(sx,(o.acontecimentos||[]).map(String));say('',1)
+ }catch(e){console.warn(e);say(e.message||'Não foi possível gerar o resumo.',6000)}}
+function abrirResumo(sx,acs){
+ let dl=document.getElementById('resdlg');if(!dl){dl=document.createElement('dialog');dl.id='resdlg';dl.style.cssText='width:min(560px,94vw)';document.body.append(dl)}
+ dl.innerHTML='<h1 style="margin:0 0 6px">📜 Resumo · '+escH(sx.name||'Sessão')+'</h1><label>Resumo (fica guardado na sessão)</label><textarea id="res-txt" rows="6" style="width:100%"></textarea><label>Acontecimentos que vão para o Dossiê (um por linha)</label><textarea id="res-acs" rows="6" style="width:100%"></textarea><div style="display:flex;gap:6px;justify-content:flex-end;margin-top:10px"><button type="button" id="res-x">Fechar</button><button type="button" id="res-ok" class="on">➜ Mandar para o Dossiê</button></div>';
+ dl.querySelector('#res-txt').value=sx.resumo||'';dl.querySelector('#res-acs').value=acs.join('\n');
+ dl.querySelector('#res-txt').oninput=e=>{sx.resumo=e.target.value;save()};
+ dl.querySelector('#res-x').onclick=()=>dl.close();
+ dl.querySelector('#res-ok').onclick=async()=>{const novos=dl.querySelector('#res-acs').value.split('\n').map(x=>x.trim()).filter(Boolean);if(!novos.length)return;
+  try{const q=await DBF.collection('campanhas').where('codigo','==',CAMP_ATUAL).where('dono','==',user.uid).get();if(q.empty)throw new Error('campanha');
+   const doc=q.docs[0],dc=(doc.data().dossieContinuidade)||{},velhos=Array.isArray(dc.acontecimentos)?dc.acontecimentos:[];
+   await doc.ref.set({dossieContinuidade:Object.assign({},dc,{acontecimentos:velhos.concat(novos),updatedAt:new Date().toISOString()})},{merge:true});
+   dl.close();say('📜 '+novos.length+' acontecimento(s) enviados ao Dossiê.',5000)}
+  catch(e){console.warn(e);say(CAMP_ATUAL?'Não foi possível salvar no Dossiê.':'Ligue esta preparação a uma campanha primeiro.',5000)}};
+ dl.showModal()}
+// ações pedidas à IA (por texto ou voz)
+function executarAcoes(acoes){
+ for(const a of acoes){if(!a||typeof a!=='object')continue;const n=a.caixa?(nodeById(a.caixa)||P().nodes.find(x=>(x.title||'').toLowerCase()===String(a.caixa).toLowerCase())):null;
+  if(a.tipo==='montar_vtt')montarNoVtt(n);
+  else if(a.tipo==='mostrar_vtt'&&n){sel=n.id;render();$('parq-mostrar').click()}
+  else if(a.tipo==='parar_mostrar'&&typeof MOSTRANDO!=='undefined'&&MOSTRANDO){const m=nodeById(MOSTRANDO.de);if(m){sel=m.id;render();$('parq-mostrar').click()}}
+  else if(a.tipo==='resumo_sessao'){const sx=P().sessions.find(x=>(x.name||'').toLowerCase()===String(a.sessao||'').toLowerCase())||P().sessions.find(x=>(x.name||'').toLowerCase().includes(String(a.sessao||'').toLowerCase()));if(sx)resumoSessao(sx);else say('Não achei a sessão «'+(a.sessao||'')+'».',4000)}
+  else if(a.tipo==='abrir'){const b={linha_do_tempo:'tlb',sessoes:'sesb',pistas:'clbtn'}[a.painel];if(b&&$(b))$(b).click()}}}
 /* ===== Fase 2: ligar a caixa a uma ficha e mostrar a caixa aos jogadores no VTT ===== */
 let FICHAS_C=null,FICHAS_COD='',FICHAS_CARREG=false;
 const normN=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
@@ -781,7 +856,7 @@ async function carregarFichasCamp(){if(!CAMP_ATUAL||!user||FICHAS_CARREG)return;
  try{(await DBF.collection('ameacas').where('campanhasIds','array-contains',cod).get()).forEach(d=>{const a=d.data();l.push({ref:'ameacas:'+d.id,nome:a.nome||'Sem nome',grupo:'Ameaças'})})}catch(e){console.warn(e)}
  l.sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));FICHAS_C=l;FICHAS_COD=cod;FICHAS_CARREG=false}
 function renderArq(n){const box=$('f-arq');if(!box)return;const ok=!!CAMP_ATUAL&&!!n&&n.type!=='texto';box.style.display=ok?'':'none';if(!ok)return;
- $('parq-fw').style.display=n.type==='personagem'?'':'none';$('parq-mostrar').textContent=(MOSTRANDO&&MOSTRANDO.de===n.id)?'👁 Mostrando no VTT · clique para parar':'👁 Mostrar aos jogadores no VTT';
+ $('parq-fw').style.display=n.type==='personagem'?'':'none';$('parq-vtt').style.display=n.type==='lugar'?'':'none';$('parq-mostrar').textContent=(MOSTRANDO&&MOSTRANDO.de===n.id)?'👁 Mostrando no VTT · clique para parar':'👁 Mostrar aos jogadores no VTT';
  if(n.type!=='personagem')return;
  const se=$('parq-ficha'),sug=$('parq-sug');
  if(FICHAS_COD!==CAMP_ATUAL){se.innerHTML='<option>Carregando fichas…</option>';se.disabled=true;sug.innerHTML='';if(SINC_OK)carregarFichasCamp().then(()=>{if(cur()===n)renderArq(n)});return}
@@ -1772,7 +1847,7 @@ function renderSes(){
  const act=mkEl('div','sesrow');
  const addTop=btn('＋ Adicionar Cena / Caixa',openPick);addTop.className='on';
  const delBtn=btn('🗑 Apagar esta sessão',()=>{if(!confirm('Apagar a sessão «'+(s.name||'')+'»? As caixas continuam no mapa.'))return;p.sessions=p.sessions.filter(x=>x!==s);if(p.sesFocus===s.id)p.sesFocus=null;sesSel=null;save();renderSes()});delBtn.className='danger';
- act.append(addTop,btn('📝 Diário da Sessão',()=>openLog(s)),btn('◉ Destacar no mapa',()=>{p.sesFocus=s.id;saveView();closeSes();say('Destacando sessão no mapa. Clique em ◉ no topo para limpar.',4500)}),delBtn);
+ act.append(addTop,btn('📝 Diário da Sessão',()=>openLog(s)),btn('📜 Resumo → Dossiê',()=>resumoSessao(s)),btn('◉ Destacar no mapa',()=>{p.sesFocus=s.id;saveView();closeSes();say('Destacando sessão no mapa. Clique em ◉ no topo para limpar.',4500)}),delBtn);
  body.append(row,mkEl('label',null,'Objetivo da Sessão'),goal,act,mkEl('h2',null,'Cenas e Elementos ('+s.items.length+')'));
  if(!s.items.length)body.append(mkEl('p','tlempty','Nenhuma cena nesta sessão. Clique em "＋ Adicionar Cena / Caixa" acima.'));
  s.items.forEach((it,i)=>{const n=nodeById(it.n);if(!n)return;
@@ -2051,7 +2126,8 @@ Regras:
 3. Detalhamento: quando o mestre der vários detalhes sobre uma caixa, deixe em "texto" um resumo de 1 a 2 frases e crie caixas-filhas (dentro_de = essa caixa), uma por aspecto.
 4. Eventos: sempre tipo "evento", com "quando" curto se houver pista de tempo. Devolva "linha_do_tempo" com os ids de todos os eventos em ordem cronológica.
 5. Títulos com até 5 palavras. Rótulos de ligação com até 4 palavras.
-6. Sessões: quando o mestre falar de sessões, devolva em "sessoes" a sessão (ex: "Sessão 1", "Sessão 2") e associe os eventos em "adicionar" ou "itens".`;
+6. Sessões: quando o mestre falar de sessões, devolva em "sessoes" a sessão (ex: "Sessão 1", "Sessão 2") e associe os eventos em "adicionar" ou "itens".
+7. Ações no site: se o mestre PEDIR (não sugira por conta própria), devolva em "acoes" uma lista com: {"tipo":"montar_vtt","caixa":"id do lugar"} para montar a cena no VTT; {"tipo":"mostrar_vtt","caixa":"id"} para mostrar a caixa aos jogadores; {"tipo":"parar_mostrar"}; {"tipo":"resumo_sessao","sessao":"nome da sessão"} para resumir a sessão para o Dossiê; {"tipo":"abrir","painel":"linha_do_tempo|sessoes|pistas"}. Use ids existentes do mapa. Se o pedido for só uma ação, "caixas" pode vir vazio.`;
 
  const messages=[{role:'system',content:sys},{role:'user',content:'MAPA ATUAL:\n'+ms.str+'\n\nFALA DO MESTRE:\n'+text}];
  const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({model,messages,response_format:{type:'json_object'},max_completion_tokens:Math.max(1200,Math.floor(3000*(opts._sh||1))),...(/gpt-oss/.test(model)?{reasoning_effort:'low'}:{})})});
@@ -2061,7 +2137,7 @@ Regras:
  const j=await r.json();let o;
  try{o=JSON.parse(j.choices[0].message.content.replace(/```json|```/g,''));if(Array.isArray(o))o=o[0]}
  catch(e){throw new Error('A resposta da IA veio incompleta. Tente novamente.')}
- applyAI(o,p,opts);return true};
+ applyAI(o,p,opts);if(Array.isArray(o.acoes)&&o.acoes.length)executarAcoes(o.acoes);return true};
 
 const ask=async(text,opts={})=>{let rest=String(text).trim(),head='',shrink=1,n=0;
  if(!rest&&(opts.files||[]).length){
@@ -2162,7 +2238,7 @@ $('mic').onclick=()=>{if(!SR)return say('Seu navegador não suporta reconhecimen
  if(rec){rec.stop();return}
  rec=new SR();rec.lang='pt-BR';rec.continuous=true;rec.interimResults=false;
  rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)$('txt').value+=(($('txt').value&&' ')+e.results[i][0].transcript.trim())};
- rec.onend=()=>{rec=null;$('mic').classList.remove('on');$('mic').textContent='🎙'};
+ rec.onend=()=>{rec=null;$('mic').classList.remove('on');$('mic').textContent='🎙';if(localStorage.getItem('prep_voz_envia')!=='0'&&$('txt').value.trim())setTimeout(()=>$('send').click(),250)};
  rec.onerror=()=>{};rec.start();$('mic').classList.add('on');$('mic').textContent='⏹'};
 
 render();
