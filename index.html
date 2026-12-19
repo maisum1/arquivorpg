@@ -668,6 +668,7 @@ body.tema-escuro .base-card .btn-open:hover {
                     </div>
                 </div>
 
+                <div id="cv-pedidos"></div>
                 <details class="hub-sec" id="cv-sec-personas">
                     <summary><span class="sec-tit">Personas vinculadas</span><span class="cnt" id="cv-cnt-personas">0</span>
                         <button class="btn-google" style="margin:0; padding: 4px 9px; font-size: 10px;" onclick="event.preventDefault(); event.stopPropagation(); abrirModalVinculoMestre('ficha')">[+] ADD PERSONA</button>
@@ -902,7 +903,9 @@ body.tema-escuro .base-card .btn-open:hover {
                 ok.onclick = async () => {
                     if (inp.value.trim().toUpperCase() !== 'EXCLUIR') return;
                     ok.disabled = true;
+                    let codApagar = null; try { const s = await db.collection(colecao).doc(id).get(); codApagar = s.exists ? s.data().codigo : null; } catch (e) {}
                     try { await db.collection(colecao).doc(id).delete(); } catch (e) { console.error(e); alert('Não foi possível excluir a campanha.'); return; }
+                    if (codApagar) db.collection('codigos').doc(codApagar).delete().catch(() => {});
                     m.style.display = 'none';
                     document.getElementById('campanha-view').style.display = 'none';
                 };
@@ -915,7 +918,10 @@ body.tema-escuro .base-card .btn-open:hover {
                 if (colecao === 'ameacas') {
                     await db.collection('ameacas').doc(id).update({ campanhasIds: firebase.firestore.FieldValue.arrayRemove(campanhaAtivaView) });
                 } else {
+                    let dono = null, cod = campanhaAtivaView;
+                    try { const s = await db.collection(colecao).doc(id).get(); if (s.exists) { dono = s.data().dono; cod = s.data().campanhaId || cod; } } catch (e) {}
                     await db.collection(colecao).doc(id).update({ campanhaId: null, campanhaNome: null, campanhaOculta: null });
+                    if (colecao === 'fichas') tirarMembroSeSaiu(dono, cod);
                 }
             }
         }
@@ -1358,7 +1364,7 @@ body.tema-escuro .base-card .btn-open:hover {
             
             if(fichaId && codigo) {
                 await db.collection("fichas").doc(fichaId).update({ campanhaId: codigo, campanhaNome: nomeCamp, campanhaOculta: ocultar });
-                alert("Persona vinculada com sucesso à Campanha!");
+                alert("Persona vinculada com sucesso à Campanha! Se for a sua primeira persona nesta campanha, o Mestre precisa aceitar a sua entrada.");
                 toggleModal('modal-vincular-campanha');
             }
         }
@@ -1434,7 +1440,7 @@ body.tema-escuro .base-card .btn-open:hover {
             try {
                 await db.collection("fichas").doc(CONVITE.fichaId).update({ campanhaId: CONVITE.codigo, campanhaNome: CONVITE.nome, campanhaOculta: CONVITE.oculta });
                 fecharConvite();
-                alert("Persona vinculada à campanha!");
+                alert("Persona vinculada à campanha! Se for a sua primeira persona nesta campanha, o Mestre precisa aceitar a sua entrada.");
             } catch (e) { console.error(e); btn.disabled = false; alert("Não foi possível vincular a ficha."); }
         }
 
@@ -1585,10 +1591,12 @@ let botoesAcao = `<button class="btn-action-node" style="font-size: 16px; opacit
             const nome = prompt("Nome da nova Campanha:");
             if(!nome) return;
             const ocultar = confirm("Deseja OCULTAR o nome da campanha para os jogadores quando eles forem vincular a ficha?\n\n[OK] = Ocultar\n[Cancelar] = Mostrar nome real");
-            const codigo = Math.random().toString(36).substring(2, 8).toUpperCase();
+            let codigo = Math.random().toString(36).substring(2, 8).toUpperCase();
             try {
+                for (let i = 0; i < 5; i++) { const ja = await db.collection('codigos').doc(codigo).get().catch(() => null); if (!ja || !ja.exists) break; codigo = Math.random().toString(36).substring(2, 8).toUpperCase(); }
                 const user = auth.currentUser; const mestreNome = window.nomeJogadorGlobal || (user.displayName ? user.displayName : user.email);
-                await db.collection("campanhas").add({ nome: nome, codigo: codigo, dono: user.uid, mestreNome: mestreNome, ocultarNome: ocultar, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+                const ref = await db.collection("campanhas").add({ nome: nome, codigo: codigo, dono: user.uid, mestreNome: mestreNome, ocultarNome: ocultar, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+                await db.collection('codigos').doc(codigo).set({ dono: user.uid, campanha: ref.id, membros: [], iniciado: Date.now() }).catch(e => console.warn('codigos', e));
                 alert(`Campanha criada com sucesso!\n\nCÓDIGO GERADO: ${codigo}`);
             } catch (erro) { alert("ERRO no Firebase."); }
         }
@@ -1603,6 +1611,53 @@ let botoesAcao = `<button class="btn-action-node" style="font-size: 16px; opacit
             }
         }
 
+        // ---------- membros da campanha (quem o Mestre aceitou: só eles entram no VTT, combate e chat da campanha) ----------
+        const _codigosOk = new Set();
+        async function garantirCodigo(codigo, campId, uid) {
+            if (!codigo || _codigosOk.has(codigo)) return;
+            try {
+                const ref = db.collection('codigos').doc(codigo), s = await ref.get();
+                if (!s.exists) {
+                    // primeira vez: todo mundo que já está vinculado hoje entra como membro
+                    const fs = await db.collection('fichas').where('campanhaId', '==', codigo).get();
+                    const membros = [...new Set(fs.docs.map(d => d.data()).filter(f => !f.isNpcAmeaca && f.dono && f.dono !== uid).map(f => f.dono))];
+                    await ref.set({ dono: uid, campanha: campId, membros, iniciado: Date.now() });
+                }
+                _codigosOk.add(codigo);
+            } catch (e) { console.warn('codigos', codigo, e); }
+        }
+        let CV_MEMBROS = null, CV_DONO = null, CV_FICHAS = [], unsubCvMembros = null;
+        function renderPedidos() {
+            const box = document.getElementById('cv-pedidos'); if (!box) return;
+            if (!CV_MEMBROS) { box.innerHTML = ''; return; }
+            const pend = new Map();
+            CV_FICHAS.forEach(f => { if (!f.isNpcAmeaca && f.dono && f.dono !== CV_DONO && !CV_MEMBROS.includes(f.dono)) { const p = pend.get(f.dono) || { nome: f.nomeJogador || 'Jogador', personas: [] }; p.personas.push(f.nome || 'Persona'); pend.set(f.dono, p); } });
+            const esc2 = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            box.innerHTML = pend.size ? `<div style="border:2px dashed var(--op-red); padding:10px 12px; margin:0 0 16px; font-family:'Inter',sans-serif; font-size:13px;">
+                <b style="color:var(--op-red); letter-spacing:1px;">⚑ PEDIDOS DE ENTRADA</b><div style="font-size:11px; color:var(--cor-geral); margin:2px 0 8px;">Quem vinculou persona com o seu código. Só quem você aceitar entra no VTT, no combate e no chat da campanha.</div>
+                ${[...pend.entries()].map(([uid, p]) => `<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:5px 0; border-top:1px dotted var(--card-border);"><span style="flex:1; min-width:160px;"><b>${esc2(p.nome)}</b> · ${esc2(p.personas.join(', '))}</span>
+                <button class="btn-google" style="margin:0; padding:4px 10px; font-size:10px; border-color:#3f7d3a; color:#3f7d3a;" onclick="aceitarMembro('${uid}')">ACEITAR</button>
+                <button class="btn-google" style="margin:0; padding:4px 10px; font-size:10px; border-color:var(--op-red); color:var(--op-red);" onclick="recusarMembro('${uid}')">RECUSAR</button></div>`).join('')}</div>` : '';
+        }
+        async function aceitarMembro(uid) {
+            try { await db.collection('codigos').doc(campanhaAtivaView).update({ membros: firebase.firestore.FieldValue.arrayUnion(uid) }); }
+            catch (e) { console.error(e); alert('Não foi possível aceitar.'); }
+        }
+        async function recusarMembro(uid) {
+            if (!confirm('Recusar? As personas dessa pessoa saem da campanha (as fichas não são apagadas).')) return;
+            try {
+                const fs = CV_FICHAS.filter(f => f.dono === uid && !f.isNpcAmeaca);
+                for (const f of fs) await db.collection('fichas').doc(f.__id).update({ campanhaId: null, campanhaNome: null, campanhaOculta: null });
+            } catch (e) { console.error(e); alert('Não foi possível recusar.'); }
+        }
+        async function tirarMembroSeSaiu(uid, codigo) {
+            if (!uid || !codigo) return;
+            try {
+                const fs = await db.collection('fichas').where('campanhaId', '==', codigo).get();
+                if (!fs.docs.some(d => d.data().dono === uid && !d.data().isNpcAmeaca)) await db.collection('codigos').doc(codigo).update({ membros: firebase.firestore.FieldValue.arrayRemove(uid) });
+            } catch (e) { console.warn(e); }
+        }
+
         let unsubListaCampanhas = null;
         function listarCampanhas(uid) {
             if (unsubListaCampanhas) unsubListaCampanhas();
@@ -1613,6 +1668,7 @@ let botoesAcao = `<button class="btn-action-node" style="font-size: 16px; opacit
                 snap.docs.slice().sort((a, b) => cmpRecente({ ts: tsData(a.data().createdAt), nome: a.data().nome || '' }, { ts: tsData(b.data().createdAt), nome: b.data().nome || '' })).forEach(doc => {
                     const c = doc.data();
                     meusCodigosCampanha.push(c.codigo);
+                    garantirCodigo(c.codigo, doc.id, uid);
                     htmlCamp += `
                         <div class="campanha-card base-card" onclick="abrirCampanhaView('${c.codigo}', '${c.nome}', '${doc.id}', ${c.ocultarNome || false})">
                             <div class="card-actions" style="top: 8px; right: 8px;">
@@ -1729,8 +1785,12 @@ let botoesAcao = `<button class="btn-action-node" style="font-size: 16px; opacit
 
             document.getElementById('campanha-view').style.display = 'block';
 
+            CV_MEMBROS = null; CV_DONO = null; CV_FICHAS = []; renderPedidos();
+            if (unsubCvMembros) unsubCvMembros();
+            unsubCvMembros = db.collection('codigos').doc(codigo).onSnapshot(s => { const d = s.exists ? s.data() : null; CV_MEMBROS = d ? (d.membros || []) : null; CV_DONO = d ? d.dono : null; renderPedidos(); }, () => {});
             if(unsubCampanhaFichas) unsubCampanhaFichas();
             unsubCampanhaFichas = db.collection("fichas").where("campanhaId", "==", codigo).onSnapshot(snap => {
+                CV_FICHAS = snap.docs.map(d => Object.assign({ __id: d.id }, d.data())); renderPedidos();
                 const div = document.getElementById('cv-fichas'); div.innerHTML = "";
                 const personas = [], transferidas = [], npcPersonas = [];
                 ordenarDocs(snap).forEach(doc => { const dd = doc.data(); (dd.isNpcAmeaca ? (dd.npcLista === 'npc' ? npcPersonas : transferidas) : personas).push(doc); });
@@ -1759,9 +1819,8 @@ let botoesAcao = `<button class="btn-action-node" style="font-size: 16px; opacit
             await db.collection("campanhas").doc(idDoc).update({ ocultarNome: false });
             
             const fichas = await db.collection("fichas").where("campanhaId", "==", codigo).get();
-            const batch = db.batch();
-            fichas.forEach(f => { batch.update(f.ref, { campanhaOculta: false }); });
-            await batch.commit();
+            // lotes pequenos: as regras de segurança conferem o Mestre a cada ficha
+            for (let i = 0; i < fichas.docs.length; i += 5) { const batch = db.batch(); fichas.docs.slice(i, i + 5).forEach(f => batch.update(f.ref, { campanhaOculta: false })); await batch.commit(); }
             
             alert("Nome revelado com sucesso!");
             document.getElementById('btn-revelar-campanha-atual').remove();
