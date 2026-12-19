@@ -3636,13 +3636,35 @@
         }
         if (await salvarOps(ops, 'Não foi possível criar os tokens.')) toast(`${ops.length} token(s) criados${oculto ? ' na camada do Mestre' : ''}. Dois cliques num token editam.`);
     }
+    // Modelo do token por ficha: o último token editado de cada ficha vira o padrão (arte, versões, lanternas, luz, tamanho…)
+    const chaveMod = ref => String(ref || '').replace(/[^\w-]/g, '_');
+    const SEM_MOD = ['x', 'y', 'ts', 'oculto', 'dono', 'ficha', 'prep', 'id', 'rot', 'z', 'autor', 'ordem', 'luzOff', 'lanternaArte', 'luzDir'];
+    function limpaMod(t) {
+        const d = {}; Object.keys(t || {}).forEach(k => { if (!SEM_MOD.includes(k) && t[k] !== undefined) d[k] = t[k]; });
+        const v0 = (d.versoes || [])[0]; if (v0) { d.versao = v0.id; d.img = v0.img || null; } // entra sempre na 1ª versão (a normal)
+        return d;
+    }
+    function guardarModelo(ref, t) { if (!ref || !EH_MESTRE) return; const d = limpaMod(t); rVtt().update({ ['modelos.' + chaveMod(ref)]: d }).catch(() => {}); }
+    async function modeloDe(ref) {
+        if (!ref) return null;
+        const m = (VTT.modelos || {})[chaveMod(ref)]; if (m) return limpaMod(m);
+        const aqui = [...TOK.values()].find(t => t.ficha === ref); if (aqui) return limpaMod(aqui);
+        try { // procura nas outras cenas um token já editado dessa ficha
+            for (const c of (await rCenas().get()).docs) {
+                const r = await rToks(c.id).where('ficha', '==', ref).limit(1).get();
+                if (!r.empty) { const d = limpaMod(r.docs[0].data()); guardarModelo(ref, d); return d; }
+            }
+        } catch (e) {}
+        return null;
+    }
     async function addPersonas() {
         const ja = new Set([...TOK.values()].map(t => t.ficha).filter(Boolean));
         const novas = [...FICHAS.entries()].filter(([id, f]) => !f.isNpcAmeaca && !ja.has('fichas:' + id) && aceito(f.dono));
         if (!novas.length) { toast('Todas as personas da campanha já têm token nesta cena.'); return; }
+        const mods = await Promise.all(novas.map(([id]) => modeloDe('fichas:' + id)));
         const ops = novas.map(([id, f], i) => {
             const p = posNova(i), nome = (f.nome || 'Persona').trim();
-            return opCriar(rToks(CENA_ID).doc(), { nome, ini: (nome[0] || '?').toUpperCase(), img: f.portrait ? { tipo: 'retrato' } : null, forma: 'circulo', metros: 1.5, cor: CORES[(TOK.size + i) % CORES.length], dono: f.dono || '', ficha: 'fichas:' + id, barra: true, oculto: false, x: p.x, y: p.y, luz: null, visao: { alcance: 0, escuro: 0 }, ts: Date.now() });
+            return opCriar(rToks(CENA_ID).doc(), { nome, ini: (nome[0] || '?').toUpperCase(), img: f.portrait ? { tipo: 'retrato' } : null, forma: 'circulo', metros: 1.5, cor: CORES[(TOK.size + i) % CORES.length], barra: true, luz: null, visao: { alcance: 0, escuro: 0 }, ...(mods[i] || {}), dono: f.dono || '', ficha: 'fichas:' + id, oculto: false, x: p.x, y: p.y, ts: Date.now() });
         });
         if (await salvarOps(ops)) toast(`${ops.length} token(s) criados no centro da tela.`);
     }
@@ -3650,8 +3672,9 @@
         if (!ref) return;
         const f = infoFicha(ref); if (!f) return;
         const p = posNova(0);
-        const ops = [opCriar(rToks(CENA_ID).doc(), { nome: f.nome, ini: (f.nome[0] || '?').toUpperCase(), img: f.raw.portrait ? { tipo: 'retrato' } : null, forma: 'circulo', metros: 1.5, cor: '#9e0b0f', dono: f.persona ? (f.raw.dono || '') : '', ficha: ref, barra: false, oculto: !!oculto, x: p.x, y: p.y, ts: Date.now() })];
-        if (await salvarOps(ops)) toast(`Token de ${esc(f.nome)} criado${oculto ? ' (oculto)' : ''}. Dois cliques trocam a arte.`);
+        const mod = await modeloDe(ref);
+        const ops = [opCriar(rToks(CENA_ID).doc(), { nome: f.nome, ini: (f.nome[0] || '?').toUpperCase(), img: f.raw.portrait ? { tipo: 'retrato' } : null, forma: 'circulo', metros: 1.5, cor: '#9e0b0f', barra: false, ...(mod || {}), dono: f.persona ? (f.raw.dono || '') : '', ficha: ref, oculto: !!oculto, x: p.x, y: p.y, ts: Date.now() })];
+        if (await salvarOps(ops)) toast(`Token de ${esc(f.nome)} criado${oculto ? ' (oculto)' : ''}${mod ? ', igual ao último que você editou' : '. Dois cliques editam o token'}.`);
     }
     // ---------- editor ----------
     let TKID = null, TKIMG = null, TKVERS = [], TKVER = null;
@@ -3812,6 +3835,7 @@
             luz: (lf || lr) ? { forte: lf, fraca: Math.max(lf, lr), cone: $('tk-luzc').value === 'cone' ? clamp(num($('tk-luza').value, 60), 10, 180) : 360, cor: $('tk-luzcor').value || COR_LUZ, efeito: $('tk-luzef').value || '' } : null, visao: { alcance: num($('tk-vis').value), escuro: num($('tk-esc').value) }, ts: Date.now()
         };
         const id = TKID, t = id ? TOK.get(id) : null; fecharEditorTk();
+        if (dados.ficha) guardarModelo(dados.ficha, { ...(t || {}), ...dados });
         if (t) await salvarOps([opMudar(rToks(CENA_ID).doc(id), t, dados)], 'Não foi possível salvar o token.');
         else { const p = posNova(0), ref = rToks(CENA_ID).doc(); if (await salvarOps([opCriar(ref, { ...dados, x: p.x, y: p.y })], 'Não foi possível criar o token.')) { SEL.clear(); SEL.add('m:' + ref.id); } }
     };
@@ -5808,10 +5832,12 @@
     }
     async function criarDePrep(ids, oculto) {
         if (!CENA_ID) return;
+        const refs = ids.map(id => { const n = PREP.porId.get(id); return n ? (n.ficha || fichaPorNome(String(n.title).trim())) : null; });
+        const mods = await Promise.all(refs.map(r => r ? modeloDe(r) : null));
         const ops = ids.map((id, i) => {
             const n = PREP.porId.get(id); if (!n || tokenDaCaixa(id)) return null;
-            const p = posNova(i), nome = String(n.title).trim(), ref = n.ficha || fichaPorNome(nome), f = ref ? infoFicha(ref) : null;
-            const d = { nome, ini: (nome[0] || '?').toUpperCase(), img: f && f.raw && f.raw.portrait ? { tipo: 'retrato' } : null, forma: 'circulo', metros: 1.5, cor: CORES[(TOK.size + i) % CORES.length], dono: '', prep: id, barra: false, oculto: !!oculto, x: p.x, y: p.y, ts: Date.now() };
+            const p = posNova(i), nome = String(n.title).trim(), ref = refs[i], f = ref ? infoFicha(ref) : null;
+            const d = { nome, ini: (nome[0] || '?').toUpperCase(), img: f && f.raw && f.raw.portrait ? { tipo: 'retrato' } : null, forma: 'circulo', metros: 1.5, cor: CORES[(TOK.size + i) % CORES.length], barra: false, ...(mods[i] || {}), dono: '', prep: id, oculto: !!oculto, x: p.x, y: p.y, ts: Date.now() };
             if (ref) d.ficha = ref;
             return opCriar(rToks(CENA_ID).doc(), d);
         }).filter(Boolean);
