@@ -462,6 +462,23 @@
             .hud { left: 54px; }
         }
     </style>
+<style id="estilo-arquivo">
+    /* ===== estilo unificado com a ficha de persona/ameaça =====
+       abas e botões: tracejado, Inter 900, cantos retos; ativo = faixa preta em Crimson Text com sombra;
+       cabeçalhos de seção: faixa preta em Crimson Text (como "Aptidões Naturais" na ficha) */
+    :root { --sombra-carimbo: 3px 3px 0 rgba(0,0,0,.4); }
+
+    .mt-cenas, .mt-pill, .mt-icones, .ib, #mostra-chip, #mostra-bar, #nota-bal, #mostra-chip button, #mostra-bar button { border-radius: 2px !important; }
+    .mt-cenas { border-style: dashed; font: 900 11px 'Inter', sans-serif; letter-spacing: 1px; }
+    .mt-cenas:hover, .mt-cenas.on { font-family: 'Crimson Text', serif; letter-spacing: 2px; box-shadow: var(--sombra-carimbo); border-style: solid; }
+    .mt-pill { border-style: dashed; }
+    .abas button { font-family: 'Inter', sans-serif; font-weight: 900; letter-spacing: .06em; }
+    .abas button.on { box-shadow: inset 0 -3px 0 var(--op-red); }
+    .sec-t { font: 900 12px 'Crimson Text', serif; letter-spacing: 2px; color: var(--bg-paper); background: var(--op-ink); padding: 4px 10px; border: 0; box-shadow: var(--sombra-carimbo); display: inline-block; }
+    body.tema-escuro .sec-t { background: #222; color: var(--accent-gold); }
+    .fichas-sec > summary, .pasta > summary { font-family: 'Crimson Text', serif; font-size: 13px; letter-spacing: 1.5px; }
+    .btn { border-radius: 2px; }
+</style>
 </head>
 <body class="carregando">
 
@@ -952,13 +969,14 @@
         let blob = MEM.get(meta.hash) || null;
         if (!blob && EH_MESTRE) {
             const reg = await idbGet('mestre', meta.hash).catch(() => null);
-            if (!reg) throw Object.assign(new Error('falta'), { falta: true });
-            blob = reg.blob;
+            if (reg) blob = reg.blob;
         }
-        if (!blob && GUARDAR) {
+        if (!blob && (GUARDAR || EH_MESTRE)) {
             const reg = await idbGet('cache', meta.hash).catch(() => null);
             if (reg && reg.camp === CODIGO) blob = reg.blob;
         }
+        // Mestre em outro aparelho (tablet): o arquivo está no PC onde ele subiu; pede para lá
+        if (!blob && EH_MESTRE && CAMERA) throw Object.assign(new Error('falta'), { falta: true });
         if (!blob) blob = await pedirArquivo(meta);
         MEM.set(meta.hash, blob);
         return blob;
@@ -1025,6 +1043,9 @@
     const RELAY_MAX = 25e6;          // plano B (Firestore) só para arquivos até 25 MB
 
     function enviarDC(o) { try { P2P.dc.send(JSON.stringify(o)); } catch (e) {} }
+    // aparelho atual (o Mestre pode estar no PC e no tablet ao mesmo tempo, com a mesma conta)
+    const DEV = (() => { try { let d = localStorage.getItem('vtt_dev'); if (!d) { d = rid(); localStorage.setItem('vtt_dev', d); } return d; } catch (e) { return rid(); } })();
+    const meuP2P = () => EH_MESTRE ? USER.uid + '~' + DEV : USER.uid;
     function fecharP2P() {
         try { P2P.unsub && P2P.unsub(); } catch (e) {}
         try { P2P.dc && P2P.dc.close(); } catch (e) {}
@@ -1068,9 +1089,9 @@
         await pc.setLocalDescription(await pc.createOffer());
         await esperarIce(pc, 4000);
         if (P2P.pc !== pc) return;
-        const ref = rP2P().doc(USER.uid);
+        const ref = rP2P().doc(meuP2P());
         const relay = [...PEND.values()].filter(p => p.relayPedido && !p.feito).map(p => p.hash);
-        await ref.set({ offer: pc.localDescription.sdp, sessao, answer: null, sessaoResp: null, relay, nome: NOME_JOG, ts: Date.now() }, { merge: true });
+        await ref.set({ offer: pc.localDescription.sdp, sessao, answer: null, sessaoResp: null, relay, nome: EH_MESTRE ? 'Mestre (outro aparelho)' : NOME_JOG, ts: Date.now() }, { merge: true });
         if (P2P.pc !== pc) return;
         P2P.unsub = ref.onSnapshot(async s => {
             const d = s.data();
@@ -1124,7 +1145,7 @@
     function usarRelay(p) {
         if (p.feito || p.relayPedido || (p.tam || 0) > RELAY_MAX) return;
         p.relayPedido = true;
-        rP2P().doc(USER.uid).set({ relay: firebase.firestore.FieldValue.arrayUnion(p.hash), nome: NOME_JOG, ts: Date.now() }, { merge: true }).catch(e => console.warn(e));
+        rP2P().doc(meuP2P()).set({ relay: firebase.firestore.FieldValue.arrayUnion(p.hash), nome: EH_MESTRE ? 'Mestre (outro aparelho)' : NOME_JOG, ts: Date.now() }, { merge: true }).catch(e => console.warn(e));
         p.unsubRelay = rRelay().doc(p.hash).onSnapshot(async s => {
             if (p.feito || !s.exists) return;
             const m = s.data(); if (!m.pronto) return;
@@ -1150,12 +1171,13 @@
             rafProg = false;
             const el = $('receb');
             const pend = [...PEND.values()].filter(p => !p.g);   // vídeos grandes têm progresso próprio no painel
-            if (EH_MESTRE || !pend.length) { el.classList.remove('on'); if (ABA === 'mapa') renderPainel(); return; }
+            if (!pend.length) { el.classList.remove('on'); if (ABA === 'mapa') renderPainel(); return; }
             let tam = 0, rec = 0, erro = false, relay = false;
             pend.forEach(p => { tam += p.tam || 0; rec += p.recebido || 0; if (p.erro) erro = true; if (p.via === 'relay') relay = true; });
             const pct = tam ? Math.min(100, Math.floor(rec / tam * 100)) : 0;
             let txt;
-            if (erro) txt = 'O Mestre não tem um dos mapas neste PC. Avise o Mestre.';
+            if (EH_MESTRE) txt = rec > 0 ? `Trazendo os arquivos do seu outro aparelho… ${pct}%` : 'Os arquivos estão no aparelho onde você os subiu. Deixe o VTT aberto nele para trazê-los para cá…';
+            else if (erro) txt = 'O Mestre não tem um dos mapas neste PC. Avise o Mestre.';
             else if (rec > 0) txt = `Recebendo o mapa do Mestre… ${pct}%${relay ? ' (plano B)' : ''}`;
             else if (P2P.estado === 'conectado' || P2P.estado === 'negociando') txt = 'Conectado ao Mestre. Pedindo o mapa…';
             else txt = 'Aguardando o Mestre (ele precisa estar com o mapa aberto)…';
@@ -1176,6 +1198,7 @@
             snap.docChanges().forEach(ch => {
                 if (ch.type === 'removed') return;
                 const uid = ch.doc.id, d = ch.doc.data(), pe = PEERS.get(uid);
+                if (uid === USER.uid + '~' + DEV) return;   // pedido deste mesmo aparelho
                 if (d.nome && pe) pe.nome = d.nome;
                 const idade = Date.now() - num(d.ts);
                 if (d.offer && d.sessao && d.sessaoResp !== d.sessao && (!pe || pe.sessao !== d.sessao) && idade < 6 * 3600e3) atender(uid, d);
@@ -1227,7 +1250,7 @@
                 const dc = grande ? pe.dcG : pe.dc;
                 if (!dc || dc.readyState !== 'open') break;
                 const h = fila.shift();
-                const reg = await idbGet('mestre', h).catch(() => null);
+                const reg = await arquivoLocal(h);
                 if (!reg) { pe.dc.send(JSON.stringify({ t: 'erro', h, msg: 'falta' })); continue; }
                 const mms = pe.pc.sctp && pe.pc.sctp.maxMessageSize;
                 const max = Math.min(65536, mms > 0 ? mms : 16384), tam = reg.blob.size;
@@ -1247,6 +1270,11 @@
         } catch (e) { console.warn(e); }
         finally { pe[chave] = false; }
     }
+    async function arquivoLocal(h) {
+        const r = await idbGet('mestre', h).catch(() => null); if (r) return r;
+        const c = await idbGet('cache', h).catch(() => null); if (c && c.blob) return { blob: c.blob, mime: c.blob.type };
+        const m = MEM.get(h); return m ? { blob: m, mime: m.type } : null;
+    }
     async function servirRelay(h, uid) {
         const pe = PEERS.get(uid); if (pe) { pe.relay = true; }
         if (RELAY_FEITO.has(h)) return;
@@ -1254,7 +1282,7 @@
         try {
             const meta = await rRelay().doc(h).get();
             if (meta.exists && meta.data().pronto) return;
-            const reg = await idbGet('mestre', h).catch(() => null);
+            const reg = await arquivoLocal(h);
             if (!reg) { RELAY_FEITO.delete(h); return; }
             if (reg.blob.size > RELAY_MAX) return;
             const u8 = new Uint8Array(await reg.blob.arrayBuffer());
@@ -5413,6 +5441,7 @@
         rVtt().onSnapshot(s => {
             VTT = s.exists ? s.data() : {}; VTT_OK = true; atualizarAberto(); sincronizarCine(); renderCenasNav();
             if (!primeiraCena) aoMudarCena();
+            seguirCenaJogadores();
             sincronizarSom();
         }, e => console.warn(e));
         rCenas().onSnapshot(snap => {
@@ -5472,7 +5501,16 @@
         const x = jogadoresReais().get(uid); if (!x) return (AOVIVO.get(uid) || {}).nome || 'Jogador';
         return x.jogador ? `${x.jogador} (${x.personas.join(', ')})` : x.personas.join(', ');
     }
+    // "ver como jogador" pode levar você para a cena onde os jogadores estão (e voltar depois)
+    let VISTA_CENA = localStorage.getItem('vtt_vista_cena') === '1', CENA_ANTES_VISTA = null;
+    function seguirCenaJogadores() {
+        if (!VER_JOG || !VISTA_CENA || !VTT.cenaAtiva || !CENAS.has(VTT.cenaAtiva) || CENA_ID === VTT.cenaAtiva) return;
+        if (!CENA_ANTES_VISTA) CENA_ANTES_VISTA = CENA_ID;
+        verCena(VTT.cenaAtiva);
+    }
     function aplicarVista() {
+        if (VER_JOG) seguirCenaJogadores();
+        else if (CENA_ANTES_VISTA) { const c = CENA_ANTES_VISTA; CENA_ANTES_VISTA = null; if (CENAS.has(c) && c !== CENA_ID) verCena(c); }
         $('b-vista').classList.toggle('on', VER_JOG);
         $('b-vista').querySelector('.txt').textContent = VER_JOG ? (VER_UID ? ' ' + nomeJogador(VER_UID).split(' (')[0] : ' Todos') : '';
         if (VER_JOG && FERR_CAM[FERR]) setFerr('mover');
@@ -5481,8 +5519,12 @@
     $('b-vista').onclick = () => {
         if (VER_JOG) { VER_JOG = false; VER_UID = null; aplicarVista(); return; }
         const r = $('b-vista').getBoundingClientRect();
-        const itens = [['todos', '👥 Todos os jogadores (visão somada)']].concat([...jogadoresReais().keys()].map(uid => ['u:' + uid, '👤 ' + esc(nomeJogador(uid))]));
-        mostrarMenu(r.left, r.bottom + 4, itens, a => { VER_JOG = true; VER_UID = a.startsWith('u:') ? a.slice(2) : null; aplicarVista(); }, true);
+        const itens = [['todos', '👥 Todos os jogadores (visão somada)']].concat([...jogadoresReais().keys()].map(uid => ['u:' + uid, '👤 ' + esc(nomeJogador(uid))]))
+            .concat([['-'], ['cena', (VISTA_CENA ? '☑' : '☐') + ' Ir para a cena onde os jogadores estão']]);
+        mostrarMenu(r.left, r.bottom + 4, itens, a => {
+            if (a === 'cena') { VISTA_CENA = !VISTA_CENA; localStorage.setItem('vtt_vista_cena', VISTA_CENA ? '1' : '0'); setTimeout(() => $('b-vista').onclick(), 0); return; }
+            VER_JOG = true; VER_UID = a.startsWith('u:') ? a.slice(2) : null; aplicarVista();
+        }, true);
     };
     $('b-levar').onclick = () => levarJogadores();
     $('b-enq').onclick = () => enquadrar();
