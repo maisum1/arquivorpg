@@ -16,17 +16,15 @@ self.addEventListener('push', e => e.waitUntil(avisar()));
 async function avisar() {
     let titulo = 'A.R.Q.U.I.V.O.', corpo = 'Os avisos de live estão funcionando neste aparelho.', url = 'aovivo.html', tag = 'arquivo-teste';
     try {
-        const r = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJ}/databases/(default)/documents/aovivo?pageSize=100&key=${KEY}`, { cache: 'no-store' });
-        const j = await r.json();
-        const lives = (j.documents || []).map(d => ({ id: d.name.split('/').pop(), f: d.fields || {} }))
-            .filter(x => x.f.aoVivo && x.f.aoVivo.booleanValue && Date.now() - num(x.f.inicio) < 6 * 3600e3)
-            .sort((a, b) => num(b.f.inicio) - num(a.f.inicio));
-        const l = lives[0];
-        if (l) {
-            titulo = '🔴 AO VIVO · ' + (str(l.f.nome) || l.id);
-            corpo = str(l.f.titulo) || 'A sessão começou. Toque para assistir.';
-            url = 'aovivo.html?ver=' + encodeURIComponent(l.id);
-            tag = 'aovivo-' + l.id + '-' + num(l.f.inicio);
+        // resumo público da última live (escrito pelo carteiro); o resto do banco fica fechado
+        const r = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJ}/databases/(default)/documents/avisos/ultimo?key=${KEY}`, { cache: 'no-store' });
+        const f = r.ok ? ((await r.json()).fields || {}) : {};
+        const camp = str(f.camp), inicio = num(f.inicio);
+        if (camp && Date.now() - inicio < 30 * 60e3) {
+            titulo = '🔴 AO VIVO · ' + (str(f.nome) || camp);
+            corpo = str(f.titulo) || 'A sessão começou. Toque para assistir.';
+            url = 'aovivo.html?ver=' + encodeURIComponent(camp);
+            tag = 'aovivo-' + camp + '-' + inicio;
         }
     } catch (e) { /* sem internet para ler a live: mostra o aviso genérico */ }
     return self.registration.showNotification(titulo, { body: corpo, icon: ICONE, badge: ICONE, tag, data: { url } });
