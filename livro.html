@@ -91,6 +91,15 @@
             .lbar .esconde-cel { display: none; }
         }
     </style>
+<style id="estilo-arquivo">
+    /* ===== estilo unificado com a ficha de persona/ameaça =====
+       abas e botões: tracejado, Inter 900, cantos retos; ativo = faixa preta em Crimson Text com sombra;
+       cabeçalhos de seção: faixa preta em Crimson Text (como "Aptidões Naturais" na ficha) */
+    :root { --sombra-carimbo: 3px 3px 0 rgba(0,0,0,.4); }
+
+    .btn { border-style: dashed; border-radius: 2px; font-weight: 900; }
+    .btn:hover { box-shadow: var(--sombra-carimbo); }
+</style>
 </head>
 <body>
     <header class="topo">
@@ -108,6 +117,7 @@
             <button type="button" class="btn leve" id="l-busca" title="Buscar no livro">🔎<span class="esconde-cel"> Buscar</span></button>
             <button type="button" class="btn leve" id="l-zoom" title="Ampliar a página">🔍<span class="esconde-cel"> Ampliar</span></button>
             <button type="button" class="btn leve esconde-cel" id="l-tela" title="Tela cheia">⛶</button>
+            <button type="button" class="btn leve" id="l-som" title="Som de virar a página">🔊</button>
         </div>
         <div id="palco">
             <button type="button" class="seta" id="ant" title="Página anterior">‹</button>
@@ -227,6 +237,7 @@
         FLIP.loadFromHTML(pags);
         $('l-pag').max = n; $('l-de').textContent = '/ ' + n;
         FLIP.on('flip', e => aoVirar(e.data));
+        FLIP.on('changeState', e => { if (e.data === 'flipping') somPagina(); });
         $('carreg').style.display = 'none';
         const salva = Math.min(n, +localStorage.getItem('livro_pag_' + VOL.id) || 1);
         if (salva > 1) FLIP.turnToPage(salva - 1);
@@ -250,6 +261,32 @@
         pngDaPagina(k, larg).then(u => { IMGS.set(k, u); img.src = u; }).catch(e => { console.warn(e); RENDER.delete(k); });
     }
     const irPara = n => { if (!FLIP) return; n = Math.max(1, Math.min(PDF.numPages, n | 0)); FLIP.flip(n - 1); };
+    // som de papel virando (gerado na hora, sem arquivo de áudio)
+    let AC = null, SOM = localStorage.getItem('livro_som') !== '0', ultSom = 0;
+    const pintarSom = () => { $('l-som').textContent = SOM ? '🔊' : '🔇'; $('l-som').title = SOM ? 'Som de virar a página: ligado' : 'Som de virar a página: desligado'; };
+    pintarSom();
+    $('l-som').onclick = () => { SOM = !SOM; localStorage.setItem('livro_som', SOM ? '1' : '0'); pintarSom(); if (SOM) somPagina(); };
+    function somPagina() {
+        if (!SOM || Date.now() - ultSom < 250) return; ultSom = Date.now();
+        try {
+            AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
+            const t = AC.currentTime, dur = .42 + Math.random() * .12, n = Math.floor(AC.sampleRate * dur);
+            const buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0);
+            let ult = 0;
+            for (let i = 0; i < n; i++) {
+                const x = i / n, rug = 0.55 + 0.45 * Math.sin(x * 38 + Math.sin(x * 11) * 3) * Math.random();   // papel "amassando" um pouco
+                ult = ult * .6 + (Math.random() * 2 - 1) * .4; d[i] = ult * rug;
+            }
+            const src = AC.createBufferSource(); src.buffer = buf;
+            const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = .8;
+            bp.frequency.setValueAtTime(3200, t); bp.frequency.exponentialRampToValueAtTime(900, t + dur);
+            const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 300;
+            const g = AC.createGain();
+            g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.32, t + .05); g.gain.setValueAtTime(.32, t + dur * .45);
+            g.gain.linearRampToValueAtTime(.55, t + dur * .7); g.gain.exponentialRampToValueAtTime(.001, t + dur);   // o "tapa" final da folha
+            src.connect(bp); bp.connect(hp); hp.connect(g); g.connect(AC.destination); src.start(t); src.stop(t + dur);
+        } catch (e) {}
+    }
     $('ant').onclick = () => FLIP && FLIP.flipPrev();
     $('prox').onclick = () => FLIP && FLIP.flipNext();
     $('l-pag').onchange = () => irPara(+$('l-pag').value);
