@@ -747,14 +747,19 @@
     // DESFAZER / REFAZER — cada ação vira uma lista de {ref, antes, depois} (documentos inteiros)
     // ======================================================================
     const HIST = [], REFAZ = [];
+    // as regras de segurança conferem a campanha a cada gravação; lotes pequenos não estouram o limite delas
+    const TAM_LOTE = () => (USER && (USER.email || '').toLowerCase() === SUPER_ADMIN) ? 400 : 6;
     async function aplicar(ops, registrar) {
         ops = ops.filter(Boolean); if (!ops.length) return;
-        const lote = db.batch();
-        ops.forEach(o => {
-            if (o.campo) lote.update(o.ref, { [o.campo]: o.depois === null ? firebase.firestore.FieldValue.delete() : o.depois });
-            else if (o.depois) lote.set(o.ref, o.depois); else lote.delete(o.ref);
-        });
-        await lote.commit();
+        const T = TAM_LOTE();
+        for (let i = 0; i < ops.length; i += T) {
+            const lote = db.batch();
+            ops.slice(i, i + T).forEach(o => {
+                if (o.campo) lote.update(o.ref, { [o.campo]: o.depois === null ? firebase.firestore.FieldValue.delete() : o.depois });
+                else if (o.depois) lote.set(o.ref, o.depois); else lote.delete(o.ref);
+            });
+            await lote.commit();
+        }
         if (registrar !== false) { HIST.push(ops); if (HIST.length > 100) HIST.shift(); REFAZ.length = 0; }
     }
     const opCriar = (ref, dados) => ({ ref, antes: null, depois: limpo(dados) });
@@ -1265,7 +1270,7 @@
         try {
             const s = await rRelay().where('ts', '<', Date.now() - RELAY_VALIDADE).get();
             const docs = []; s.forEach(d => docs.push(d.ref));
-            for (let i = 0; i < docs.length; i += 400) { const lote = db.batch(); docs.slice(i, i + 400).forEach(r => lote.delete(r)); await lote.commit(); }
+            for (let i = 0; i < docs.length; i += TAM_LOTE()) { const lote = db.batch(); docs.slice(i, i + TAM_LOTE()).forEach(r => lote.delete(r)); await lote.commit(); }
         } catch (e) { console.warn(e); }
     }
 
@@ -3334,7 +3339,7 @@
             const refs = [];
             (await rToks(id).get()).forEach(d => refs.push(d.ref));
             (await rObjs(id).get()).forEach(d => refs.push(d.ref));
-            for (let i = 0; i < refs.length; i += 450) { const lote = db.batch(); refs.slice(i, i + 450).forEach(r => lote.delete(r)); await lote.commit(); }
+            for (let i = 0; i < refs.length; i += TAM_LOTE()) { const lote = db.batch(); refs.slice(i, i + TAM_LOTE()).forEach(r => lote.delete(r)); await lote.commit(); }
             const lote = db.batch(); lote.delete(rCena(id));
             if (VTT.cenaAtiva === id) lote.update(rVtt(), { cenaAtiva: null });
             await lote.commit();
@@ -3500,7 +3505,7 @@
                     } catch (e) {}
                 }
                 await rCenas().doc(ref.id).set(limpo(cena));
-                for (let i = 0; i < docs.length; i += 400) { const lote = db.batch(); docs.slice(i, i + 400).forEach(d => lote.set(d.ref, d.dados)); await lote.commit(); }
+                for (let i = 0; i < docs.length; i += TAM_LOTE()) { const lote = db.batch(); docs.slice(i, i + TAM_LOTE()).forEach(d => lote.set(d.ref, d.dados)); await lote.commit(); }
                 feitas++;
             } catch (e) { console.warn('roll20', p && p.name, e); }
         }
@@ -4589,7 +4594,7 @@
             await novo.set({ ...limpo(c), nome: (c.nome || 'Cena') + ' (cópia)', ordem: num(c.ordem, Date.now()) + 1 });
             for (const sub of ['marcadores', 'objetos']) {
                 const q = await rCena(id).collection(sub).get(), docs = q.docs;
-                for (let i = 0; i < docs.length; i += 450) { const b = db.batch(); docs.slice(i, i + 450).forEach(d => b.set(novo.collection(sub).doc(d.id), d.data())); await b.commit(); }
+                for (let i = 0; i < docs.length; i += TAM_LOTE()) { const b = db.batch(); docs.slice(i, i + TAM_LOTE()).forEach(d => b.set(novo.collection(sub).doc(d.id), d.data())); await b.commit(); }
             }
             toast('Cena duplicada.', 1800);
         } catch (e) { console.warn(e); toast('Não foi possível duplicar.'); }
@@ -5345,13 +5350,16 @@
         $('sel-lista').innerHTML = [...itens.values()].sort((a, b) => ordem(a) - ordem(b) || String(a.nome).localeCompare(String(b.nome), 'pt')).map(x => `<a href="vtt.html?campanha=${encodeURIComponent(x.cod)}">${esc(x.nome)}<small>${x.papel}</small></a>`).join('');
     }
 
+    let MEMBROS = null;   // quem o Mestre aceitou na campanha (registro "codigos")
+    function atualizarJogadoresVtt() {
+        if (!EH_MESTRE || CAMERA || !VTT_OK) return;
+        const jog = [...new Set([...FICHAS.values()].filter(f => !f.isNpcAmeaca && f.dono && (!MEMBROS || MEMBROS.has(f.dono))).map(f => f.dono))].sort();
+        if (JSON.stringify(jog) !== JSON.stringify((VTT.jogadores || []).slice().sort())) rVtt().set({ jogadores: jog }, { merge: true }).catch(e => console.warn(e));
+    }
     function ouvirFichas() {
         db.collection('fichas').where('campanhaId', '==', CODIGO).onSnapshot(snap => {
             FICHAS.clear(); snap.forEach(d => FICHAS.set(d.id, d.data()));
-            if (EH_MESTRE && !CAMERA && VTT_OK) {
-                const jog = [...new Set([...FICHAS.values()].filter(f => !f.isNpcAmeaca && f.dono).map(f => f.dono))].sort();
-                if (JSON.stringify(jog) !== JSON.stringify((VTT.jogadores || []).slice().sort())) rVtt().set({ jogadores: jog }, { merge: true }).catch(e => console.warn(e));
-            }
+            atualizarJogadoresVtt();
             ouvirInventarios();
             redesenhar(); if (['conex', 'tokens', 'docs'].includes(ABA)) renderPainel();
         }, e => console.warn('fichas', e));
@@ -5392,7 +5400,13 @@
         if (v0 && v0.exists) VTT = v0.data();
         const fs = await db.collection('fichas').where('campanhaId', '==', CODIGO).get();
         const jog = new Set(); fs.forEach(d => { const f = d.data(); FICHAS.set(d.id, f); if (!f.isNpcAmeaca && f.dono) jog.add(f.dono); });
-        if (!CAMERA) await rVtt().set({ dono: CAMP.dono, campId: CAMP.id, codigo: CODIGO, jogadores: [...jog].sort() }, { merge: true });
+        try {
+            const rc = db.collection('codigos').doc(CODIGO), sc = await rc.get();
+            if (!sc.exists && CAMP.dono === USER.uid) { const membros = [...jog].filter(u => u !== USER.uid); await rc.set({ dono: USER.uid, campanha: CAMP.id, membros, iniciado: Date.now() }); MEMBROS = new Set(membros); }
+            else if (sc.exists) MEMBROS = new Set(sc.data().membros || []);
+            rc.onSnapshot(x => { MEMBROS = x.exists ? new Set(x.data().membros || []) : null; atualizarJogadoresVtt(); }, () => {});
+        } catch (e) { console.warn('codigos', e); }
+        if (!CAMERA) await rVtt().set({ dono: CAMP.dono, campId: CAMP.id, codigo: CODIGO, jogadores: [...jog].filter(u => !MEMBROS || MEMBROS.has(u)).sort() }, { merge: true });
 
         let primeiraCena = true;
         rVtt().onSnapshot(s => {
@@ -5423,15 +5437,21 @@
         await apagarCache(true);
         if (!GUARDAR) await apagarCache();
         const ouvir = () => rVtt().onSnapshot(s => {
-            VTT = s.exists ? s.data() : {}; VTT_OK = s.exists;
+            VTT = s.exists ? s.data() : {}; VTT_OK = s.exists; avisoNaoAceito(false);
             // fechado: o jogador não recebe cena, som nem documentos até o Mestre abrir
             FECHADO = !VTT.aberto; $('fechado-jog').classList.toggle('on', FECHADO);
             if (FECHADO) { VTT = Object.assign({}, VTT, { cenaAtiva: null, som: {}, cine: null }); fecharDocv(); }
             sincronizarCine(); if (!FECHADO) preBaixarCines();
             if ((VTT.cenaAtiva || null) !== CENA_ID) verCena(VTT.cenaAtiva || null); else aoMudarCena();
             sincronizarSom();
-        }, e => { console.warn(e); VTT_OK = false; redesenhar(); setTimeout(ouvir, 15000); });
+        }, e => { console.warn(e); VTT_OK = false; if (e && e.code === 'permission-denied') avisoNaoAceito(true); redesenhar(); setTimeout(ouvir, 15000); });
         ouvir();
+    }
+    // jogador que vinculou a persona mas o Mestre ainda não aceitou no Hub
+    function avisoNaoAceito(on) {
+        const el = $('fechado-jog'); if (!el) return;
+        if (on) { el.dataset.naoAceito = '1'; el.innerHTML = '<b>⏳ AGUARDANDO O MESTRE</b><span>Sua persona está vinculada, mas o Mestre ainda precisa aceitar a sua entrada nesta campanha (no Hub dele). Esta tela atualiza sozinha.</span>'; el.classList.add('on'); }
+        else if (el.dataset.naoAceito) { delete el.dataset.naoAceito; el.innerHTML = '<b>🔒 MESA FECHADA</b><span>O Mestre ainda está preparando a cena. Quando ele abrir, o mapa aparece aqui sozinho.</span>'; }
     }
 
     // ======================================================================
