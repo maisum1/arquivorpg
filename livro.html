@@ -54,6 +54,10 @@
         .lbar .de { font: 13px 'Courier Prime', monospace; color: var(--cor-geral); }
         #palco { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 14px; }
         #book { margin: 0 auto; }
+        .pilha { position: absolute; z-index: 2; cursor: pointer; display: none; background: repeating-linear-gradient(90deg, #efeae0 0 1px, #cfc8b8 1px 2px); box-shadow: inset 0 0 6px rgba(0,0,0,.25); }
+        .pilha.on { display: block; }
+        .pilha:hover { filter: brightness(1.06); }
+        #pilha-dica { position: absolute; z-index: 7; display: none; pointer-events: none; background: #1a1a1a; color: #f2c14e; font: 700 13px 'Inter', sans-serif; padding: 4px 8px; border-radius: 3px; box-shadow: 0 2px 8px rgba(0,0,0,.4); transform: translate(-50%, -130%); }
         .pg { background: #f4efe4; overflow: hidden; }
         .pg.--left::after, .pg.--right::after { content: ''; position: absolute; top: 0; bottom: 0; width: 28px; z-index: 2; pointer-events: none; }
         .pg.--left::after { right: 0; background: linear-gradient(to left, rgba(0,0,0,.22), transparent); }
@@ -123,6 +127,7 @@
             <button type="button" class="seta" id="ant" title="Página anterior">‹</button>
             <div id="book"></div>
             <button type="button" class="seta" id="prox" title="Próxima página">›</button>
+            <div class="pilha" id="pilha-esq" title=""></div><div class="pilha" id="pilha-dir" title=""></div><div id="pilha-dica"></div>
             <div id="carreg">Abrindo o livro…</div>
             <div id="busca-pn"><input id="busca-in" placeholder="Ex.: Disparada, Lucidez, Vínculo…" autocomplete="off"><div id="busca-st"></div><div id="busca-res"></div></div>
         </div>
@@ -230,10 +235,10 @@
         IMGS.forEach(u => URL.revokeObjectURL(u)); IMGS.clear(); RENDER.clear(); TEXTOS = null;
         const n = PDF.numPages, pags = [];
         for (let i = 1; i <= n; i++) { const d = document.createElement('div'); d.className = 'pg'; d.dataset.density = (i === 1 || i === n) ? 'hard' : 'soft'; d.innerHTML = `<div class="ph">${i}</div><img alt="Página ${i}">`; nb.append(d); pags.push(d); }
-        const palco = $('palco'), retrato = palco.clientWidth < 850, aw = palco.clientWidth - (retrato ? 16 : 90), ah = palco.clientHeight - 20;
-        const h = Math.min(ah, (retrato ? aw : aw / 2) * PH / PW), w = h * PW / PH;
-        nb.style.width = Math.round(retrato ? w : w * 2) + 'px'; nb.style.height = Math.round(h) + 'px';
-        FLIP = new St.PageFlip(nb, { width: Math.round(w), height: Math.round(h), size: 'fixed', showCover: true, usePortrait: true, maxShadowOpacity: .45, flippingTime: 650, mobileScrollSupport: false, drawShadow: true, autoSize: false });
+        const palco = $('palco'), retrato = palco.clientWidth < 850, aw = palco.clientWidth - (retrato ? 16 : 180), ah = palco.clientHeight - 20;
+        const h = Math.floor(Math.min(ah, (retrato ? aw : aw / 2) * PH / PW)), w = Math.floor(h * PW / PH);
+        nb.style.width = (retrato ? w : w * 2) + 'px'; nb.style.height = h + 'px';
+        FLIP = new St.PageFlip(nb, { width: w, height: h, size: 'fixed', showCover: true, usePortrait: true, maxShadowOpacity: .45, flippingTime: 650, mobileScrollSupport: false, drawShadow: true, autoSize: false });
         FLIP.loadFromHTML(pags);
         $('l-pag').max = n; $('l-de').textContent = '/ ' + n;
         FLIP.on('flip', e => aoVirar(e.data));
@@ -244,7 +249,7 @@
         aoVirar(FLIP.getCurrentPageIndex());
     }
     function aoVirar(i) {
-        $('l-pag').value = i + 1; localStorage.setItem('livro_pag_' + VOL.id, i + 1);
+        $('l-pag').value = i + 1; localStorage.setItem('livro_pag_' + VOL.id, i + 1); setTimeout(pintarPilhas, 30);
         for (let k = i - 2; k <= i + 5; k++) if (k >= 0 && k < PDF.numPages) renderPg(k);
         for (const k of [...IMGS.keys()]) if (Math.abs(k - i) > 14) { URL.revokeObjectURL(IMGS.get(k)); IMGS.delete(k); RENDER.delete(k); const img = document.querySelectorAll('#palco .pg img')[k]; if (img) img.removeAttribute('src'); }
     }
@@ -295,6 +300,56 @@
     document.addEventListener('keydown', e => {
         if (!$('leitor').classList.contains('on') || /INPUT/.test(document.activeElement.tagName)) return;
         if (e.key === 'ArrowRight') FLIP && FLIP.flipNext(); else if (e.key === 'ArrowLeft') FLIP && FLIP.flipPrev(); else if (e.key === 'Escape') { if ($('zoom').classList.contains('on')) fecharZoom(); else $('fechar').click(); }
+    });
+    // roda do mouse vira a página
+    let ultRoda = 0;
+    $('palco').addEventListener('wheel', e => {
+        if (!FLIP || $('zoom').classList.contains('on') || e.target.closest('#busca-pn')) return;
+        e.preventDefault();
+        if (Math.abs(e.deltaY) < 4 || Date.now() - ultRoda < 420) return; ultRoda = Date.now();
+        e.deltaY > 0 ? FLIP.flipNext() : FLIP.flipPrev();
+    }, { passive: false });
+    // pilhas de páginas nas bordas: a grossura mostra o quanto falta; passe o mouse para ver a página e clique para pular
+    function visiveis() {   // índices das páginas abertas agora
+        const i = FLIP.getCurrentPageIndex(), n = PDF.numPages;
+        if (FLIP.getOrientation && FLIP.getOrientation() === 'portrait') return [i, i];
+        if (i === 0) return [0, 0];
+        const esq = i % 2 === 1 ? i : i - 1; return [esq, Math.min(n - 1, esq + 1)];
+    }
+    function pintarPilhas() {
+        const pe = $('pilha-esq'), pd = $('pilha-dir');
+        if (!FLIP || !PDF) { pe.classList.remove('on'); pd.classList.remove('on'); return; }
+        const n = PDF.numPages, [a, b] = visiveis(), bk = $('book').getBoundingClientRect(), pc = $('palco').getBoundingClientRect();
+        const MAX = Math.min(34, bk.width * .06), esp = k => k <= 0 ? 0 : Math.max(3, Math.round(MAX * Math.min(1, k / Math.max(1, n - 1)) ** .7));
+        const retrato = FLIP.getOrientation && FLIP.getOrientation() === 'portrait';
+        // na capa (paisagem) a página aberta é só a metade direita do livro
+        const xEsq = bk.left - pc.left + ((!retrato && a === 0) ? bk.width / 2 : 0), xDir = bk.right - pc.left;
+        const top = bk.top - pc.top + 3, alt = bk.height - 6;
+        const le = esp(a), ld = esp(n - 1 - b);
+        Object.assign(pe.style, { left: (xEsq - le) + 'px', top: top + 'px', width: le + 'px', height: alt + 'px' }); pe.classList.toggle('on', le > 0);
+        Object.assign(pd.style, { left: xDir + 'px', top: top + 'px', width: ld + 'px', height: alt + 'px' }); pd.classList.toggle('on', ld > 0);
+        pe.dataset.de = 0; pe.dataset.ate = a - 1; pd.dataset.de = b + 1; pd.dataset.ate = n - 1;
+    }
+    function pagPilha(el, ev) {
+        const r = el.getBoundingClientRect(), de = +el.dataset.de, ate = +el.dataset.ate;
+        let f = (ev.clientX - r.left) / Math.max(1, r.width);
+        if (el.id === 'pilha-esq') f = 1 - f;   // à esquerda, mais perto do livro = página mais recente
+        const span = ate - de; if (span < 0) return null;
+        return el.id === 'pilha-esq' ? Math.round(ate - f * span) : Math.round(de + f * span);
+    }
+    ['pilha-esq', 'pilha-dir'].forEach(id => {
+        const el = $(id), dica = $('pilha-dica');
+        el.addEventListener('mousemove', ev => {
+            const k = pagPilha(el, ev); if (k == null) return;
+            const pc = $('palco').getBoundingClientRect();
+            dica.textContent = k + 1; dica.style.left = (ev.clientX - pc.left) + 'px'; dica.style.top = (ev.clientY - pc.top) + 'px'; dica.style.display = 'block';
+        });
+        el.addEventListener('mouseleave', () => { dica.style.display = 'none'; });
+        el.addEventListener('click', ev => {
+            const k = pagPilha(el, ev); if (k == null || !FLIP) return;
+            dica.style.display = 'none'; somPagina();
+            try { FLIP.flip(k); } catch (e) { FLIP.turnToPage(k); aoVirar(k); }
+        });
     });
     let tRes = null; addEventListener('resize', () => { clearTimeout(tRes); tRes = setTimeout(() => { if (PDF && $('leitor').classList.contains('on')) montar(); }, 300); });
 
