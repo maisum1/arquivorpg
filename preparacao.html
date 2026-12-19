@@ -795,8 +795,10 @@ async function montarNoVtt(n){
   const V=DBF.collection('vtt').doc(CAMP_ATUAL),ref=V.collection('cenas').doc(),tam=70;
   const W=chao?chao.w:tam*30,H=chao?chao.h:tam*20;
   await ref.set({nome:(n.title||'Lugar').trim(),ordem:Date.now(),prep:n.id,camadas:{chao,interior:null,telhados:null},grade:{tam,ox:0,oy:0,mostrar:true,snap:true,cor:'#000000',alfa:.25},metros:1.5,casas:{},corTelhado:'#3b2b24',nevoa:{ativa:false},luz:{ativa:false,ambiente:'claro',compartilhada:true},desenhoJog:true});
-  const tks=[];
-  pers.forEach((x,i)=>{const nome=String(x.title||'?').trim(),d={nome,ini:(nome[0]||'?').toUpperCase(),img:null,forma:'circulo',metros:1.5,cor:CORES_TK[i%CORES_TK.length],dono:'',prep:x.id,barra:false,oculto:true,x:Math.min(W-tam,tam*(1.5+i*1.5)),y:tam*1.5,ts:Date.now()};if(x.ficha)d.ficha=x.ficha;tks.push(d)});
+  const tks=[];let MODS={};try{MODS=((await V.get()).data()||{}).modelos||{}}catch(e){}
+  const SEMM=['x','y','ts','oculto','dono','ficha','prep','id','luzOff','lanternaArte','luzDir'];
+  const modDe=r=>{const m=r&&MODS[String(r).replace(/[^\w-]/g,'_')];if(!m)return{};const d={};Object.keys(m).forEach(k=>{if(!SEMM.includes(k))d[k]=m[k]});const v0=(d.versoes||[])[0];if(v0){d.versao=v0.id;d.img=v0.img||null}return d};
+  pers.forEach((x,i)=>{const nome=String(x.title||'?').trim(),d={nome,ini:(nome[0]||'?').toUpperCase(),img:null,forma:'circulo',metros:1.5,cor:CORES_TK[i%CORES_TK.length],barra:false,...modDe(x.ficha),dono:'',prep:x.id,oculto:true,x:Math.min(W-tam,tam*(1.5+i*1.5)),y:tam*1.5,ts:Date.now()};if(x.ficha)d.ficha=x.ficha;tks.push(d)});
   for(let i=0;i<tks.length;i+=5){const lote=DBF.batch();tks.slice(i,i+5).forEach(d=>lote.set(ref.collection('marcadores').doc(),d));await lote.commit()}
   say('🗺 Cena «'+(n.title||'Lugar')+'» criada no VTT'+(chao?' com a imagem':' (sem imagem: ponha o mapa no ⚙ da cena)')+(pers.length?' e '+pers.length+' token(s) oculto(s).':'.'),7000);
  }catch(e){console.warn(e);say('Não foi possível montar a cena no VTT.',5000)}}
