@@ -1787,20 +1787,24 @@ let botoesAcao = `<button class="btn-action-node" style="font-size: 16px; opacit
 
             CV_MEMBROS = null; CV_DONO = null; CV_FICHAS = []; renderPedidos();
             if (unsubCvMembros) unsubCvMembros();
-            unsubCvMembros = db.collection('codigos').doc(codigo).onSnapshot(s => { const d = s.exists ? s.data() : null; CV_MEMBROS = d ? (d.membros || []) : null; CV_DONO = d ? d.dono : null; renderPedidos(); }, () => {});
+            unsubCvMembros = db.collection('codigos').doc(codigo).onSnapshot(s => { const d = s.exists ? s.data() : null; CV_MEMBROS = d ? (d.membros || []) : null; CV_DONO = d ? d.dono : null; renderPedidos(); if (window.__cvUltimoSnap) window.__cvRender(window.__cvUltimoSnap); }, () => {});
             if(unsubCampanhaFichas) unsubCampanhaFichas();
-            unsubCampanhaFichas = db.collection("fichas").where("campanhaId", "==", codigo).onSnapshot(snap => {
+            window.__cvUltimoSnap = null;
+            window.__cvRender = snap => {
+                window.__cvUltimoSnap = snap;
                 CV_FICHAS = snap.docs.map(d => Object.assign({ __id: d.id }, d.data())); renderPedidos();
                 const div = document.getElementById('cv-fichas'); div.innerHTML = "";
                 const personas = [], transferidas = [], npcPersonas = [];
-                ordenarDocs(snap).forEach(doc => { const dd = doc.data(); (dd.isNpcAmeaca ? (dd.npcLista === 'npc' ? npcPersonas : transferidas) : personas).push(doc); });
+                const aceita = dd => !CV_MEMBROS || !dd.dono || dd.dono === CV_DONO || CV_MEMBROS.includes(dd.dono);   // pendentes ficam só nos pedidos
+                ordenarDocs(snap).forEach(doc => { const dd = doc.data(); if (dd.isNpcAmeaca) (dd.npcLista === 'npc' ? npcPersonas : transferidas).push(doc); else if (aceita(dd)) personas.push(doc); });
                 window.__campNpcPersonas = npcPersonas.map(doc => renderFichaMonitorCard(doc, 'campanha')); window.renderCampNpcs && window.renderCampNpcs();
                 document.getElementById('cv-cnt-personas').innerText = personas.length;
                 if(!personas.length) { div.innerHTML = "<p style='font-size:12px; color:var(--cor-geral);'>Nenhum jogador vinculado a este código ainda.</p>"; }
                 div.innerHTML += personas.map(doc => renderFichaMonitorCard(doc, 'campanha')).join('');
                 campPersonasAmeacaHtml = transferidas.map(doc => ({ nome: doc.data().nome, ts: tsData(doc.data().createdAt), html: renderFichaMonitorCard(doc, 'campanha') }));
                 renderCampanhaAmeacas();
-            });
+            };
+            unsubCampanhaFichas = db.collection("fichas").where("campanhaId", "==", codigo).onSnapshot(snap => window.__cvRender(snap));
 
             if(unsubCampanhaAmeacas) unsubCampanhaAmeacas();
             unsubCampanhaAmeacas = db.collection("ameacas").where("campanhasIds", "array-contains", codigo).onSnapshot(snap => {
