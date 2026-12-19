@@ -524,7 +524,7 @@
 
 <!-- editor de token -->
 <div class="cenas-nav" id="cenas-nav">
-    <div class="cn-cab"><b>🗺️ Cenas</b><span class="dica">Clique para abrir · ⚙ configura · arraste a <i class="fita-mini"></i> fita amarela para levar os jogadores</span><span class="esp"></span><button type="button" class="btn solido" id="cn-nova">＋ Nova cena</button><button type="button" class="cn-x" id="cn-x" title="Fechar">✕</button></div>
+    <div class="cn-cab"><b>🗺️ Cenas</b><span class="dica">Clique para abrir · ⚙ configura · arraste a <i class="fita-mini"></i> fita amarela para levar os jogadores</span><span class="esp"></span><button type="button" class="btn" id="cn-r20" title="Trazer as páginas de um backup do Roll20 (ZIP do R20Exporter)">⇪ Importar do Roll20</button><button type="button" class="btn solido" id="cn-nova">＋ Nova cena</button><button type="button" class="cn-x" id="cn-x" title="Fechar">✕</button></div>
     <div class="cn-grade" id="cn-grade"></div>
 </div>
 <div class="fita-fantasma" id="fita-fantasma"></div>
@@ -3340,6 +3340,176 @@
             await lote.commit();
         } catch (e) { console.warn(e); toast('Não foi possível excluir a cena.'); }
     }
+    // ======================================================================
+    // IMPORTAR DO ROLL20 (ZIP do R20Exporter): páginas viram cenas; imagens vão para este PC
+    // ======================================================================
+    function carregarJSZip() {
+        if (window.JSZip) return Promise.resolve(window.JSZip);
+        return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; s.onload = () => res(window.JSZip); s.onerror = () => rej(new Error('jszip')); document.head.appendChild(s); });
+    }
+    const r20n = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+    const r20b = v => v === true || v === 'True' || v === 'true';
+    const r20norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    function r20escolherPaginas(paginas) {
+        return new Promise(res => {
+            const ov = document.createElement('div');
+            ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+            const linhas = paginas.map((p, i) => {
+                const n = (p.graphics || []).length, vazio = !n;
+                return `<label style="display:flex;gap:8px;align-items:center;padding:5px 2px;border-bottom:1px dashed rgba(128,128,128,.3);${vazio ? 'opacity:.5' : ''}"><input type="checkbox" data-i="${i}" ${vazio ? '' : 'checked'}><b style="flex:1">${esc(p.name || 'Sem nome')}</b><span class="dica">${n} imagem(ns)${(p.paths || []).length ? ' · ' + p.paths.length + ' desenho(s)' : ''}</span></label>`;
+            }).join('');
+            ov.innerHTML = `<div style="background:var(--bg-paper);color:inherit;border:2px solid var(--op-ink);max-width:560px;width:100%;max-height:86vh;display:flex;flex-direction:column;padding:16px;gap:10px">
+                <b style="font-size:15px">⇪ Importar do Roll20</b>
+                <span class="dica">Cada página vira uma cena nova (as cenas que você já tem não mudam). Imagens com nome viram tokens; as sem nome viram objetos (camada do mapa, dos tokens ou do Mestre, como estavam). As imagens ficam neste PC.</span>
+                <div style="display:flex;gap:6px"><button type="button" class="btn mini" data-t="1">Marcar todas</button><button type="button" class="btn mini" data-t="0">Desmarcar todas</button></div>
+                <div style="overflow:auto;flex:1;min-height:80px">${linhas}</div>
+                <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-x>Cancelar</button><button type="button" class="btn solido" data-ok>Importar</button></div></div>`;
+            document.body.appendChild(ov);
+            const fim = v => { ov.remove(); res(v); };
+            ov.addEventListener('click', e => {
+                const t = e.target.closest('[data-t]'); if (t) { ov.querySelectorAll('input[data-i]').forEach(c => c.checked = t.dataset.t === '1'); return; }
+                if (e.target.closest('[data-x]') || e.target === ov) fim(null);
+                if (e.target.closest('[data-ok]')) fim([...ov.querySelectorAll('input[data-i]:checked')].map(c => paginas[+c.dataset.i]));
+            });
+        });
+    }
+    async function importarRoll20() {
+        if (!EH_MESTRE) return;
+        const [arq] = await escolherArquivo('.zip,application/zip'); if (!arq) return;
+        toast('Abrindo o backup do Roll20… (arquivos grandes levam alguns segundos)', 60000);
+        let zip, camp;
+        try {
+            const JSZip = await carregarJSZip();
+            zip = await JSZip.loadAsync(arq);
+            const cj = zip.file(/(^|\/)campaign\.json$/)[0];
+            if (!cj) throw new Error('sem campaign.json');
+            camp = JSON.parse(await cj.async('string'));
+        } catch (e) { console.warn(e); toast('Esse arquivo não parece um backup do R20Exporter (falta o campaign.json).', 7000); return; }
+        const paginas = (camp.pages || []).slice().sort((a, b) => r20n(a.placement) - r20n(b.placement));
+        if (!paginas.length) { toast('Nenhuma página no backup.'); return; }
+        toast('', 1);
+        const escolhidas = await r20escolherPaginas(paginas);
+        if (!escolhidas || !escolhidas.length) return;
+
+        // arquivos do ZIP pelo id do objeto do Roll20 (pages/NNN - Nome/graphics/<id>.png)
+        const porId = new Map();
+        zip.forEach((caminho, ent) => { if (ent.dir) return; const m = caminho.match(/graphics\/([^\/]+)\.(png|jpe?g|gif|webp)$/i); if (m) porId.set(m[1], ent); });
+        const mimeDe = n => /\.jpe?g$/i.test(n) ? 'image/jpeg' : /\.gif$/i.test(n) ? 'image/gif' : /\.webp$/i.test(n) ? 'image/webp' : 'image/png';
+        const cacheMeta = new Map();    // mesma imagem do Roll20 usada várias vezes = um arquivo só
+        let viaLink = 0, semImagem = 0;
+        const numImg = u => { const m = String(u || '').match(/images\/(\d+)\//); return m ? m[1] : u; };
+        async function metaDe(g) {
+            const ent = porId.get(g.id), chave = ent ? 'z:' + ent.name : 'u:' + numImg(g.imgsrc);
+            if (cacheMeta.has(chave)) return cacheMeta.get(chave);
+            const pr = (async () => {
+                const nome = (g.name || 'imagem').trim() || 'imagem';
+                if (ent) {
+                    const blob = await ent.async('blob');
+                    return await guardarImagem(new File([blob], nome + (ent.name.match(/\.\w+$/) || ['.png'])[0], { type: mimeDe(ent.name) }));
+                }
+                // não veio no ZIP: tenta baixar do Roll20 (melhor qualidade primeiro)
+                const base = String(g.imgsrc || '').split('?')[0];
+                const vars = [...new Set(['original', 'max', 'med', 'thumb'].map(v => base.replace(/\/(thumb|med|max|original)\.(\w+)$/, '/' + v + '.$2')).concat(base))].filter(Boolean);
+                for (const u of vars) {
+                    try {
+                        const r = await fetch(u, { mode: 'cors' }); if (!r.ok) continue;
+                        const blob = await r.blob(); if (!/^image\//.test(blob.type)) continue;
+                        return await guardarImagem(new File([blob], nome + (u.match(/\.\w+$/) || ['.png'])[0], { type: blob.type }));
+                    } catch (e) { /* sem permissão de download: tenta o próximo */ }
+                }
+                for (const u of vars) {
+                    try { const im = await carregarImg(u); IMGS.set('url:' + u, im); viaLink++; return { tipo: 'url', url: u, nome, w: im.naturalWidth, h: im.naturalHeight }; } catch (e) {}
+                }
+                semImagem++;
+                return base ? { tipo: 'url', url: base, nome, w: 0, h: 0 } : null;
+            })();
+            cacheMeta.set(chave, pr);
+            return pr;
+        }
+        // personas da campanha, para ligar tokens pelo nome
+        const fichaPorNome = new Map();
+        FICHAS.forEach((f, id) => { if (f && !f.isNpcAmeaca && f.nome) fichaPorNome.set(r20norm(f.nome), { id, dono: f.dono || '' }); });
+
+        let feitas = 0, base = Date.now();
+        const maxOrdem = Math.max(0, ...cenasOrdenadas().map(c => num(c.ordem)));
+        for (let pi = 0; pi < escolhidas.length; pi++) {
+            const p = escolhidas[pi];
+            toast(`Importando ${pi + 1}/${escolhidas.length}: ${esc(p.name || 'Página')}…`, 120000);
+            try {
+                const esc20 = r20n(p.scale_number) || 1, un = String(p.scale_units || 'm').toLowerCase();
+                const mpu = Math.round((un === 'ft' ? esc20 * 0.3048 : un === 'km' ? esc20 * 1000 : un === 'cm' ? esc20 / 100 : esc20) * 100) / 100 || 1.5;
+                const PW = r20n(p.width) * 70, PH = r20n(p.height) * 70;
+                const ordemZ = new Map(); try { (Array.isArray(p.zorder) ? p.zorder : String(p.zorder || '').split(',')).forEach((id, i) => ordemZ.set(String(id).replace(/[\[\]'"\s]/g, ''), i)); } catch (e) {}
+                const gs = (p.graphics || []).filter(g => g && g.imgsrc && !r20b(g.archived));
+                // chão: a maior imagem sem nome cobrindo boa parte da página (de preferência na camada do mapa)
+                let chaoG = null, melhor = 0;
+                for (const g of gs) {
+                    if (r20n(g.rotation) % 360 || (g.name && g.layer !== 'map')) continue;
+                    const a = r20n(g.width) * r20n(g.height) / Math.max(1, PW * PH) * (g.layer === 'map' ? 1.5 : 1);
+                    if (a > melhor) { melhor = a; chaoG = g; }
+                }
+                if (melhor < .5) chaoG = null;
+                let L = 0, T = 0, chao = null;
+                if (chaoG) {
+                    const m = await metaDe(chaoG);
+                    if (m) { L = r20n(chaoG.left) - r20n(chaoG.width) / 2; T = r20n(chaoG.top) - r20n(chaoG.height) / 2; chao = Object.assign({}, m, { w: Math.round(r20n(chaoG.width)), h: Math.round(r20n(chaoG.height)) }); }
+                    else chaoG = null;
+                }
+                if (!chao) {
+                    // página sem mapa: chão liso do tamanho da página, na cor de fundo do Roll20
+                    const cv = document.createElement('canvas'); cv.width = Math.max(70, Math.round(PW)); cv.height = Math.max(70, Math.round(PH));
+                    const cx = cv.getContext('2d'); cx.fillStyle = /^#[0-9a-f]{6}$/i.test(p.background_color || '') ? p.background_color : '#1a1a1a'; cx.fillRect(0, 0, cv.width, cv.height);
+                    const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+                    chao = await guardarImagem(new File([blob], (p.name || 'pagina') + ' (fundo).png', { type: 'image/png' }));
+                }
+                const ref = rCenas().doc();
+                const docs = [];
+                const cena = {
+                    nome: (p.name || 'Página').trim(), ordem: maxOrdem + 1 + pi, origem: 'roll20',
+                    camadas: { chao, interior: null, telhados: null },
+                    grade: { tam: 70, ox: Math.round(-L * 100) / 100, oy: Math.round(-T * 100) / 100, mostrar: r20b(p.showgrid), snap: true, cor: /^#[0-9a-f]{6}$/i.test(p.gridcolor || '') ? p.gridcolor : '#000000', alfa: clamp(r20n(p.grid_opacity) || .25, 0, 1) },
+                    metros: mpu, casas: {}, corTelhado: '#3b2b24', nevoa: { ativa: false }, luz: { ativa: false, ambiente: 'claro', compartilhada: true }, desenhoJog: true
+                };
+                let ti = 0;
+                for (const g of gs) {
+                    if (g === chaoG) continue;
+                    const meta = await metaDe(g); if (!meta) continue;
+                    const x = Math.round((r20n(g.left) - L) * 10) / 10, y = Math.round((r20n(g.top) - T) * 10) / 10, w = r20n(g.width), h = r20n(g.height);
+                    const rot = Math.round(r20n(g.rotation) % 360), espH = r20b(g.fliph), espV = r20b(g.flipv);
+                    const nome = String(g.name || '').trim(), gm = g.layer === 'gmlayer' || g.layer === 'walls';
+                    const z = base + (ordemZ.has(g.id) ? ordemZ.get(g.id) : 5000 + ti);
+                    if (nome && g.layer !== 'map') {
+                        const f = fichaPorNome.get(r20norm(nome));
+                        docs.push({ ref: rToks(ref.id).doc(), dados: limpo({ nome, ini: (nome[0] || '?').toUpperCase(), img: meta, forma: 'livre', metros: Math.round(Math.max(.1, Math.max(w, h) / 70 * mpu) * 100) / 100, escala: PXM_ARTE, cor: CORES[ti % CORES.length], dono: f ? f.dono : '', ficha: f ? 'fichas:' + f.id : '', barra: false, oculto: gm, x, y, rot: rot || 0, espH, espV, ts: Date.now() }) });
+                    } else {
+                        const camada = gm ? 'mestre' : g.layer === 'map' ? 'fundo' : 'tokens';
+                        docs.push({ ref: rObjs(ref.id).doc(), dados: limpo({ tipo: 'prop', nome: nome || meta.nome || 'Objeto', img: meta, x, y, w: Math.round(w * 10) / 10, h: Math.round(h * 10) / 10, rot: rot || 0, espH, espV, z, camada, oculto: camada === 'mestre', autor: meu(), ordem: z }) });
+                    }
+                    ti++;
+                }
+                // desenhos à mão do Roll20 (linhas)
+                for (const pa of (p.paths || [])) {
+                    try {
+                        const seg = typeof pa.path === 'string' ? JSON.parse(pa.path) : pa.path; if (!Array.isArray(seg)) continue;
+                        const sx = r20n(pa.scaleX) || 1, sy = r20n(pa.scaleY) || 1, x0 = r20n(pa.left) - r20n(pa.width) * sx / 2 - L, y0 = r20n(pa.top) - r20n(pa.height) * sy / 2 - T;
+                        const pts = [];
+                        seg.forEach(s => { if (!Array.isArray(s) || s.length < 3) return; const px = s[s.length - 2], py = s[s.length - 1]; pts.push(Math.round((x0 + px * sx) * 10) / 10, Math.round((y0 + py * sy) * 10) / 10); });
+                        if (pts.length < 4 || (r20n(pa.width) < 1 && r20n(pa.height) < 1)) continue;
+                        const cor = /^#[0-9a-f]{6}$/i.test(pa.stroke || '') ? pa.stroke : '#000000';
+                        docs.push({ ref: rObjs(ref.id).doc(), dados: limpo({ tipo: 'desenho', forma: 'pincel', cor, esp: Math.max(1, r20n(pa.stroke_width) || 4), preencher: false, pts, oculto: pa.layer === 'gmlayer', autor: meu(), ordem: Date.now() }) });
+                    } catch (e) {}
+                }
+                await rCenas().doc(ref.id).set(limpo(cena));
+                for (let i = 0; i < docs.length; i += 400) { const lote = db.batch(); docs.slice(i, i + 400).forEach(d => lote.set(d.ref, d.dados)); await lote.commit(); }
+                feitas++;
+            } catch (e) { console.warn('roll20', p && p.name, e); }
+        }
+        let msg = `✓ ${feitas} cena(s) importada(s) do Roll20.`;
+        if (viaLink) msg += `<br>${viaLink} imagem(ns) não vieram no ZIP e ficaram como link do Roll20 (aparecem enquanto o Roll20 mantiver).`;
+        if (semImagem) msg += `<br>${semImagem} imagem(ns) não abriram e aparecem como quadrado vazio.`;
+        toast(msg, 12000);
+        if (!CN_ON) abrirCenas(); else renderCenasNav();
+    }
     async function levarJogadores(id) {
         id = typeof id === 'string' ? id : CENA_ID; if (!id) return;
         try { await rVtt().update({ cenaAtiva: id }); toast('🎗 Os jogadores agora veem: ' + esc((CENAS.get(id) || {}).nome || '')); gatilhoCena(id); }
@@ -4349,6 +4519,7 @@
     $('b-cenas').onclick = () => CN_ON ? fecharCenas() : abrirCenas();
     $('cn-x').onclick = fecharCenas;
     $('cn-nova').onclick = () => novaCena();
+    $('cn-r20').onclick = () => importarRoll20();
     $('palco').addEventListener('pointerdown', () => { if (CN_ON) fecharCenas(); }, true);
     function renderCenasNav() {
         if (!CN_ON) return;
