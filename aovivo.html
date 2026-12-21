@@ -123,6 +123,43 @@
             .chat { border-left: none; border-top: 2px solid var(--op-ink); }
             .topo h1 { font-size: 17px; }
         }
+
+        /* ---- celular ---- */
+        html, body { height: 100dvh; }
+        .tela.cheia { position: fixed; inset: 0; z-index: 100; }
+        .tela.cheia .barra, .tela:fullscreen .barra { position: absolute; left: 0; right: 0; bottom: 0; opacity: 0; transition: opacity .3s; z-index: 3; }
+        .tela.cheia.mostra .barra, .tela:fullscreen.mostra .barra { opacity: 1; }
+        .so-cel { display: none !important; }
+        @media (max-width: 760px), (max-height: 520px) {
+            .topo { padding: 6px 10px; gap: 8px; }
+            .topo .btn { padding: 6px 9px; }
+            .btn-tema { width: 32px; height: 28px; font-size: 15px; }
+            .tela .barra { padding: 4px 8px; font-size: 11px; }
+            .tela .barra .txt-longo { display: none; }
+            .chat-tit { padding: 6px 10px; }
+            #msgs { font-size: 13px; padding: 6px 10px; }
+            .chat form { padding: 6px; }
+            .chat .btn { padding: 6px 9px; }
+            .marca { font-size: 11px; }
+            .pagina { padding: 14px 12px 40px; }
+            .pastas { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+            .pasta-capa { font-size: 22px; }
+            .pasta-txt b { font-size: 14px; }
+            .lives, .gravs { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 760px) and (orientation: portrait) {
+            .topo h1 { font-size: 16px; letter-spacing: 2px; }
+        }
+        /* celular deitado: o vídeo ocupa a tela toda; o chat vira uma coluna que abre e fecha */
+        @media (orientation: landscape) and (max-height: 520px) {
+            body.assistindo .topo { display: none; }
+            body.assistindo .so-cel { display: inline-flex !important; }
+            .assistir { grid-template-columns: 1fr 240px; grid-template-rows: 1fr; }
+            body.sem-chat .assistir { grid-template-columns: 1fr 0; }
+            body.sem-chat .chat { display: none; }
+            .tela .video, .tela .sem { flex: 1; aspect-ratio: auto; }
+            .chat { border-left: 2px solid var(--op-ink); border-top: none; }
+        }
     </style>
 <style id="estilo-arquivo">
     /* ===== estilo unificado com a ficha de persona/ameaça =====
@@ -467,7 +504,7 @@
     // ---------------- assistir + chat ----------------
     function assistir(id) {
         const l = LIVES.get(id); if (!podeVer(l)) { lista(); return; }
-        ASSISTINDO = id; history.replaceState(null, '', '?ver=' + encodeURIComponent(id));
+        document.body.classList.add('assistindo'); ASSISTINDO = id; history.replaceState(null, '', '?ver=' + encodeURIComponent(id));
         $('titulo').innerHTML = esc(l.nome || id) + '<span class="sub">' + esc(l.titulo || 'Ao vivo') + '</span>';
         $('voltar').textContent = '← Voltar'; $('voltar').onclick = ev => { ev.preventDefault(); sair(); };
         $('app').innerHTML = `<div class="assistir"><div class="tela" id="tela"></div><aside class="chat"><div class="chat-tit"><span>Chat</span><span class="pts" id="pts" title="Pontos: 1 por minuto assistindo ao vivo. Use para desbloquear emojis.">⭐ 0</span></div><div id="msgs"></div><div id="emo-pick"></div><form id="f-chat"><button class="btn" type="button" id="b-emo" title="Emojis">😀</button><input id="in-chat" maxlength="300" placeholder="Mandar mensagem…" autocomplete="off"><button class="btn" type="submit">➤</button></form></aside></div>`;
@@ -487,11 +524,24 @@
         const chave = (l.aoVivo ? 1 : 0) + '|' + (l.link || '');
         if (chave === telaAtual) return; telaAtual = chave;
         $('tela').innerHTML = l.aoVivo && l.link
-            ? `<div class="video"><iframe src="${esc(l.link)}" allow="autoplay"></iframe><div class="marca" id="marca"></div></div><div class="barra"><span class="selo">AO VIVO</span><span>${(l.mestre === USER.uid || window.__EH_SUPER) ? `<a href="${esc(l.link)}" target="_blank" rel="noopener">Abrir em outra aba ↗</a> ` : ''}<button type="button" id="b-cheia">⛶ Tela cheia</button></span></div>`
+            ? `<div class="video"><iframe src="${esc(l.link)}" allow="autoplay"></iframe><div class="marca" id="marca"></div></div><div class="barra"><span><button type="button" class="so-cel" id="b-sair2" title="Voltar">←</button> <span class="selo">AO VIVO</span></span><span>${(l.mestre === USER.uid || window.__EH_SUPER) ? `<a href="${esc(l.link)}" target="_blank" rel="noopener"><span class="txt-longo">Abrir em outra aba </span>↗</a> ` : ''}<button type="button" class="so-cel" id="b-chat" title="Mostrar/esconder o chat">💬</button> <button type="button" id="b-cheia">⛶<span class="txt-longo"> Tela cheia</span></button></span></div>`
             : `<div class="sem">${l.aoVivo ? 'O Mestre ainda não colocou o link da live.' : 'A live acabou (ou ainda não começou).'}</div>`;
         const bc = $('b-cheia');
-        if (bc) bc.onclick = () => { const t = $('tela'); if (document.fullscreenElement) document.exitFullscreen(); else (t.requestFullscreen || t.webkitRequestFullscreen || (() => {})).call(t); };
+        if (bc) bc.onclick = telaCheia;
+        const bs = $('b-sair2'); if (bs) bs.onclick = () => sair();
+        const bch = $('b-chat'); if (bch) bch.onclick = () => document.body.classList.toggle('sem-chat');
+        const t = $('tela');
+        if (t && !t.dataset.toque) { t.dataset.toque = '1'; t.addEventListener('pointerdown', () => { t.classList.add('mostra'); clearTimeout(t._m); t._m = setTimeout(() => t.classList.remove('mostra'), 3000); }); }
         moverMarca();
+    }
+    // tela cheia: a de verdade quando o aparelho deixa (e deita a tela no celular); no iPhone, uma "tela cheia" da própria página
+    function telaCheia() {
+        const t = $('tela'); if (!t) return;
+        if (document.fullscreenElement || document.webkitFullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+        if (t.classList.contains('cheia')) { t.classList.remove('cheia'); return; }
+        const pedir = t.requestFullscreen || t.webkitRequestFullscreen;
+        if (pedir) Promise.resolve(pedir.call(t)).then(() => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }).catch(() => t.classList.add('cheia'));
+        else t.classList.add('cheia');
     }
     // marca d'água com quem está assistindo: quem gravar a tela grava o próprio nome junto
     let marcaT = null;
@@ -610,6 +660,8 @@
         $('cfg-emo').addEventListener('click', e => { const b = e.target.closest('[data-ce-del]'); if (b && confirm('Apagar este emoji? Quem já desbloqueou perde.')) ref.update({ ['lista.' + b.dataset.ceDel]: firebase.firestore.FieldValue.delete() }).catch(() => alert('Não foi possível apagar.')); });
     }
     function sair() {
+        document.body.classList.remove('assistindo', 'sem-chat'); const tc = $('tela'); if (tc) tc.classList.remove('cheia');
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
         if (unsubChat) unsubChat(); unsubChat = null; sessaoChat = null; telaAtual = '';
         history.replaceState(null, '', location.pathname); $('voltar').textContent = '← Hub'; $('voltar').onclick = null; lista();
     }
