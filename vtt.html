@@ -431,6 +431,7 @@
         body.camera .vtt-top, body.camera .ferr, body.camera .sub, body.camera .hud, body.camera .zoom, body.camera .lado, body.camera .bolhas, body.camera .menu, body.camera .tut { display: none !important; }
         body.camera #palco { right: 0 !important; }
         body.camera #mapa { cursor: none; }
+        body.camera #cenas-nav, body.camera .cn-aba, body.camera #fic-btn, body.camera #nota-btn { display: none !important; }
         .cam-dica { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 9; background: rgba(0,0,0,.8); color: #e8e2d4; padding: 10px 16px; border-radius: 4px; font: 700 13px 'Inter', sans-serif; text-align: center; transition: opacity 1s; pointer-events: none; }
         /* editor: seção recolhível */
         .tk-abre { display: flex; justify-content: space-between; align-items: center; width: 100%; background: var(--card-bg); border: 1px solid var(--card-border); padding: 8px 10px; cursor: pointer; font: 900 10px 'Inter', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--op-red); }
@@ -703,7 +704,7 @@
     // ESTADO
     // ======================================================================
     let USER = null, CAMP = null, VTT = {}, EH_MESTRE = false, VER_JOG = false, VTT_OK = false;
-    let CAMERA = false;
+    let CAMERA = false, ultCenaAtiva;
     let FECHADO = false;
     let CINE_ATIVO = false;          // cinemática na tela (o som da mesa abaixa)             // jogador: o Mestre ainda não abriu o VTT              // janela "câmera dos jogadores" (vtt.html?camera=1)
     let NOME_JOG = '';
@@ -1367,8 +1368,26 @@
         if (mudou) escSujo();
     }
     setInterval(() => { if (REM.size) indexarRem(); }, 1500);
+    // o que chega de outro aparelho vem em saltos (a cada ~0,15 s): aqui ele desliza até lá
+    const REM_VIS = new Map();
+    let remPasso = 0;
+    function passoRem() {
+        if (!REM_IDX.p.size) { REM_VIS.clear(); return; }
+        let mexeu = false;
+        REM_IDX.p.forEach((xy, k) => {
+            const it = itemDe(k); if (!it || !('x' in it)) return;
+            let v = REM_VIS.get(k); if (!v) { v = [it.x, it.y]; REM_VIS.set(k, v); }
+            const dx = xy[0] - v[0], dy = xy[1] - v[1];
+            if (Math.abs(dx) < .5 && Math.abs(dy) < .5) { v[0] = xy[0]; v[1] = xy[1]; return; }
+            v[0] += dx * .3; v[1] += dy * .3; mexeu = true;
+        });
+        REM_VIS.forEach((v, k) => { if (!REM_IDX.p.has(k)) REM_VIS.delete(k); });
+        if (mexeu) { const agora = performance.now() || 1; if (agora - remPasso > 90) { remPasso = agora; escV++; } redesenhar(); }
+        else if (remPasso) { remPasso = 0; escV++; redesenhar(); }   // chegou: luz e sombra no lugar final
+    }
     function remDesl(k) {
-        const xy = REM_IDX.p.get(k); if (!xy) return null;
+        const xy0 = REM_IDX.p.get(k); if (!xy0) return null;
+        const xy = REM_VIS.get(k) || xy0;
         const it = itemDe(k); if (!it || !('x' in it)) return null;
         const dx = xy[0] - it.x, dy = xy[1] - it.y;
         return Math.abs(dx) < .5 && Math.abs(dy) < .5 ? null : { dx, dy };
@@ -1449,10 +1468,30 @@
         } catch (e) { /* imagem de outro site sem permissão de leitura: fica o preto */ }
         COR_FUNDO.set(im, cor); return cor;
     }
+    // celular/tablet: mapas grandes com o zoom afastado viram uma cópia menor pronta (bem mais leve)
+    const NIVEIS = new WeakMap();
+    function nivelImg(im, W, esc) {
+        if (!im || !im.naturalWidth || !W || ANIMQ === 'alta') return im;   // no PC a placa de vídeo já dá conta do original
+        const alvo = W * esc * 1.25;                       // pixels que a imagem ocupa na tela (com folga)
+        if (im.naturalWidth <= alvo * 2) return im;
+        let L = NIVEIS.get(im); if (!L) { L = []; NIVEIS.set(im, L); }
+        let n = 1; while (im.naturalWidth / 2 ** (n + 1) >= alvo && n < 4) n++;
+        if (L[n] && L[n] !== 'carregando') return L[n];
+        if (!L[n]) {
+            L[n] = 'carregando';
+            const w = Math.max(1, Math.round(im.naturalWidth / 2 ** n)), h = Math.max(1, Math.round(im.naturalHeight / 2 ** n));
+            const fazer = () => { const cn = document.createElement('canvas'); cn.width = w; cn.height = h; const g2 = cn.getContext('2d'); g2.imageSmoothingQuality = 'high'; g2.drawImage(im, 0, 0, w, h); return cn; };
+            (window.createImageBitmap ? createImageBitmap(im, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' }).catch(fazer) : Promise.resolve().then(fazer))
+                .then(b => { L[n] = b; redesenhar(); }).catch(() => { L[n] = null; });
+        }
+        for (let i = n - 1; i >= 1; i--) if (L[i] && L[i] !== 'carregando') return L[i];
+        return im;
+    }
     function desenhar() {
-        const dpr = window.devicePixelRatio || 1, cw = cv.clientWidth, ch = cv.clientHeight;
+        const dpr = Math.min(window.devicePixelRatio || 1, ANIMQ === 'alta' ? 2 : 1.5), cw = cv.clientWidth, ch = cv.clientHeight;   // celular: menos pixels = bem mais leve
         if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        passoRem();
         { const c0 = cenaAtual(), ch0 = c0 && c0.camadas && c0.camadas.chao; ctx.fillStyle = corFundo(ch0 ? img(ch0) : null); }
         ctx.fillRect(0, 0, cw, ch);
         const c = cenaAtual();
@@ -1468,7 +1507,7 @@
         ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
 
         // 1) chão
-        const iCh = img(cams.chao), iIn = img(cams.interior), iTe = img(cams.telhados);
+        const esc0 = cam.z * dpr, iCh = nivelImg(img(cams.chao), W, esc0), iIn = nivelImg(img(cams.interior), W, esc0), iTe = nivelImg(img(cams.telhados), W, esc0);
         if (iCh) ctx.drawImage(iCh, 0, 0, W, H);
         else { ctx.fillStyle = '#1a1a1a'; ctx.fillRect(0, 0, W, H); }
 
@@ -2059,92 +2098,101 @@
         const r = RECORTES[i]; [r.w, r.c].forEach(cn => { if (cn.width !== w || cn.height !== h) { cn.width = w; cn.height = h; } });
         return r;
     }
-    // mapa de luz da cena: todas as luzes, com sombras de paredes e de tokens
+    // mapa de luz da cena: todas as luzes, com sombras de paredes e de tokens.
+    // Cada luz é feita só no retângulo dela e guardada pronta (já desfocada); ao arrastar um token, só refaz as luzes que ele toca.
+    const LUZ_CACHE = new Map();   // id da luz -> { chave, w (branca), c (colorida), x0, y0 }
     function mapaDeLuz(c, segs, k, cw, ch) {
-        const gt = tTmp.getContext('2d'), gS = tLuzS.getContext('2d'), gC = tCorS.getContext('2d'), gX = tCorXS.getContext('2d'), g = grade(c);
+        const gS = tLuzS.getContext('2d'), gC = tCorS.getContext('2d'), gX = tCorXS.getContext('2d'), g = grade(c);
         zera(gS, cw, ch); zera(gC, cw, ch); zera(gX, cw, ch); ESC.temCorXS = false;
         const sombreiam = [...TOK.values()].filter(t => !t.oculto);
-        const blur = FILTRO_OK ? Math.max(1, g.tam * k * .07) : 0;
+        const blur = FILTRO_OK ? Math.max(1, g.tam * k * .07) : 0, pad = Math.ceil(blur * 3 + 2);
         ESC.luzes = []; ESC.anim = [];
+        const vivas = new Set();
         luzesDaCena(c).forEach(l => {
-            zera(gt, cw, ch); gt.setTransform(k, 0, 0, k, 0, 0);
             const lp = visibilidade(l.x, l.y, segsPerto(segs, l.x, l.y, l.fraca));
-            gt.save(); poli(gt, lp); gt.clip(); gt.fillStyle = gradienteLuz(gt, l); gt.fillRect(l.x - l.fraca, l.y - l.fraca, l.fraca * 2, l.fraca * 2); gt.restore();
-            // lanterna: cone com bordas que esmaecem
-            if (l.cone < 360) {
-                const h = l.cone * Math.PI / 360, fe = Math.min(h * .7, .4);
-                gt.globalCompositeOperation = 'destination-in';
-                if (gt.createConicGradient) {
-                    const cg = gt.createConicGradient(l.dir - h, l.x, l.y), T2 = Math.PI * 2;
-                    cg.addColorStop(0, 'rgba(0,0,0,0)'); cg.addColorStop(fe / T2, 'rgba(0,0,0,.75)'); cg.addColorStop((fe * 1.6) / T2, 'rgba(0,0,0,1)');
-                    cg.addColorStop((2 * h - fe * 1.6) / T2, 'rgba(0,0,0,1)'); cg.addColorStop((2 * h - fe) / T2, 'rgba(0,0,0,.75)'); cg.addColorStop((2 * h) / T2, 'rgba(0,0,0,0)'); cg.addColorStop(1, 'rgba(0,0,0,0)');
-                    gt.fillStyle = cg; gt.fillRect(l.x - l.fraca, l.y - l.fraca, l.fraca * 2, l.fraca * 2);
-                } else { gt.beginPath(); gt.moveTo(l.x, l.y); gt.arc(l.x, l.y, l.fraca + 2, l.dir - h, l.dir + h); gt.closePath(); gt.fillStyle = '#000'; gt.fill(); }
-                gt.globalCompositeOperation = 'source-over';
-            }
-            // a lanterna não ilumina quem a segura (ele só aparece se outra luz o pegar)
-            if (l.cone < 360 && l.tid && TOK.get(l.tid)) {
-                const T0 = tamTk(TOK.get(l.tid)) * .62;
-                const gb = gt.createRadialGradient(l.x, l.y, 0, l.x, l.y, T0);
-                gb.addColorStop(0, 'rgba(0,0,0,1)'); gb.addColorStop(.7, 'rgba(0,0,0,.9)'); gb.addColorStop(1, 'rgba(0,0,0,0)');
-                gt.globalCompositeOperation = 'destination-out'; gt.fillStyle = gb; gt.fillRect(l.x - T0, l.y - T0, T0 * 2, T0 * 2); gt.globalCompositeOperation = 'source-over';
-            }
             ESC.luzes.push({ l, p: lp });
-            // sombras: a silhueta de cada token, densa e nítida perto dele, ficando rala ao se esticar para longe da luz
-            gt.globalCompositeOperation = 'destination-out';
-            sombreiam.forEach(t => {
-                if (t.id === l.tid) return;
-                const p = posToken(t), T = tamTk(t), d = Math.hypot(p.x - l.x, p.y - l.y);
-                if (d < 1 || d > l.fraca + T) return;
-                const dx = (p.x - l.x) / d, dy = (p.y - l.y) / d, len = Math.max(T * .5, Math.min(l.fraca - d + T * .4, d * .9 + T * .6));
-                const sil = silhueta(t), N = 14;
-                const pinta = (o, sc) => {
-                    gt.save(); gt.translate(p.x + dx * o, p.y + dy * o);
-                    if (sil) {
-                        if (t.rot) gt.rotate(t.rot * Math.PI / 180);
-                        gt.scale((t.espH ? -1 : 1) * sc, (t.espV ? -1 : 1) * sc);
-                        const s = Math.min(T / sil.width, T / sil.height); gt.drawImage(sil, -sil.width * s / 2, -sil.height * s / 2, sil.width * s, sil.height * s);
-                    } else { gt.beginPath(); gt.arc(0, 0, T * .42 * sc, 0, Math.PI * 2); gt.fillStyle = '#000'; gt.fill(); }
-                    gt.restore();
-                };
-                const o0 = clamp(d * .14, T * .12, T * .9), o1 = Math.max(o0 + T * .3, len);
-                for (let i = 0; i <= N; i++) {
-                    const f = i / N, o = o0 + (o1 - o0) * f;
-                    gt.globalAlpha = i === 0 ? .7 : .42 * Math.pow(1 - f, 1.4) + .05;
-                    pinta(o, 1 + o / (d + T) * .6);
+            const x0 = clamp(Math.floor((l.x - l.fraca) * k) - pad, 0, cw), y0 = clamp(Math.floor((l.y - l.fraca) * k) - pad, 0, ch);
+            const x1 = clamp(Math.ceil((l.x + l.fraca) * k) + pad, 0, cw), y1 = clamp(Math.ceil((l.y + l.fraca) * k) + pad, 0, ch);
+            if (x1 - x0 < 2 || y1 - y0 < 2) return;
+            const bw = x1 - x0, bh = y1 - y0;
+            // quem faz sombra nesta luz (só os tokens no alcance dela)
+            const perto = sombreiam.filter(t => { if (t.id === l.tid) return false; const p = posToken(t), T = tamTk(t), d = Math.hypot(p.x - l.x, p.y - l.y); return d >= 1 && d <= l.fraca + T; });
+            const chave = [k, blur, cw, ch, x0, y0, bw, bh, l.x, l.y, l.forte, l.fraca, l.cone, l.cone < 360 ? l.dir.toFixed(3) : 0, l.cor, l.tid || '',
+                l.tid && TOK.get(l.tid) ? tamTk(TOK.get(l.tid)) : 0, lp.map(v => Math.round(v)).join(','),
+                perto.map(t => { const p = posToken(t); return [t.id, Math.round(p.x), Math.round(p.y), tamTk(t), t.rot || 0, t.espH ? 1 : 0, t.espV ? 1 : 0, silhueta(t) ? 1 : 0].join(':'); }).join('|')].join(';');
+            const lid = l.id || ('l' + ESC.luzes.length); vivas.add(lid);
+            let E = LUZ_CACHE.get(lid);
+            if (!E || E.chave !== chave) {
+                if (!E) { E = { w: document.createElement('canvas'), c: document.createElement('canvas'), t: document.createElement('canvas') }; LUZ_CACHE.set(lid, E); }
+                [E.w, E.c, E.t].forEach(cn => { if (cn.width !== bw || cn.height !== bh) { cn.width = bw; cn.height = bh; } });
+                const gt = E.t.getContext('2d');
+                zera(gt, bw, bh); gt.setTransform(k, 0, 0, k, -x0, -y0);
+                gt.save(); poli(gt, lp); gt.clip(); gt.fillStyle = gradienteLuz(gt, l); gt.fillRect(l.x - l.fraca, l.y - l.fraca, l.fraca * 2, l.fraca * 2); gt.restore();
+                // lanterna: cone com bordas que esmaecem
+                if (l.cone < 360) {
+                    const h = l.cone * Math.PI / 360, fe = Math.min(h * .7, .4);
+                    gt.globalCompositeOperation = 'destination-in';
+                    if (gt.createConicGradient) {
+                        const cg = gt.createConicGradient(l.dir - h, l.x, l.y), T2 = Math.PI * 2;
+                        cg.addColorStop(0, 'rgba(0,0,0,0)'); cg.addColorStop(fe / T2, 'rgba(0,0,0,.75)'); cg.addColorStop((fe * 1.6) / T2, 'rgba(0,0,0,1)');
+                        cg.addColorStop((2 * h - fe * 1.6) / T2, 'rgba(0,0,0,1)'); cg.addColorStop((2 * h - fe) / T2, 'rgba(0,0,0,.75)'); cg.addColorStop((2 * h) / T2, 'rgba(0,0,0,0)'); cg.addColorStop(1, 'rgba(0,0,0,0)');
+                        gt.fillStyle = cg; gt.fillRect(l.x - l.fraca, l.y - l.fraca, l.fraca * 2, l.fraca * 2);
+                    } else { gt.beginPath(); gt.moveTo(l.x, l.y); gt.arc(l.x, l.y, l.fraca + 2, l.dir - h, l.dir + h); gt.closePath(); gt.fillStyle = '#000'; gt.fill(); }
+                    gt.globalCompositeOperation = 'source-over';
                 }
-                gt.globalAlpha = 1;
-            });
-            gt.setTransform(1, 0, 0, 1, 0, 0); gt.globalCompositeOperation = 'source-over';
-            if (l.ef) {
-                // luz com efeito: recorte próprio (branco e colorido), já desfocado
-                const pad = Math.ceil(blur * 3 + 2);
-                const x0 = clamp(Math.floor((l.x - l.fraca) * k) - pad, 0, cw), y0 = clamp(Math.floor((l.y - l.fraca) * k) - pad, 0, ch);
-                const x1 = clamp(Math.ceil((l.x + l.fraca) * k) + pad, 0, cw), y1 = clamp(Math.ceil((l.y + l.fraca) * k) + pad, 0, ch);
-                if (x1 - x0 < 2 || y1 - y0 < 2) return;
-                const R = recorte(ESC.anim.length, x1 - x0, y1 - y0), gw = R.w.getContext('2d'), gc = R.c.getContext('2d');
-                zera(gw, x1 - x0, y1 - y0); if (blur) gw.filter = `blur(${blur.toFixed(1)}px)`; gw.drawImage(tTmp, -x0, -y0); gw.filter = 'none';
-                zera(gc, x1 - x0, y1 - y0); gc.drawImage(R.w, 0, 0); gc.globalCompositeOperation = 'source-in'; gc.fillStyle = l.cor; gc.fillRect(0, 0, x1 - x0, y1 - y0); gc.globalCompositeOperation = 'source-over';
-                ESC.anim.push({ l, x0, y0, w: R.w, c: R.c });
-            } else {
-                gS.globalCompositeOperation = 'lighter'; gS.drawImage(tTmp, 0, 0); gS.globalCompositeOperation = 'source-over';
-                gt.globalCompositeOperation = 'source-in'; gt.fillStyle = l.cor; gt.fillRect(0, 0, cw, ch); gt.globalCompositeOperation = 'source-over';
-                gC.globalCompositeOperation = 'lighter'; gC.drawImage(tTmp, 0, 0); gC.globalCompositeOperation = 'source-over';
-                if (l.cor.toLowerCase() !== COR_LUZ) { gX.globalCompositeOperation = 'lighter'; gX.drawImage(tTmp, 0, 0); gX.globalCompositeOperation = 'source-over'; ESC.temCorXS = true; }
+                // a lanterna não ilumina quem a segura (ele só aparece se outra luz o pegar)
+                if (l.cone < 360 && l.tid && TOK.get(l.tid)) {
+                    const T0 = tamTk(TOK.get(l.tid)) * .62;
+                    const gb = gt.createRadialGradient(l.x, l.y, 0, l.x, l.y, T0);
+                    gb.addColorStop(0, 'rgba(0,0,0,1)'); gb.addColorStop(.7, 'rgba(0,0,0,.9)'); gb.addColorStop(1, 'rgba(0,0,0,0)');
+                    gt.globalCompositeOperation = 'destination-out'; gt.fillStyle = gb; gt.fillRect(l.x - T0, l.y - T0, T0 * 2, T0 * 2); gt.globalCompositeOperation = 'source-over';
+                }
+                // sombras: a silhueta de cada token, densa e nítida perto dele, ficando rala ao se esticar para longe da luz
+                gt.globalCompositeOperation = 'destination-out';
+                perto.forEach(t => {
+                    const p = posToken(t), T = tamTk(t), d = Math.hypot(p.x - l.x, p.y - l.y);
+                    const dx = (p.x - l.x) / d, dy = (p.y - l.y) / d, len = Math.max(T * .5, Math.min(l.fraca - d + T * .4, d * .9 + T * .6));
+                    const sil = silhueta(t), N = 14;
+                    const pinta = (o, sc) => {
+                        gt.save(); gt.translate(p.x + dx * o, p.y + dy * o);
+                        if (sil) {
+                            if (t.rot) gt.rotate(t.rot * Math.PI / 180);
+                            gt.scale((t.espH ? -1 : 1) * sc, (t.espV ? -1 : 1) * sc);
+                            const s = Math.min(T / sil.width, T / sil.height); gt.drawImage(sil, -sil.width * s / 2, -sil.height * s / 2, sil.width * s, sil.height * s);
+                        } else { gt.beginPath(); gt.arc(0, 0, T * .42 * sc, 0, Math.PI * 2); gt.fillStyle = '#000'; gt.fill(); }
+                        gt.restore();
+                    };
+                    const o0 = clamp(d * .14, T * .12, T * .9), o1 = Math.max(o0 + T * .3, len);
+                    for (let i = 0; i <= N; i++) {
+                        const f = i / N, o = o0 + (o1 - o0) * f;
+                        gt.globalAlpha = i === 0 ? .7 : .42 * Math.pow(1 - f, 1.4) + .05;
+                        pinta(o, 1 + o / (d + T) * .6);
+                    }
+                    gt.globalAlpha = 1;
+                });
+                gt.setTransform(1, 0, 0, 1, 0, 0); gt.globalCompositeOperation = 'source-over';
+                // pronta: branca desfocada (intensidade) e colorida (tom)
+                const gw = E.w.getContext('2d'), gc = E.c.getContext('2d');
+                zera(gw, bw, bh); if (blur) gw.filter = `blur(${blur.toFixed(1)}px)`; gw.drawImage(E.t, 0, 0); gw.filter = 'none';
+                zera(gc, bw, bh); gc.drawImage(E.w, 0, 0); gc.globalCompositeOperation = 'source-in'; gc.fillStyle = l.cor; gc.fillRect(0, 0, bw, bh); gc.globalCompositeOperation = 'source-over';
+                E.chave = chave;
+            }
+            if (l.ef) ESC.anim.push({ l, x0, y0, w: E.w, c: E.c });
+            else {
+                gS.globalCompositeOperation = gC.globalCompositeOperation = 'lighter';
+                gS.drawImage(E.w, x0, y0); gC.drawImage(E.c, x0, y0);
+                gS.globalCompositeOperation = gC.globalCompositeOperation = 'source-over';
+                if (l.cor.toLowerCase() !== COR_LUZ) { gX.globalCompositeOperation = 'lighter'; gX.drawImage(E.c, x0, y0); gX.globalCompositeOperation = 'source-over'; ESC.temCorXS = true; }
             }
         });
-        // desfoque leve das luzes paradas: bordas e sombras macias (sempre, para o visual não mudar ao arrastar)
-        if (blur) [[tLuzS, gS], [tCorS, gC]].concat(ESC.temCorXS ? [[tCorXS, gX]] : []).forEach(([cn, gx]) => {
-            zera(gt, cw, ch); gt.filter = `blur(${blur.toFixed(1)}px)`; gt.drawImage(cn, 0, 0); gt.filter = 'none';
-            zera(gx, cw, ch); gx.drawImage(tTmp, 0, 0);
-        });
+        LUZ_CACHE.forEach((v, id) => { if (!vivas.has(id)) LUZ_CACHE.delete(id); });
     }
     // parte pesada (só quando algo muda): luzes, sombras, visão e névoa
     function calcEscuridao(c) {
         const lz = luzCena(c), nv = nevoaCena(c);
         ESC.ativo = !!(lz.ativa || nv.ativa); ESC.temCor = false; ESC.temCorX = false; ESC.temCorXS = false; ESC.anim = []; ESC.luzes = []; ESC.vista = [];
         if (!ESC.ativo) return;
-        const { W, H } = dimCena(c), k = Math.min(1, 1800 / Math.max(W, H)), cw = Math.ceil(W * k), ch = Math.ceil(H * k);
+        const { W, H } = dimCena(c), k = Math.min(1, (ANIMQ === 'alta' ? 1800 : 1200) / Math.max(W, H)), cw = Math.ceil(W * k), ch = Math.ceil(H * k);
         [ESC.cv, ESC.cor, ESC.corX, ESC.nev, ESC.nevD, tV, tA, tL, tLuz, tTmp, tLuzS, tCorS, tCorXS].forEach(cn => { if (cn.width !== cw || cn.height !== ch) { cn.width = cw; cn.height = ch; } });
         ESC.k = k; ESC.cw = cw; ESC.ch = ch; ESC.escuro = lz.ativa && lz.ambiente === 'escuro'; ESC.semVisao = semVisao(c);
         if (lz.ativa) {
@@ -2204,21 +2252,30 @@
             zera(gv, cw, ch);
             if (ESC.semVisao) { if (ESC.escuro) gv.drawImage(tLuz, 0, 0); else { gv.fillStyle = '#fff'; gv.fillRect(0, 0, cw, ch); } }
             ESC.vista.forEach(v => {
-                zera(ga, cw, ch); ga.setTransform(k, 0, 0, k, 0, 0); ga.fillStyle = '#fff';
-                ga.save(); poli(ga, v.p); ga.clip();
+                // só trabalha no retângulo que a visão desse token alcança
+                let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+                for (let i = 0; i < v.p.length; i += 2) { bx0 = Math.min(bx0, v.p[i]); bx1 = Math.max(bx1, v.p[i]); by0 = Math.min(by0, v.p[i + 1]); by1 = Math.max(by1, v.p[i + 1]); }
+                if (v.alc > 0) { bx0 = Math.max(bx0, v.x - v.alc); bx1 = Math.min(bx1, v.x + v.alc); by0 = Math.max(by0, v.y - v.alc); by1 = Math.min(by1, v.y + v.alc); }
+                const rx = clamp(Math.floor(bx0 * k) - 2, 0, cw), ry = clamp(Math.floor(by0 * k) - 2, 0, ch), rw = clamp(Math.ceil(bx1 * k) + 2, 0, cw) - rx, rh = clamp(Math.ceil(by1 * k) + 2, 0, ch) - ry;
+                if (!(rw > 0 && rh > 0)) return;
+                const area = x => { x.beginPath(); x.rect(rx, ry, rw, rh); x.clip(); };
+                zera(ga, 0, 0); ga.clearRect(rx, ry, rw, rh); ga.save(); area(ga); ga.setTransform(k, 0, 0, k, 0, 0); ga.fillStyle = '#fff';
+                poli(ga, v.p); ga.clip();
                 if (v.alc > 0) { ga.beginPath(); ga.arc(v.x, v.y, v.alc, 0, Math.PI * 2); ga.fill(); } else ga.fillRect(0, 0, W, H);
                 ga.restore();
                 if (ESC.escuro) {
-                    zera(gl, cw, ch); gl.drawImage(tLuz, 0, 0); gl.setTransform(k, 0, 0, k, 0, 0);
+                    gl.setTransform(1, 0, 0, 1, 0, 0); gl.globalCompositeOperation = 'source-over'; gl.globalAlpha = 1; gl.clearRect(rx, ry, rw, rh);
+                    gl.drawImage(tLuz, rx, ry, rw, rh, rx, ry, rw, rh); gl.setTransform(k, 0, 0, k, 0, 0);
                     if (v.ve > 0) {
                         gl.save(); poli(gl, v.p); gl.clip();
                         const gv2 = gl.createRadialGradient(v.x, v.y, 0, v.x, v.y, v.ve);
                         gv2.addColorStop(0, 'rgba(255,255,255,.8)'); gv2.addColorStop(.7, 'rgba(255,255,255,.6)'); gv2.addColorStop(1, 'rgba(255,255,255,0)');
                         gl.fillStyle = gv2; gl.beginPath(); gl.arc(v.x, v.y, v.ve, 0, Math.PI * 2); gl.fill(); gl.restore();
                     }
-                    ga.setTransform(1, 0, 0, 1, 0, 0); ga.globalCompositeOperation = 'destination-in'; ga.drawImage(tL, 0, 0); ga.globalCompositeOperation = 'source-over';
+                    gl.setTransform(1, 0, 0, 1, 0, 0);
+                    ga.save(); area(ga); ga.globalCompositeOperation = 'destination-in'; ga.drawImage(tL, rx, ry, rw, rh, rx, ry, rw, rh); ga.restore();
                 }
-                gv.drawImage(tA, 0, 0);
+                gv.drawImage(tA, rx, ry, rw, rh, rx, ry, rw, rh);
             });
             g.fillStyle = ESC.escuro ? '#020308' : '#000'; g.fillRect(0, 0, cw, ch);
             g.globalCompositeOperation = 'destination-out'; g.drawImage(tV, 0, 0); g.globalCompositeOperation = 'source-over';
@@ -4345,6 +4402,7 @@
             }, e => console.warn('objetos', e));
         }
         aoMudarCena();
+        if (EH_MESTRE && !CAMERA && id && id === VTT.cenaAtiva) voltarAoAnguloDosJogadores(id);
     }
     function aoMudarCena() {
         const c = cenaAtual();
@@ -4424,13 +4482,39 @@
         const cw = cv.clientWidth, ch = cv.clientHeight;
         return { tipo: 'cam', cena: CENA_ID, cx: (cw / 2 - cam.ox) / cam.z, cy: (ch / 2 - cam.oy) / cam.z, vw: cw / cam.z, vh: ch / cam.z };
     }
+    // a câmera dos jogadores fica na cena DELES: o Mestre só a move enquanto está nessa cena.
+    // Saiu dela? A câmera fica parada no último ponto. Voltou? Ele volta exatamente nesse ângulo.
+    const CAM_JOG = (() => { try { return JSON.parse(localStorage.getItem('vtt_camjog_' + CODIGO) || '{}') || {}; } catch (e) { return {}; } })();
+    const rCam = () => rVtt().collection('camera');
+    let CAM_REMOTA = 0, camRemT = 0, camRemPend = null, camRemTimer = null;
+    const naCenaDosJogadores = () => !VTT.cenaAtiva || CENA_ID === VTT.cenaAtiva;
     function enviarCamera(forcar) {
-        if (!CANAL || TRAVADA || !CENA_ID || CAMERA) return;
+        if (!EH_MESTRE || TRAVADA || !CENA_ID || CAMERA || !naCenaDosJogadores()) return;
         const e = estadoCamera(), ch = [e.cena, Math.round(e.cx), Math.round(e.cy), Math.round(e.vw), Math.round(e.vh)].join(',');
         if (!forcar && ch === ultimoEnvio) return;
         const agora = performance.now();
         if (!forcar && agora - envioT < 40) { clearTimeout(enviarCamera.t); enviarCamera.t = setTimeout(() => enviarCamera(), 45); return; }
-        ultimoEnvio = ch; envioT = agora; CANAL.postMessage(e);
+        ultimoEnvio = ch; envioT = agora;
+        CAM_JOG[CENA_ID] = { cx: e.cx, cy: e.cy, vw: e.vw, vh: e.vh, m: { z: cam.z, ox: cam.ox, oy: cam.oy, w: cv.clientWidth, h: cv.clientHeight } };
+        clearTimeout(enviarCamera.g); enviarCamera.g = setTimeout(() => { try { localStorage.setItem('vtt_camjog_' + CODIGO, JSON.stringify(CAM_JOG)); } catch (x) {} }, 800);
+        if (CANAL) CANAL.postMessage(e);                         // janela da câmera neste mesmo computador: na hora
+        if (Date.now() - CAM_REMOTA < 150000) enviarCamRemota(e, forcar);   // câmera aberta em outro aparelho (celular no projetor)
+    }
+    function enviarCamRemota(e, forcar) {
+        camRemPend = e;
+        const falta = 350 - (Date.now() - camRemT);
+        if (falta > 0 && !forcar) { if (!camRemTimer) camRemTimer = setTimeout(() => { camRemTimer = null; enviarCamRemota(camRemPend, true); }, falta); return; }
+        clearTimeout(camRemTimer); camRemTimer = null; camRemT = Date.now(); camRemPend = null;
+        rCam().doc('estado').set({ ...e, ts: Date.now(), por: { [e.cena]: e } }, { merge: true }).catch(x => console.warn('câmera', x));
+    }
+    // voltou para a cena dos jogadores: põe a sua câmera no mesmo ângulo em que a deles ficou (sem "teleporte")
+    function voltarAoAnguloDosJogadores(id) {
+        const g = CAM_JOG[id], c = CENAS.get(id); if (!g || !g.m || !c || CAMERA) return;
+        const { W, H } = dimCena(c); chaveEnq = id + ':' + W + 'x' + H;
+        const cw = cv.clientWidth, ch = cv.clientHeight;
+        if (g.m.w === cw && g.m.h === ch) { cam.z = g.m.z; cam.ox = g.m.ox; cam.oy = g.m.oy; }
+        else { const z = clamp(Math.min(cw / g.vw, ch / g.vh), .02, 8); cam.z = z; cam.ox = cw / 2 - g.cx * z; cam.oy = ch / 2 - g.cy * z; }
+        ultimoEnvio = ''; redesenhar();
     }
     function atualizarTrava() {
         $('trava').classList.toggle('on', EH_MESTRE && !CAMERA && TRAVADA);
@@ -4452,6 +4536,37 @@
         setTimeout(() => enviarCamera(true), 1500);
     };
     // lado da janela da câmera
+    let CAM_DOC = null, BC_VISTO = 0;
+    function aplicarAlvoCam(d, pular) {
+        if (!d || d.cena !== CENA_ID) return;
+        const c = cenaAtual(); if (c) { const { W, H } = dimCena(c); chaveEnq = CENA_ID + ':' + W + 'x' + H; }
+        ALVO_CAM = d;
+        if (pular) { const a = camAlvo(); cam.z = a.z; cam.ox = a.ox; cam.oy = a.oy; redesenhar(); }
+        else animarCamera();
+    }
+    // a câmera vai sempre para a cena dos jogadores; se já esteve lá, volta no último ângulo
+    function seguirCenaCamera() {
+        if (!CAMERA) return;
+        const alvo = VTT.cenaAtiva;
+        if (alvo && CENAS.has(alvo) && CENA_ID !== alvo) {
+            verCena(alvo); ALVO_CAM = null;
+            const g = CAM_DOC && CAM_DOC.por && CAM_DOC.por[alvo];
+            if (g) aplicarAlvoCam({ ...g, cena: alvo }, true);
+        }
+    }
+    function ouvirCameraRemota() {
+        rCam().doc('estado').onSnapshot(s => {
+            CAM_DOC = s.exists ? s.data() : null;
+            if (!CAM_DOC || Date.now() - BC_VISTO < 3000) return;
+            const primeira = !ALVO_CAM;
+            if (CAM_DOC.cena === CENA_ID) aplicarAlvoCam({ ...CAM_DOC, suave: true }, primeira);
+            else if (primeira && CAM_DOC.por && CAM_DOC.por[CENA_ID]) aplicarAlvoCam({ ...CAM_DOC.por[CENA_ID], cena: CENA_ID }, true);
+        }, e => console.warn('câmera', e));
+        // avisa o computador do Mestre que há uma câmera aberta em outro aparelho (só se não for uma janela no mesmo PC)
+        const presenca = () => { if (Date.now() - BC_VISTO > 60000 && !document.hidden) rCam().doc('presenca').set({ ts: Date.now() }).catch(() => {}); };
+        setTimeout(presenca, 3000); setInterval(presenca, 60000);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) presenca(); });
+    }
     function camAlvo() {
         const cw = cv.clientWidth, ch = cv.clientHeight, a = ALVO_CAM;
         const z = clamp(Math.min(cw / a.vw, ch / a.vh), .02, 8);
@@ -4461,7 +4576,7 @@
         if (animandoCam || !ALVO_CAM) return; animandoCam = true;
         const passo = () => {
             if (!ALVO_CAM) { animandoCam = false; return; }
-            const a = camAlvo(), f = .2;
+            const a = camAlvo(), f = ALVO_CAM.suave ? .12 : .2;
             cam.z += (a.z - cam.z) * f; cam.ox += (a.ox - cam.ox) * f; cam.oy += (a.oy - cam.oy) * f;
             desenhar();
             if (Math.abs(a.z - cam.z) / a.z < .002 && Math.abs(a.ox - cam.ox) < .5 && Math.abs(a.oy - cam.oy) < .5) { cam.z = a.z; cam.ox = a.ox; cam.oy = a.oy; animandoCam = false; desenhar(); return; }
@@ -4476,8 +4591,9 @@
     if (CANAL) CANAL.onmessage = e => {
         const d = e.data || {};
         if (CAMERA && d.tipo === 'cam') {
-            if (d.cena && d.cena !== CENA_ID && CENAS.has(d.cena)) verCena(d.cena);
-            ALVO_CAM = d; chaveEnq = CENA_ID + ':' + dimCena(cenaAtual()).W + 'x' + dimCena(cenaAtual()).H; animarCamera();
+            BC_VISTO = Date.now();
+            if (!VTT.cenaAtiva && d.cena && d.cena !== CENA_ID && CENAS.has(d.cena)) verCena(d.cena);   // sem cena dos jogadores definida: segue a sua
+            aplicarAlvoCam(d);
         }
         if (!CAMERA && EH_MESTRE && d.tipo === 'ola') { ultimoEnvio = ''; enviarCamera(true); }
         if (CAMERA && d.tipo === 'mex') { REM.set('bc', d.mex); indexarRem(); }
@@ -5475,7 +5591,8 @@
         rVtt().onSnapshot(s => {
             VTT = s.exists ? s.data() : {}; VTT_OK = true; atualizarAberto(); sincronizarCine(); renderCenasNav();
             if (!primeiraCena) aoMudarCena();
-            seguirCenaJogadores();
+            seguirCenaJogadores(); seguirCenaCamera();
+            if (!CAMERA && VTT.cenaAtiva !== ultCenaAtiva) { ultCenaAtiva = VTT.cenaAtiva; ultimoEnvio = ''; setTimeout(() => enviarCamera(true), 300); }
             sincronizarSom();
         }, e => console.warn(e));
         rCenas().onSnapshot(snap => {
@@ -5483,11 +5600,14 @@
             if (primeiraCena || !CENA_ID || !CENAS.has(CENA_ID)) {
                 primeiraCena = false;
                 const lista = cenasOrdenadas();
-                const alvo = (CENA_ID && CENAS.has(CENA_ID)) ? CENA_ID : (VTT.cenaAtiva && CENAS.has(VTT.cenaAtiva) ? VTT.cenaAtiva : (lista[0] ? lista[0].id : null));
-                verCena(alvo);
+                const alvo = (CENA_ID && CENAS.has(CENA_ID) && !CAMERA) ? CENA_ID : (VTT.cenaAtiva && CENAS.has(VTT.cenaAtiva) ? VTT.cenaAtiva : (CENA_ID && CENAS.has(CENA_ID) ? CENA_ID : (lista[0] ? lista[0].id : null)));
+                verCena(alvo); seguirCenaCamera();
             } else aoMudarCena();
         }, e => { console.warn(e); toast('Sem permissão para as cenas. Confira as regras do Firestore.', 6000); });
-        if (!CAMERA) { ouvirP2P(); limparRelayAntigo(); }
+        if (!CAMERA) {
+            ouvirP2P(); limparRelayAntigo();
+            rCam().doc('presenca').onSnapshot(s => { const t = s.exists ? num(s.data().ts) : 0; if (t > CAM_REMOTA) { CAM_REMOTA = t; ultimoEnvio = ''; enviarCamera(true); } }, () => {});
+        } else ouvirCameraRemota();
     }
 
     async function iniciarJogador() {
