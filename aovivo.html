@@ -124,42 +124,6 @@
             .topo h1 { font-size: 17px; }
         }
 
-        /* ---- celular ---- */
-        html, body { height: 100dvh; }
-        .tela.cheia { position: fixed; inset: 0; z-index: 100; }
-        .tela.cheia .barra, .tela:fullscreen .barra { position: absolute; left: 0; right: 0; bottom: 0; opacity: 0; transition: opacity .3s; z-index: 3; }
-        .tela.cheia.mostra .barra, .tela:fullscreen.mostra .barra { opacity: 1; }
-        .so-cel { display: none !important; }
-        @media (max-width: 760px), (max-height: 520px) {
-            .topo { padding: 6px 10px; gap: 8px; }
-            .topo .btn { padding: 6px 9px; }
-            .btn-tema { width: 32px; height: 28px; font-size: 15px; }
-            .tela .barra { padding: 4px 8px; font-size: 11px; }
-            .tela .barra .txt-longo { display: none; }
-            .chat-tit { padding: 6px 10px; }
-            #msgs { font-size: 13px; padding: 6px 10px; }
-            .chat form { padding: 6px; }
-            .chat .btn { padding: 6px 9px; }
-            .marca { font-size: 11px; }
-            .pagina { padding: 14px 12px 40px; }
-            .pastas { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-            .pasta-capa { font-size: 22px; }
-            .pasta-txt b { font-size: 14px; }
-            .lives, .gravs { grid-template-columns: 1fr; }
-        }
-        @media (max-width: 760px) and (orientation: portrait) {
-            .topo h1 { font-size: 16px; letter-spacing: 2px; }
-        }
-        /* celular deitado: o vídeo ocupa a tela toda; o chat vira uma coluna que abre e fecha */
-        @media (orientation: landscape) and (max-height: 520px) {
-            body.assistindo .topo { display: none; }
-            body.assistindo .so-cel { display: inline-flex !important; }
-            .assistir { grid-template-columns: 1fr 240px; grid-template-rows: 1fr; }
-            body.sem-chat .assistir { grid-template-columns: 1fr 0; }
-            body.sem-chat .chat { display: none; }
-            .tela .video, .tela .sem { flex: 1; aspect-ratio: auto; }
-            .chat { border-left: 2px solid var(--op-ink); border-top: none; }
-        }
     </style>
 <style id="estilo-arquivo">
     /* ===== estilo unificado com a ficha de persona/ameaça =====
@@ -173,6 +137,77 @@
     .sec { font: 900 13px 'Crimson Text', serif; letter-spacing: 2px; color: var(--bg-paper); background: var(--op-ink); display: inline-block; padding: 4px 12px; box-shadow: var(--sombra-carimbo); }
     body.tema-escuro .sec { background: #222; color: var(--accent-gold); }
     .chat-tit { font-family: 'Crimson Text', serif; font-size: 13px; letter-spacing: 2px; }
+</style>
+<style id="estilo-live">
+    /* ===== assistir: igual à Twitch (vídeo + chat ao lado; no celular em pé, chat embaixo) ===== */
+    html, body { height: 100dvh; }
+    .assistir { flex: 1; min-height: 0; display: flex; flex-direction: row; background: #000; }
+    .assistir .tela { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #000; position: relative; }
+    .assistir .video, .assistir .sem { flex: 1; min-height: 0; position: relative; overflow: hidden; background: #000; aspect-ratio: auto; }
+    .assistir .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .assistir .marca { position: absolute; z-index: 2; pointer-events: none; user-select: none; color: #fff; opacity: .2; font: 700 13px 'Courier Prime', monospace; text-shadow: 0 0 3px #000; white-space: nowrap; max-width: 96%; overflow: hidden; text-overflow: ellipsis; transition: left 1.5s, top 1.5s; }
+    .ctl { position: absolute; inset: 0; z-index: 3; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 8px; transition: opacity .5s; }
+    .ctl.dorme { opacity: .3; }
+    .ctl-l { display: flex; align-items: center; gap: 8px; }
+    .ctl-l.fim { justify-content: flex-end; }
+    .ctl button, .ctl a { pointer-events: auto; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 17px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+    .ctl button:hover, .ctl a:hover { background: rgba(0,0,0,.85); }
+    .ctl .selo { background: #c4161c; color: #fff; padding: 3px 7px; border-radius: 3px; font: 900 10px 'Inter', sans-serif; letter-spacing: .1em; }
+    .ctl .selo::before { background: #fff; }
+    .ctl .ctl-tit { color: #fff; font: 700 13px 'Inter', sans-serif; text-shadow: 0 1px 3px #000; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50vw; display: none; }
+    .info { display: none; }
+    .assistir .chat { width: 340px; flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--bg-paper); border-left: 2px solid var(--op-ink); border-top: none; position: relative; }
+    .assistir.sem-chat .chat { display: none; }
+    .chat-tit .b-rec { border: 0; background: none; color: inherit; cursor: pointer; font-size: 15px; padding: 0 6px 0 0; }
+    #b-chat, #b-sair2 { display: none; }
+    .assistir.sem-chat #b-chat { display: inline-flex; }
+
+    /* celular em pé: vídeo 16:9 em cima, título, chat embaixo */
+    @media (max-width: 760px) and (orientation: portrait) {
+        body.assistindo .topo { display: none; }
+        .assistir:not(.cheia) { flex-direction: column; }
+        .assistir:not(.cheia) .tela { flex: none; }
+        .assistir:not(.cheia) .video, .assistir:not(.cheia) .sem { flex: none; aspect-ratio: 16/9; }
+        .assistir:not(.cheia) .info { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--bg-paper); color: var(--op-ink); border-bottom: 1px solid var(--card-border); }
+        .assistir:not(.cheia) .chat { width: auto; flex: 1; border-left: none; }
+        .assistir:not(.cheia).sem-chat .chat { display: flex; }
+        .assistir:not(.cheia) #b-chat, .assistir:not(.cheia) .b-rec { display: none !important; }
+        #b-sair2 { display: inline-flex; }
+    }
+    .info b { font: 700 16px 'Crimson Text', serif; letter-spacing: 1px; text-transform: uppercase; display: block; line-height: 1.1; }
+    .info small { font-size: 12px; color: var(--cor-geral); }
+    .info .btn-tema { margin-left: auto; }
+
+    /* celular deitado ou tela cheia: vídeo ocupando tudo, chat em coluna ao lado (abre e fecha) */
+    @media (orientation: landscape) and (max-height: 520px) {
+        body.assistindo .topo { display: none; }
+        #b-sair2 { display: inline-flex; }
+        .assistir .chat { width: 34%; min-width: 210px; max-width: 340px; }
+        .ctl .ctl-tit { display: block; }
+    }
+    .assistir.cheia { position: fixed; inset: 0; z-index: 100; }
+    .assistir.cheia .chat { width: 32%; min-width: 210px; max-width: 360px; }
+    .assistir.cheia #b-sair2 { display: none; }
+    .assistir.cheia .ctl .ctl-tit { display: block; }
+    .assistir:fullscreen { width: 100%; height: 100%; }
+    /* iPhone (não deixa girar sozinho): a própria página gira, com animação */
+    .assistir.cheia.girada { inset: auto; top: 50%; left: 50%; width: 100dvh; height: 100dvw; transform: translate(-50%, -50%) rotate(90deg); animation: girar .45s cubic-bezier(.3,.7,.2,1); }
+    @keyframes girar { from { transform: translate(-50%, -50%) rotate(0deg) scale(.5625); } to { transform: translate(-50%, -50%) rotate(90deg) scale(1); } }
+    .assistir.cheia.entra { animation: entra .35s ease-out; }
+    @keyframes entra { from { transform: scale(.92); opacity: .4; } to { transform: none; opacity: 1; } }
+    .assistir .chat input { font-size: 16px; }
+    @media (max-width: 760px), (max-height: 520px) {
+        .topo { padding: 6px 10px; gap: 8px; }
+        .chat-tit { padding: 7px 10px; }
+        #msgs { font-size: 13.5px; padding: 6px 10px; }
+        .chat form { padding: 6px; }
+        .chat .btn { padding: 6px 9px; }
+        .pagina { padding: 14px 12px 40px; }
+        .pastas { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+        .pasta-capa { font-size: 22px; }
+        .pasta-txt b { font-size: 14px; }
+        .lives, .gravs { grid-template-columns: 1fr; }
+    }
 </style>
 </head>
 <body>
@@ -507,7 +542,7 @@
         document.body.classList.add('assistindo'); ASSISTINDO = id; history.replaceState(null, '', '?ver=' + encodeURIComponent(id));
         $('titulo').innerHTML = esc(l.nome || id) + '<span class="sub">' + esc(l.titulo || 'Ao vivo') + '</span>';
         $('voltar').textContent = '← Voltar'; $('voltar').onclick = ev => { ev.preventDefault(); sair(); };
-        $('app').innerHTML = `<div class="assistir"><div class="tela" id="tela"></div><aside class="chat"><div class="chat-tit"><span>Chat</span><span class="pts" id="pts" title="Pontos: 1 por minuto assistindo ao vivo. Use para desbloquear emojis.">⭐ 0</span></div><div id="msgs"></div><div id="emo-pick"></div><form id="f-chat"><button class="btn" type="button" id="b-emo" title="Emojis">😀</button><input id="in-chat" maxlength="300" placeholder="Mandar mensagem…" autocomplete="off"><button class="btn" type="submit">➤</button></form></aside></div>`;
+        $('app').innerHTML = `<div class="assistir" id="assistir"><div class="tela" id="tela"></div><aside class="chat"><div class="chat-tit"><span><button type="button" class="b-rec" id="b-rec" title="Recolher o chat">⇥</button>Chat</span><span class="pts" id="pts" title="Pontos: 1 por minuto assistindo ao vivo. Use para desbloquear emojis.">⭐ 0</span></div><div id="msgs"></div><div id="emo-pick"></div><form id="f-chat"><button class="btn" type="button" id="b-emo" title="Emojis">😀</button><input id="in-chat" maxlength="300" placeholder="Mandar mensagem…" autocomplete="off"><button class="btn" type="submit">➤</button></form></aside></div>`;
         $('b-emo').onclick = () => { $('emo-pick').classList.toggle('on'); pintarEmojis(); };
         $('emo-pick').onclick = e => { const b = e.target.closest('[data-emo]'); if (b) escolherEmoji(b.dataset.emo); };
         pintarPontos();
@@ -521,28 +556,61 @@
     }
     let telaAtual = '';
     function pintarTela(l) {
-        const chave = (l.aoVivo ? 1 : 0) + '|' + (l.link || '');
+        const chave = (l.aoVivo ? 1 : 0) + '|' + (l.link || '') + '|' + (l.nome || '') + '|' + (l.titulo || '');
         if (chave === telaAtual) return; telaAtual = chave;
-        $('tela').innerHTML = l.aoVivo && l.link
-            ? `<div class="video"><iframe src="${esc(l.link)}" allow="autoplay"></iframe><div class="marca" id="marca"></div></div><div class="barra"><span><button type="button" class="so-cel" id="b-sair2" title="Voltar">←</button> <span class="selo">AO VIVO</span></span><span>${(l.mestre === USER.uid || window.__EH_SUPER) ? `<a href="${esc(l.link)}" target="_blank" rel="noopener"><span class="txt-longo">Abrir em outra aba </span>↗</a> ` : ''}<button type="button" class="so-cel" id="b-chat" title="Mostrar/esconder o chat">💬</button> <button type="button" id="b-cheia">⛶<span class="txt-longo"> Tela cheia</span></button></span></div>`
-            : `<div class="sem">${l.aoVivo ? 'O Mestre ainda não colocou o link da live.' : 'A live acabou (ou ainda não começou).'}</div>`;
-        const bc = $('b-cheia');
-        if (bc) bc.onclick = telaCheia;
-        const bs = $('b-sair2'); if (bs) bs.onclick = () => sair();
-        const bch = $('b-chat'); if (bch) bch.onclick = () => document.body.classList.toggle('sem-chat');
-        const t = $('tela');
-        if (t && !t.dataset.toque) { t.dataset.toque = '1'; t.addEventListener('pointerdown', () => { t.classList.add('mostra'); clearTimeout(t._m); t._m = setTimeout(() => t.classList.remove('mostra'), 3000); }); }
+        const mestre = l.mestre === USER.uid || window.__EH_SUPER;
+        const ctl = `<div class="ctl" id="ctl"><div class="ctl-l"><button type="button" id="b-sair2" title="Voltar">←</button>${l.aoVivo && l.link ? '<span class="selo">AO VIVO</span>' : ''}<span class="ctl-tit">${esc(l.nome || '')}${l.titulo ? ' · ' + esc(l.titulo) : ''}</span></div>`
+            + `<div class="ctl-l fim">${mestre && l.link ? `<a href="${esc(l.link)}" target="_blank" rel="noopener" title="Abrir em outra aba">↗</a>` : ''}<button type="button" id="b-chat" title="Mostrar o chat">💬</button><button type="button" id="b-cheia" title="Tela cheia">⛶</button></div></div>`;
+        $('tela').innerHTML = (l.aoVivo && l.link
+            ? `<div class="video"><iframe src="${esc(l.link)}" allow="autoplay; fullscreen"></iframe><div class="marca" id="marca"></div>${ctl}</div>`
+            : `<div class="sem">${l.aoVivo ? 'O Mestre ainda não colocou o link da live.' : 'A live acabou (ou ainda não começou).'}${ctl}</div>`)
+            + `<div class="info"><div><b>${esc(l.nome || '')}</b><small>${l.aoVivo ? '<span class="selo">AO VIVO</span> ' : ''}${esc(l.titulo || '')}</small></div></div>`;
+        $('b-cheia').onclick = telaCheia;
+        $('b-sair2').onclick = () => sair();
+        $('b-chat').onclick = () => $('assistir').classList.remove('sem-chat');
+        const br = $('b-rec'); if (br) br.onclick = () => $('assistir').classList.add('sem-chat');
+        acordarCtl();
+        $('ctl').addEventListener('pointerover', acordarCtl);
         moverMarca();
     }
-    // tela cheia: a de verdade quando o aparelho deixa (e deita a tela no celular); no iPhone, uma "tela cheia" da própria página
+    // os botões por cima do vídeo ficam claros por uns segundos e depois quase somem (o vídeo é de outro site, então não dá para saber quando você toca nele)
+    let ctlT = null;
+    function acordarCtl() { const c = $('ctl'); if (!c) return; c.classList.remove('dorme'); clearTimeout(ctlT); ctlT = setTimeout(() => { const d = $('ctl'); if (d) d.classList.add('dorme'); }, 3500); }
+    // tela cheia como na Twitch: vira o celular sozinho (Android) ou gira a página com animação (iPhone)
+    const emCheia = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
     function telaCheia() {
-        const t = $('tela'); if (!t) return;
-        if (document.fullscreenElement || document.webkitFullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
-        if (t.classList.contains('cheia')) { t.classList.remove('cheia'); return; }
-        const pedir = t.requestFullscreen || t.webkitRequestFullscreen;
-        if (pedir) Promise.resolve(pedir.call(t)).then(() => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }).catch(() => t.classList.add('cheia'));
-        else t.classList.add('cheia');
+        const a = $('assistir'); if (!a) return;
+        if (emCheia()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+        if (a.classList.contains('cheia')) { sairCheia(); return; }
+        const pedir = a.requestFullscreen || a.webkitRequestFullscreen;
+        const falso = () => {
+            a.classList.add('cheia');
+            if (innerHeight > innerWidth) a.classList.add('girada'); else a.classList.add('entra');
+            setTimeout(() => a.classList.remove('entra'), 400); acordarCtl(); setTimeout(moverMarca, 500);
+        };
+        falsoCheia = falso;
+        if (!pedir) { falso(); return; }
+        Promise.resolve(pedir.call(a, { navigationUI: 'hide' })).then(() => {
+            a.classList.add('cheia', 'entra'); setTimeout(() => a.classList.remove('entra'), 400);
+            const ori = screen.orientation;
+            // não deixou deitar a tela (e está em pé): sai da tela cheia do navegador e gira a própria página
+            const girar = () => { if (innerHeight > innerWidth) { a.dataset.falso = '1'; (document.exitFullscreen || document.webkitExitFullscreen).call(document); } };
+            if (ori && ori.lock) ori.lock('landscape').catch(girar); else girar();
+            acordarCtl(); setTimeout(moverMarca, 600);
+        }).catch(falso);
     }
+    function sairCheia() {
+        const a = $('assistir'); if (a) a.classList.remove('cheia', 'girada', 'entra');
+        try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch (e) {}
+        setTimeout(moverMarca, 400);
+    }
+    let falsoCheia = null;
+    ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => {
+        if (emCheia()) return;
+        const a = $('assistir'); sairCheia();
+        if (a && a.dataset.falso) { delete a.dataset.falso; if (falsoCheia) falsoCheia(); }
+    }));
+    window.addEventListener('resize', () => { clearTimeout(window.__rm); window.__rm = setTimeout(moverMarca, 300); });
     // marca d'água com quem está assistindo: quem gravar a tela grava o próprio nome junto
     let marcaT = null;
     function moverMarca() {
@@ -550,7 +618,9 @@
         const m = $('marca'); if (!m) return;
         const quem = (NOME || 'Convidado') + ' · ' + ((USER && USER.email) || '');
         m.textContent = quem + ' · ' + new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-        m.style.left = (5 + Math.random() * 55) + '%'; m.style.top = (6 + Math.random() * 80) + '%';
+        const v = m.parentElement, W = v.clientWidth, H = v.clientHeight, w = Math.min(m.offsetWidth, W * .96), h = m.offsetHeight;
+        m.style.left = Math.round(W * .02 + Math.random() * Math.max(0, W * .96 - w)) + 'px';
+        m.style.top = Math.round(H * .12 + Math.random() * Math.max(0, H * .7 - h)) + 'px';
         marcaT = setTimeout(moverMarca, 20000);
     }
     let sessaoChat = null;
@@ -660,8 +730,8 @@
         $('cfg-emo').addEventListener('click', e => { const b = e.target.closest('[data-ce-del]'); if (b && confirm('Apagar este emoji? Quem já desbloqueou perde.')) ref.update({ ['lista.' + b.dataset.ceDel]: firebase.firestore.FieldValue.delete() }).catch(() => alert('Não foi possível apagar.')); });
     }
     function sair() {
-        document.body.classList.remove('assistindo', 'sem-chat'); const tc = $('tela'); if (tc) tc.classList.remove('cheia');
-        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        document.body.classList.remove('assistindo');
+        if (emCheia()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); sairCheia();
         if (unsubChat) unsubChat(); unsubChat = null; sessaoChat = null; telaAtual = '';
         history.replaceState(null, '', location.pathname); $('voltar').textContent = '← Hub'; $('voltar').onclick = null; lista();
     }
