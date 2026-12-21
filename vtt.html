@@ -965,8 +965,7 @@
             const reg = await idbGet('cache', meta.hash).catch(() => null);
             if (reg && reg.camp === CODIGO) blob = reg.blob;
         }
-        // Mestre em outro aparelho (tablet): o arquivo está no PC onde ele subiu; pede para lá
-        if (!blob && EH_MESTRE && CAMERA) throw Object.assign(new Error('falta'), { falta: true });
+        // não está aqui (câmera no celular, tablet): pede para o PC onde o Mestre subiu, como um jogador faz
         if (!blob) blob = await pedirArquivo(meta);
         MEM.set(meta.hash, blob);
         return blob;
@@ -1035,7 +1034,7 @@
     function enviarDC(o) { try { P2P.dc.send(JSON.stringify(o)); } catch (e) {} }
     // aparelho atual (o Mestre pode estar no PC e no tablet ao mesmo tempo, com a mesma conta)
     const DEV = (() => { try { let d = localStorage.getItem('vtt_dev'); if (!d) { d = rid(); localStorage.setItem('vtt_dev', d); } return d; } catch (e) { return rid(); } })();
-    const meuP2P = () => EH_MESTRE ? USER.uid + '~' + DEV : USER.uid;
+    const meuP2P = () => EH_MESTRE ? USER.uid + '~' + DEV + (CAMERA ? 'c' : '') : USER.uid;
     function fecharP2P() {
         try { P2P.unsub && P2P.unsub(); } catch (e) {}
         try { P2P.dc && P2P.dc.close(); } catch (e) {}
@@ -4480,7 +4479,7 @@
     let ultimoEnvio = '', envioT = 0, ALVO_CAM = null, animandoCam = false;
     function estadoCamera() {
         const cw = cv.clientWidth, ch = cv.clientHeight;
-        return { tipo: 'cam', cena: CENA_ID, cx: (cw / 2 - cam.ox) / cam.z, cy: (ch / 2 - cam.oy) / cam.z, vw: cw / cam.z, vh: ch / cam.z };
+        return { tipo: 'cam', ts: Date.now(), cena: CENA_ID, cx: (cw / 2 - cam.ox) / cam.z, cy: (ch / 2 - cam.oy) / cam.z, vw: cw / cam.z, vh: ch / cam.z };
     }
     // a câmera dos jogadores fica na cena DELES: o Mestre só a move enquanto está nessa cena.
     // Saiu dela? A câmera fica parada no último ponto. Voltou? Ele volta exatamente nesse ângulo.
@@ -4489,7 +4488,7 @@
     let CAM_REMOTA = 0, camRemT = 0, camRemPend = null, camRemTimer = null;
     const naCenaDosJogadores = () => !VTT.cenaAtiva || CENA_ID === VTT.cenaAtiva;
     function enviarCamera(forcar) {
-        if (!EH_MESTRE || TRAVADA || !CENA_ID || CAMERA || !naCenaDosJogadores()) return;
+        if (!EH_MESTRE || TRAVADA || !CENA_ID || CAMERA || document.hidden || !naCenaDosJogadores()) return;
         const e = estadoCamera(), ch = [e.cena, Math.round(e.cx), Math.round(e.cy), Math.round(e.vw), Math.round(e.vh)].join(',');
         if (!forcar && ch === ultimoEnvio) return;
         const agora = performance.now();
@@ -4536,9 +4535,11 @@
         setTimeout(() => enviarCamera(true), 1500);
     };
     // lado da janela da câmera
-    let CAM_DOC = null, BC_VISTO = 0;
+    let CAM_DOC = null, CAM_TS = 0;
     function aplicarAlvoCam(d, pular) {
         if (!d || d.cena !== CENA_ID) return;
+        if (!pular && num(d.ts) && num(d.ts) < CAM_TS) return;      // chegou atrasado (o mais novo já está aplicado)
+        CAM_TS = Math.max(CAM_TS, num(d.ts));
         const c = cenaAtual(); if (c) { const { W, H } = dimCena(c); chaveEnq = CENA_ID + ':' + W + 'x' + H; }
         ALVO_CAM = d;
         if (pular) { const a = camAlvo(); cam.z = a.z; cam.ox = a.ox; cam.oy = a.oy; redesenhar(); }
@@ -4557,14 +4558,14 @@
     function ouvirCameraRemota() {
         rCam().doc('estado').onSnapshot(s => {
             CAM_DOC = s.exists ? s.data() : null;
-            if (!CAM_DOC || Date.now() - BC_VISTO < 3000) return;
+            if (!CAM_DOC) return;
             const primeira = !ALVO_CAM;
             if (CAM_DOC.cena === CENA_ID) aplicarAlvoCam({ ...CAM_DOC, suave: true }, primeira);
             else if (primeira && CAM_DOC.por && CAM_DOC.por[CENA_ID]) aplicarAlvoCam({ ...CAM_DOC.por[CENA_ID], cena: CENA_ID }, true);
         }, e => console.warn('câmera', e));
         // avisa o computador do Mestre que há uma câmera aberta em outro aparelho (só se não for uma janela no mesmo PC)
-        const presenca = () => { if (Date.now() - BC_VISTO > 60000 && !document.hidden) rCam().doc('presenca').set({ ts: Date.now() }).catch(() => {}); };
-        setTimeout(presenca, 3000); setInterval(presenca, 60000);
+        const presenca = () => { if (!document.hidden) rCam().doc('presenca').set({ ts: Date.now() }).catch(() => {}); };
+        presenca(); setInterval(presenca, 30000);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) presenca(); });
     }
     function camAlvo() {
@@ -4591,11 +4592,10 @@
     if (CANAL) CANAL.onmessage = e => {
         const d = e.data || {};
         if (CAMERA && d.tipo === 'cam') {
-            BC_VISTO = Date.now();
             if (!VTT.cenaAtiva && d.cena && d.cena !== CENA_ID && CENAS.has(d.cena)) verCena(d.cena);   // sem cena dos jogadores definida: segue a sua
             aplicarAlvoCam(d);
         }
-        if (!CAMERA && EH_MESTRE && d.tipo === 'ola') { ultimoEnvio = ''; enviarCamera(true); }
+        if (!CAMERA && EH_MESTRE && d.tipo === 'ola' && !document.hidden) { ultimoEnvio = ''; enviarCamera(true); }
         if (CAMERA && d.tipo === 'mex') { REM.set('bc', d.mex); indexarRem(); }
     };
     function iniciarModoCamera() {
@@ -5606,7 +5606,9 @@
         }, e => { console.warn(e); toast('Sem permissão para as cenas. Confira as regras do Firestore.', 6000); });
         if (!CAMERA) {
             ouvirP2P(); limparRelayAntigo();
-            rCam().doc('presenca').onSnapshot(s => { const t = s.exists ? num(s.data().ts) : 0; if (t > CAM_REMOTA) { CAM_REMOTA = t; ultimoEnvio = ''; enviarCamera(true); } }, () => {});
+            // câmera aberta em outro aparelho: ela avisa a cada 30 s; a cada aviso o PC reenvia onde está (conta pelo relógio daqui)
+            let presUlt = null;
+            rCam().doc('presenca').onSnapshot(s => { const t = s.exists ? num(s.data().ts) : 0; if (t && t !== presUlt) { const novo = presUlt !== null || Date.now() - t < 120000; presUlt = t; if (novo) { CAM_REMOTA = Date.now(); ultimoEnvio = ''; enviarCamera(true); } } }, () => {});
         } else ouvirCameraRemota();
     }
 
