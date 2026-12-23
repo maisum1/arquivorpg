@@ -4811,12 +4811,12 @@ let filtroSubAtualAtaques = 'Todos';
     window.ritToggleV = ritToggleV;
 
     const RIT_AJUDA = `<details class="rit-ajuda"><summary>ℹ️ Regras rápidas</summary><div>
-        <p><b>Teste:</b> 1d20 + Esoterismo + encantamento contra <b>DT 20</b>, só até a primeira vez que dá certo.</p>
-        <p><b>Encantamento:</b> cada parte feita certo <b>+2</b>, não feita ou errada <b>−2</b>. Ritual: fala, símbolos, componentes e passo a passo. Conjuração Direta: fala e gesto. Sem encantamento (Pura): Desvantagem.</p>
-        <p><b>Esoterismo:</b> uma informação por grau, de um amplificador à escolha.</p>
-        <table><tr><th>Complexidade</th><th>Etapas</th><th>Aprender</th><th>Depois de falhar</th><th>Execução</th></tr>${Object.keys(COMPLEXIDADES).map(k => `<tr><td>${COMPLEXIDADES[k].nome}</td><td>${COMPLEXIDADES[k].etapas}</td><td>${COMPLEXIDADES[k].base}</td><td>${COMPLEXIDADES[k].falha}</td><td>${COMPLEXIDADES[k].exec}</td></tr>`).join('')}</table>
-        <p><b>Falhou:</b> o custo foi pago. <b>Forçar:</b> paga e rola de novo na hora; falhou de novo, Paradoxo. Falha crítica não se força. Sem forçar (ou depois do Paradoxo), só tenta de novo depois de estudar o tempo de "depois de falhar".</p>
-        <p><b>Verdadeiro:</b> Estudo Profundo, 1d4 de Lucidez Máxima por nível de Complexidade. <b>Pura dominada:</b> Ação Livre.</p>
+        <p><b>Teste</b> (só até dar certo a 1ª vez): 1d20 + Esoterismo + <b>SAG</b> (Ritual) ou <b>VON</b> (Direta) + encantamento, contra <b>DT 20</b>.</p>
+        <p><b>Encantamento:</b> cada parte certa <b>+2</b> · errada ou não feita <b>−2</b> · nenhuma: Desvantagem.</p>
+        <p><b>Custo:</b> paga toda vez que rola. Faltou Fôlego? O resto sai em PV.</p>
+        <p><b>Falhou:</b> nada acontece. <b>Forçar:</b> paga de novo e rola de novo; acontece de qualquer jeito (passou = certo, falhou = Paradoxo).</p>
+        <p><b>1 natural:</b> Paradoxo e custo em dobro, sem forçar. <b>20 natural:</b> sai da melhor forma possível.</p>
+        <p><b>Execução:</b> I 1 rodada · II 1 min · III 10 min · IV 1 h · V uma noite. Direta e Pura dominada: na hora.</p>
     </div></details>`;
 
     function carregarRituais() { 
@@ -8882,7 +8882,8 @@ let filtroSubAtualAtaques = 'Todos';
         const b = window.ritBaseConjuracao(), amps = RIT_AMPS[modk] || RIT_AMPS.ritual, a = r.amplificadores || {};
         let enc = 0, marc = 0;
         amps.forEach(([k]) => { const x = a[k]; if (x === 'certo') { enc += 2; marc++; } else if (x === 'nao' || x === 'errado') { enc -= 2; marc++; } });
-        return { amps, a, base: b.sag + b.co, tot: b.sag + b.co + enc, semEnc: marc === 0 };
+        const at = modk === 'conjuracao' ? b.von : b.sag;   // Direta: VON (Atributo Variável); Ritual: SAG
+        return { amps, a, base: at + b.co, tot: at + b.co + enc, semEnc: marc === 0, atr: modk === 'conjuracao' ? 'VON' : 'SAG' };
     }
     // negrito: **texto** vira <b>texto</b> na visualização
     const ritFmt = t => ritEsc(t).replace(/\*\*([\s\S]+?)\*\*/g, '<b>$1</b>');
@@ -8966,10 +8967,10 @@ let filtroSubAtualAtaques = 'Todos';
                 }).join('');
                 enc = kv('Tempo para aprender', E(v.tempoAprendizado))
                     + `<div class="d-enc">${chips}<span class="d-enc-sep"></span><button type="button" class="d-amp d-res" onclick="event.stopPropagation(); window.ritDominou('${id}')" title="Passou no teste: a anomalia fica dominada">Dominou</button><button type="button" class="d-amp d-res" onclick="event.stopPropagation(); window.ritFalhou('${id}')" title="Falhou (e não vai forçar, ou deu Paradoxo): espera o tempo para tentar de novo">Falhou</button></div>`
-                    + `<div class="d-teste">Teste de Esoterismo <b>${ritSinal(t.tot)}</b>${t.semEnc ? ' com <b>Desvantagem</b>' : ''} contra DT 20</div>`;
+                    + `<div class="d-teste">Teste de Esoterismo (${t.atr}) <b>${ritSinal(t.tot)}</b>${t.semEnc ? ' com <b>Desvantagem</b>' : ''} contra DT 20</div>`;
             }
         }
-        const pura = (!npc && v.aprendido && !v.puraDominada && !esp && !pend) ? `<div class="d-teste">Pura: Teste de Esoterismo <b>${ritSinal(t.base)}</b> com <b>Desvantagem</b> contra DT 20</div>` : '';
+        const pura = (!npc && v.aprendido && !v.puraDominada && !esp && !pend) ? `<div class="d-teste">Pura: Teste de Esoterismo (${t.atr}) <b>${ritSinal(t.base)}</b> com <b>Desvantagem</b> contra DT 20</div>` : '';
         const desc = [v.descricao, v.efeito].filter(x => x && String(x).trim()).join('\n\n');
         const falhou = pend && !esp && v.aguardando;
         let corpo = (v.simbolo ? `<img src="${v.simbolo}" alt="">` : '')
@@ -11626,10 +11627,12 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
 
         <div class="gaveta-sec" data-sec="anomalias">
             <h4>Teste de transmutação</h4>
-            <p><b>Teste de Esoterismo + encantamento contra DT 20</b>, só até a primeira vez que dá certo. Depois a anomalia está <b>dominada</b>: paga o custo e funciona, sem rolar. Todo uso paga Fôlego e Lucidez, dê certo ou não.</p>
+            <p><b>1d20 + Esoterismo + atributo + encantamento, contra DT 20</b>, só até a primeira vez que dá certo. Depois a anomalia está <b>dominada</b>: paga o custo e funciona, sem rolar. O custo é pago toda vez que se rola, dê certo ou não.</p>
             <dl>
-                <dt>Encantamento (obrigatório)</dt><dd>A fala somada às estruturas que a forma exige. Cada parte (amplificador) feita certo dá <b>+2</b>; não feita ou feita errado, <b>−2</b>. Ritual: fala, símbolos, componentes e passo a passo. Conjuração Direta: fala e gesto, sempre Ação Padrão.</dd>
-                <dt>Esoterismo na preparação</dt><dd>Cada grau dá direito a pedir ao Mestre uma informação sobre um amplificador à escolha (uma por amplificador; ele conta tudo daquele amplificador). O que você descobre fica no seu caderno.</dd>
+                <dt>Atributo</dt><dd>Ritual: <b>SAG</b> (entendimento). Conjuração Direta: <b>VON</b> (nasce de você).</dd>
+                <dt>Encantamento (obrigatório)</dt><dd>Cada parte (amplificador) feita certo dá <b>+2</b>; não feita ou feita errado, <b>−2</b>; nenhuma, Desvantagem. Ritual: fala, símbolos, componentes e passo a passo. Conjuração Direta: fala e gesto, sempre Ação Padrão.</dd>
+                <dt>Esoterismo na preparação</dt><dd>Cada grau = uma informação sobre um amplificador à escolha (uma por amplificador). Os graus que sobram (V no Ritual; III a V na Direta) podem render uma dica de Passo Secreto, a critério do Mestre.</dd>
+                <dt>Queimar a Carne</dt><dd>Sem Fôlego suficiente para uma Distorção ou Anomalia, o que falta sai em PV, 1 por 1.</dd>
             </dl>
             <table><tr><th>Complexidade</th><th>Etapas</th><th>Aprender</th><th>Depois de falhar</th><th>Execução</th></tr>
                 <tr><td>I — Simples</td><td>1</td><td>3 dias</td><td>2 dias</td><td>1 rodada</td></tr>
@@ -11639,16 +11642,19 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
                 <tr><td>V — Excepcional</td><td>5</td><td>1 ano</td><td>6 meses</td><td>Uma noite inteira</td></tr></table>
             <h4>Falhar, forçar e o Paradoxo</h4>
             <ul>
-                <li><b>Falhou:</b> o custo foi pago e a energia se dissipou.</li>
-                <li><b>Forçar:</b> na hora, pagando o custo de novo e rolando outra vez. Falha crítica (1 natural) não se força.</li>
-                <li><b>Forçou e falhou: Paradoxo.</b> Paga mais uma vez e o efeito sai fora de controle (invertido, desviado ou pior).</li>
+                <li><b>Falhou:</b> o custo foi pago e a energia se dissipou. Pode forçar.</li>
+                <li><b>Forçar:</b> paga de novo e rola de novo; acontece de qualquer jeito: passou, sai certo; falhou, <b>Paradoxo</b> (sai fora de controle: invertido, desviado ou pior). Esoterismo 0 não força.</li>
+                <li><b>1 natural:</b> Paradoxo e custo em dobro (dobro de PF, Lucidez rolada duas vezes). Na primeira rolagem, não se força.</li>
+                <li><b>20 natural:</b> sai da melhor forma possível (efeito no máximo, ou uma dica de Passo Secreto), a critério do Mestre.</li>
                 <li>Sem forçar, ou depois de um Paradoxo, só tenta de novo depois do tempo de <b>Depois de falhar</b>.</li>
             </ul>
-            <h4>Graus de um ritual</h4>
+            <h4>Graus e a forma Verdadeira</h4>
             <dl>
-                <dt>Incompleto · Comum · Verdadeiro</dt><dd>Sabe pedaços (versão mais fraca ou alterada) · replica como aprendeu · entende cada símbolo e etapa e sabe modificar.</dd>
-                <dt>Estudo Profundo (Inatividade)</dt><dd>Anomalia dominada + uma fonte: perde 1d4 de Lucidez Máxima por nível de Complexidade e ela fica Verdadeira.</dd>
+                <dt>Incompleto · Comum · Verdadeiro</dt><dd>Sabe pedaços (versão mais fraca) · replica como aprendeu · conhece a forma original e sabe modificar.</dd>
+                <dt>Passos Secretos</dt><dd>O que se perdeu da forma original. Cada Passo encontrado aprimora um pouco; todos = Verdadeiro. Acha-se experimentando (errou = amplificador errado, −2), pelo Esoterismo, num 20 natural, pela história ou pelo Estudo Profundo.</dd>
+                <dt>Estudo Profundo (Inatividade)</dt><dd>Anomalia dominada + uma fonte: 1d4 de Lucidez Máxima por Passo revelado.</dd>
                 <dt>Transmutação Pura</dt><dd>Exige Verdadeiro. Sem encantamento: teste com Desvantagem; falhar é Paradoxo direto. Depois do primeiro sucesso, sai como Ação Livre (paga o custo inteiro a cada uso).</dd>
+                <dt>Conjuração Direta</dt><dd>Só nasce da Persona, pelo Chamado. A primeira manifestação pode sair desproporcional; no descanso seguinte, ela se acomoda.</dd>
             </dl>
             <h4>Resistindo a uma anomalia</h4>
             <p>Reflexos (físico e energia), Fortitude (invasão ao corpo) ou Resiliência (mente) contra a <b>DT das Anomalias = 10 + SAG + Esoterismo</b> (+2 para o Transmutador).</p>
