@@ -3296,6 +3296,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
 
     function checarChamado(d) {
         chamadoDados = d; window.__fichaDados = d;
+        try { window.__aplicarExpMestre && setTimeout(window.__aplicarExpMestre, 0); } catch (e) {}
         renderTrilhaChamados(d);
         try { window.renderVoltarChamados && window.renderVoltarChamados(); } catch (e) {}
         try { window.renderVampiro && window.renderVampiro(d); } catch (e) {}
@@ -12948,7 +12949,7 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
         const st = document.createElement('style'); st.textContent = window.ExpReg.CSS; document.head.appendChild(st); } return p; }
     function render() {
         const el = document.getElementById('med-ficha'); if (!el) return;
-        if (!ehMestreAqui()) { el.innerHTML = ''; pop().classList.remove('on'); return; }
+        if (!ehMestreAqui() || !carregado) { el.innerHTML = ''; pop().classList.remove('on'); return; }
         const i = info(ultimo);
         el.innerHTML = `<button type="button" class="med-abrir${i.pronto ? ' pronto' : ''}" title="Medidor real de EXP (só você, Mestre, vê)" onclick="window.abrirMedFicha(this)">◆ ${fmt(i.ex)}${i.pronto ? ` ⬆${i.marco}%` : ''}</button>`;
         const p = pop(); if (p.classList.contains('on')) preencher(p, i);
@@ -13000,7 +13001,8 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
         else if (a === 'revelar') salvar(window.ExpReg.comRegistro(ultimo, i.ex, i.ex, 'revelar', i.marco + '%', { nex: i.marco + '%' }));
     }
     document.addEventListener('click', ev => { const p = document.getElementById('med-ficha-pop'); if (p && p.classList.contains('on') && !p.contains(ev.target) && !ev.target.closest('.med-abrir')) p.classList.remove('on'); });
-    window.renderMedFicha = function (d) { ultimo = d || {}; render(); };
+    let carregado = false;
+    window.renderMedFicha = function (d) { ultimo = d || {}; carregado = !!d; render(); };
     let papelAntes = null; setInterval(() => { const m = ehMestreAqui(); if (m !== papelAntes) { papelAntes = m; render(); } }, 1500);
 })();
 </script>
@@ -13381,12 +13383,14 @@ if (window.__visaoJogadorFicha) {   // aviso no topo, para quem não é o criado
     function revelado() { try { return !!(isRevelado || globalRevelado); } catch (e) { return false; } }
     function aplicar() {
         var real = document.getElementById('content-exposicao-real'), fake = document.getElementById('content-exposicao-fake'); if (!real || !fake) return;
+        if (!window.__fichaDados) return;   // ainda carregando: não sabe se está revelado
         if (revelado()) { real.classList.remove('so-mestre'); return; }
         if (mestreVeEscondido()) {
             real.style.display = 'flex'; fake.style.display = 'none'; real.classList.add('so-mestre');
             real.title = 'Só você (Mestre) vê isto: para o jogador aparece "ACESSO NEGADO"';
         } else if (real.classList.contains('so-mestre')) { real.classList.remove('so-mestre'); real.removeAttribute('title'); real.style.display = 'none'; fake.style.display = 'flex'; }
     }
+    window.__aplicarExpMestre = aplicar;
     var orig = window.aplicarSegredosUI;
     if (typeof orig === 'function') window.aplicarSegredosUI = function () { var r = orig.apply(this, arguments); try { aplicar(); } catch (e) {} return r; };
     try { firebase.auth().onAuthStateChanged(function () { setTimeout(aplicar, 0); }); } catch (e) {}
