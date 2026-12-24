@@ -136,8 +136,13 @@ body.tema-escuro #btn-toggle-iniciativa {
         body.tema-escuro .sigilo-container { filter: grayscale(100%) invert(1) brightness(0.8) opacity(0.8); mix-blend-mode: screen; }
         .sigilo-container::before { content: ""; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 110%; height: 110%; background-image: url('https://pngimg.com/uploads/pentagram/pentagram_PNG22.png'); background-size: contain; background-repeat: no-repeat; background-position: center; opacity: 0.4; z-index: -1; pointer-events: none; transition: all 1s ease; }
 
-        .sigilo-container.brilho-sangue { filter: grayscale(0) drop-shadow(0 0 15px rgba(255, 0, 0, 0.8)) !important; mix-blend-mode: normal !important; }
-        .sigilo-container.brilho-sangue::before { filter: sepia(1) hue-rotate(-50deg) saturate(20) brightness(1.2) drop-shadow(0 0 20px #ff0000) drop-shadow(0 0 40px #ff0000) !important; opacity: 1 !important; animation: pulsar-sangue 1.5s infinite alternate !important; }
+        /* Apoteose (100%): o drop-shadow empilhado no PNG virava um quadrado no iPhone; agora o brilho é um círculo de luz que pulsa */
+        .sigilo-container.brilho-sangue { filter: grayscale(0) !important; mix-blend-mode: normal !important; isolation: isolate; }
+        .sigilo-container.brilho-sangue::before { filter: sepia(1) hue-rotate(-50deg) saturate(8) brightness(1.15) !important; opacity: 1 !important; animation: pulsar-sangue 1.6s ease-in-out infinite alternate !important; }
+        .sigilo-container.brilho-sangue::after { content: ""; position: absolute; left: 50%; top: 50%; width: 118%; height: 118%; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; z-index: -2;
+            background: radial-gradient(circle closest-side, rgba(255, 20, 20, .55) 0%, rgba(220, 0, 0, .32) 45%, rgba(180, 0, 0, .12) 75%, rgba(150, 0, 0, 0) 100%); animation: pulsar-halo 1.6s ease-in-out infinite alternate; }
+        @keyframes pulsar-sangue { from { opacity: .82; } to { opacity: 1; } }
+        @keyframes pulsar-halo { from { opacity: .55; transform: translate(-50%, -50%) scale(.94); } to { opacity: 1; transform: translate(-50%, -50%) scale(1.04); } }
         
         .sigilo-container.brilho-restricao { filter: grayscale(0) drop-shadow(0 0 15px rgba(255, 255, 255, 0.9)) !important; mix-blend-mode: normal !important; }
         body:not(.tema-escuro):not(.tema-hexatombe) .sigilo-container.brilho-restricao { filter: grayscale(100%) drop-shadow(0 0 25px rgba(0, 0, 0, 1)) drop-shadow(0 0 15px rgba(0, 0, 0, 0.9)) brightness(0.4) !important; }
@@ -3235,7 +3240,38 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
             return `<span class="ch-marca ch-${s}" title="EXP ${l}% — ${c.t}" ${(s === 'adiado' && dono && (isChamado || globalChamado)) ? `onclick="abrirChamado(${l}, true)" style="cursor:pointer"` : ''}>${c.g}</span>`;
         }).join('');
     }
-    window.rerenderTrilhaChamados = () => { try { renderTrilhaChamados(chamadoDados || {}); } catch (e) {} };
+    window.rerenderTrilhaChamados = () => { try { renderTrilhaChamados(chamadoDados || {}); } catch (e) {} try { window.renderVoltarChamados && window.renderVoltarChamados(); } catch (e) {} };
+    // ---- Mestre: voltar a Exposição e os Chamados (para testar uma ficha e devolver como estava) ----
+    // Apaga o registro dos Chamados acima do ponto escolhido e faz eles poderem acontecer de novo.
+    // Não mexe em Lucidez Máxima nem nos ganhos: o que foi marcado à mão continua na ficha.
+    window.renderVoltarChamados = function () {
+        const wrap = document.getElementById('cfg-chamados-wrap'), el = document.getElementById('cfg-chamados'); if (!el) return;
+        const mestre = typeof ehMestreFicha === 'function' && ehMestreFicha();
+        if (wrap) wrap.style.display = mestre ? '' : 'none'; if (!mestre) return;
+        const d = chamadoDados || {}, nex = parseInt(d.nex) || 0, mapa = d.chamados || {};
+        const opcoes = [0].concat(NIVEIS_EXP).filter(l => l < nex);
+        const reg = Object.keys(mapa).map(Number).sort((a, b) => a - b);
+        el.innerHTML = `<div class="rit-dica" style="margin:0 0 6px">Agora: <b>${nex}%</b> · último Chamado: <b>${d.chamadoUltimo === undefined ? '—' : parseInt(d.chamadoUltimo) + '%'}</b>${reg.length ? ' · registrados: ' + reg.map(l => (CHAMADO_STATUS[mapa[l]] || {}).g + l).join(' ') : ''}</div>`
+            + (opcoes.length ? `<div class="lf-l"><span>Voltar a Exposição para</span><select id="cfg-voltar-nivel">${opcoes.slice().reverse().map(l => `<option value="${l}">${l}%</option>`).join('')}</select></div>
+               <div style="display:flex;gap:6px;margin-top:6px"><button type="button" class="cfg-btn" style="flex:1" onclick="window.voltarChamados(${opcoes[opcoes.length - 1]})">↶ Só o último (${opcoes[opcoes.length - 1]}%)</button><button type="button" class="cfg-btn" style="flex:1" onclick="window.voltarChamados(parseInt(document.getElementById('cfg-voltar-nivel').value))">↶ Voltar</button></div>`
+               : '<div class="rit-dica">Nada para voltar.</div>')
+            + '<div class="rit-dica" style="margin-top:6px">Apaga os Chamados acima do ponto e eles voltam a acontecer quando a Exposição subir de novo. Lucidez Máxima e ganhos marcados à mão ficam como estão.</div>';
+    };
+    window.voltarChamados = async function (alvo) {
+        if (!(typeof ehMestreFicha === 'function' && ehMestreFicha())) return;
+        const d = chamadoDados || {}, nex = parseInt(d.nex) || 0; alvo = Math.max(0, parseInt(alvo) || 0);
+        if (alvo >= nex) return;
+        const apagar = Object.keys(d.chamados || {}).map(Number).filter(l => l > alvo);
+        if (!confirm(`Voltar a Exposição de ${nex}% para ${alvo}%?\n\n${apagar.length ? 'Apaga o registro destes Chamados: ' + apagar.map(l => l + '%').join(', ') + '.' : 'Nenhum Chamado registrado acima de ' + alvo + '%.'}\nEles podem acontecer de novo depois.`)) return;
+        const del = firebase.firestore.FieldValue.delete(), up = { nex: alvo + '%', chamadoUltimo: alvo };
+        apagar.forEach(l => { up['chamados.' + l] = del; });
+        window.__chUltLocal = 0;
+        try {
+            await db.collection('fichas').doc(atual).update(up);
+            const sel = document.getElementById('nex-personagem'); if (sel) { sel.value = alvo + '%'; sel.dispatchEvent(new Event('change')); }
+            if (typeof toast === 'function') toast(`Exposição em ${alvo}%. Chamados acima apagados.`);
+        } catch (e) { console.error(e); alert('Não salvou.'); }
+    };
     window.marcarChamadoPassado = function(nivel, ev) {
         if (ev) ev.stopPropagation();
         document.getElementById('menu-chamado-passado')?.remove();
@@ -3259,6 +3295,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
     function checarChamado(d) {
         chamadoDados = d;
         renderTrilhaChamados(d);
+        try { window.renderVoltarChamados && window.renderVoltarChamados(); } catch (e) {}
         try { window.renderVampiro && window.renderVampiro(d); } catch (e) {}
         try { window.renderMedFicha && window.renderMedFicha(d); } catch (e) {}
         if (isVampiro) { try { window.vampTranscender && window.vampTranscender(d); } catch (e) {} return; }   // o vampiro não escolhe: sempre transcende
@@ -8274,6 +8311,11 @@ let filtroSubAtualAtaques = 'Todos';
                 <button type="button" class="cfg-btn" style="width:100%" onclick="toggleElem('modal-config'); abrirLivro(event)">Consultar livro do sistema</button>
             </div>
 
+            <details class="cfg-details" id="cfg-chamados-wrap" style="display:none">
+                <summary>VOLTAR OS CHAMADOS (MESTRE)</summary>
+                <div class="cfg-details-body"><div id="cfg-chamados" class="lacres-ficha"></div></div>
+            </details>
+
             <details class="cfg-details" id="cfg-lacres-wrap" style="display:none">
                 <summary>REVELAÇÕES DESTA FICHA (MESTRE)</summary>
                 <div class="cfg-details-body"><div id="lacres-ficha" class="lacres-ficha"></div></div>
@@ -8289,7 +8331,7 @@ let filtroSubAtualAtaques = 'Todos';
                     </div>
                 </div>
             </details>
-        `;    setTimeout(() => { if (window.aplicarClassesLacre) window.aplicarClassesLacre(); }, 0);   // painel de Revelações da ficha
+        `;    setTimeout(() => { if (window.aplicarClassesLacre) window.aplicarClassesLacre(); if (window.renderVoltarChamados) window.renderVoltarChamados(); }, 0);   // painéis do Mestre no ⚙️
     }
 
     window.syncBotaoSobrevConfig = function() {
