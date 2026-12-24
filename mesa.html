@@ -1838,16 +1838,21 @@
     }
     // Revelações (lacres) por campanha: campanhas/{id}.revelacoes — a ficha esconde do jogador o que estiver lacrado
     // global (configuracoes/globais.lacres) < campanha (campanhas/{id}.revelacoes) < ficha (fichas/{id}.lacres, no ⚙️ da ficha)
-    const LACRES = [['passos', '◆ Passos Secretos'], ['verdadeiro', 'Forma Verdadeira'], ['pura', 'Transmutação Pura'], ['chamado', 'O Chamado'], ['vampiro', 'Vampirismo'], ['hexatombe', 'Hexatombe'], ['apoteose', 'Apoteose (100%)']];
+    const LACRES = [['passos', '◆ Passos Secretos'], ['verdadeiro', 'Forma Verdadeira'], ['pura', 'Transmutação Pura'], ['arquetipos', 'Arquétipos'], ['chamado', 'O Chamado'], ['vampiro', 'Vampirismo'], ['hexatombe', 'Hexatombe'], ['apoteose', 'Apoteose (100%)']];
+    // lacres de ESTADO: só mostram como está; mudam pelo comando secreto na ficha (ou pelos botões de estado acima)
+    const ESTADO_L = { chamado: 'chamado', vampiro: 'vampiro', hexatombe: 'hexatombe', apoteose: 'extremos' };
     function renderRevel() {
         const r = (CAMP && CAMP.revelacoes) || {}, gl = GLOBAIS.lacres || {}, g = $('cfg-revel');
-        if (g) g.innerHTML = LACRES.map(([k, n]) => { const c = typeof r[k] === 'boolean' ? r[k] : undefined, ef = c !== undefined ? c : !!gl[k];
+        const opaco = (k, n, txt) => `<div class="linha" style="justify-content:space-between;opacity:.45" title="Muda só pelo comando secreto na ficha (ou pelo botão de estado no Controle diretor)"><span>${txt.startsWith('ativo') ? '🔓' : '🔒'} ${esc(n)}</span><small>${txt}</small></div>`;
+        if (g) g.innerHTML = LACRES.map(([k, n]) => { if (ESTADO_L[k]) return opaco(k, n, 'em cada ficha · pelo comando'); const c = typeof r[k] === 'boolean' ? r[k] : undefined, ef = c !== undefined ? c : !!gl[k];
             return `<div class="linha" style="justify-content:space-between"><span>${ef ? '🔓' : '🔒'} ${esc(n)}</span><select data-revel="${k}" style="font:12px 'Courier Prime',monospace">
                 <option value="" ${c === undefined ? 'selected' : ''}>Padrão (${gl[k] ? 'aberto' : 'lacrado'})</option>
                 <option value="1" ${c === true ? 'selected' : ''}>Abrir nesta campanha</option>
                 <option value="0" ${c === false ? 'selected' : ''}>Lacrar nesta campanha</option></select></div>`; }).join('');
         const gg = $('cfg-revel-global');
-        if (gg) gg.innerHTML = LACRES.map(([k, n]) => `<button type="button" class="btn mini${gl[k] ? ' ligado' : ''}" data-global-lacre="${k}" style="${gl[k] ? 'background:var(--op-ink);color:var(--bg-paper)' : ''}">${gl[k] ? '🔓' : '🔒'} ${esc(n)}</button>`).join('');
+        if (gg) gg.innerHTML = LACRES.map(([k, n]) => ESTADO_L[k]
+            ? `<button type="button" class="btn mini" disabled style="opacity:.4;cursor:default" title="Muda só pelo comando secreto na ficha${k !== 'vampiro' ? ' ou pelo botão de estado acima' : ''}">${(k !== 'vampiro' && GLOBAIS[ESTADO_L[k]]) ? '🔓' : '🔒'} ${esc(n)}</button>`
+            : `<button type="button" class="btn mini${gl[k] ? ' ligado' : ''}" data-global-lacre="${k}" style="${gl[k] ? 'background:var(--op-ink);color:var(--bg-paper)' : ''}">${gl[k] ? '🔓' : '🔒'} ${esc(n)}</button>`).join('');
     }
     async function alternarRevel(k, v) {
         if (!CAMP || !CAMP.id) { toast('Campanha não encontrada.'); return; }
