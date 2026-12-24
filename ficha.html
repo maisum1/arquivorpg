@@ -3295,7 +3295,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
     };
 
     function checarChamado(d) {
-        chamadoDados = d;
+        chamadoDados = d; window.__fichaDados = d;
         renderTrilhaChamados(d);
         try { window.renderVoltarChamados && window.renderVoltarChamados(); } catch (e) {}
         try { window.renderVampiro && window.renderVampiro(d); } catch (e) {}
@@ -8247,6 +8247,17 @@ let filtroSubAtualAtaques = 'Todos';
     }
 
     // =========================================================================
+    // Cores do portrait (OBS): nome por dentro e brilho (do nome e do contorno do personagem)
+    window.salvarCorPortrait = async function (campo, valor) {
+        const del = firebase.firestore.FieldValue.delete();
+        const up = campo ? { [campo]: valor } : { portraitCorNome: del, portraitCorBrilho: del };
+        try {
+            await db.collection('fichas').doc(atual).update(up);
+            const fd = window.__fichaDados; if (fd) { if (campo) fd[campo] = valor; else { delete fd.portraitCorNome; delete fd.portraitCorBrilho; } }
+            if (!campo) document.querySelectorAll('.cfg-cores-portrait input[type=color]').forEach((el, i) => { el.value = i ? '#ff0000' : '#ffffff'; });
+        } catch (e) { console.error(e); alert('Não salvou.'); }
+    };
+
     // 2. COPIAR LINK OBS (1º Nome por padrão)
     // =========================================================================
     window.copiarLinkOBS = function(usarNomeCompleto) {
@@ -8304,6 +8315,13 @@ let filtroSubAtualAtaques = 'Todos';
                         <button type="button" class="cfg-btn danger" onclick="abrirUpload('Machucado')">Ferido</button>
                         <button type="button" class="cfg-btn accent" onclick="abrirUpload('Enlouquecendo')">Insano</button>
                         <button type="button" class="cfg-btn" onclick="abrirUpload('Morto')">Morto</button>
+                    </div>
+                    <div class="cfg-cores-portrait" style="margin-top:8px;display:grid;gap:6px">
+                        <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;font:700 10px 'Courier Prime',monospace;text-transform:uppercase">Cor do nome
+                            <input type="color" value="${(window.__fichaDados || {}).portraitCorNome || '#ffffff'}" onchange="window.salvarCorPortrait('portraitCorNome', this.value)" style="width:44px;height:26px;padding:0;border:1px solid var(--op-ink);background:transparent;cursor:pointer"></label>
+                        <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;font:700 10px 'Courier Prime',monospace;text-transform:uppercase">Brilho do nome e do personagem
+                            <input type="color" value="${(window.__fichaDados || {}).portraitCorBrilho || '#ff0000'}" onchange="window.salvarCorPortrait('portraitCorBrilho', this.value)" style="width:44px;height:26px;padding:0;border:1px solid var(--op-ink);background:transparent;cursor:pointer"></label>
+                        <button type="button" class="cfg-btn" onclick="window.salvarCorPortrait(null)">↺ Cores padrão</button>
                     </div>
                 </div>
             </details>
