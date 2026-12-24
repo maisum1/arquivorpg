@@ -723,6 +723,10 @@ body.tema-escuro .base-card .btn-open:hover {
                         <button id="btn-global-hexatombe" onclick="toggleGlobal('hexatombe')" class="mestre-btn red" style="border-style: solid;">[ 💀 PROTOCOLO HEXATOMBE ]</button>
                         <button id="btn-global-chamado" onclick="toggleGlobal('chamado')" class="mestre-btn" title="Liga para todas as fichas o aviso &quot;Você sente o chamado&quot; quando a Exposição sobe">[ 🕯️ LIGAR O CHAMADO ]</button>
                     </div>
+                    <div style="margin-top:14px">
+                        <p style="font-size: 11px; color: var(--cor-geral); margin: 0 0 8px; font-family: 'Inter', sans-serif;"><b>REVELAÇÕES · regra padrão</b> — 🔓 aberto em toda campanha que estiver em "Padrão" (cada campanha e cada ficha ainda podem mudar). Os opacos seguem os segredos acima e o comando secreto.</p>
+                        <div id="hub-lacres" style="display: flex; gap: 10px; flex-wrap: wrap;"></div>
+                    </div>
                 </div>
                 
                 <h4 style="font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 900; letter-spacing: 1px; color: var(--cor-geral); text-align: left; margin-bottom: 5px;">MONITOR GERAL</h4>
@@ -1110,6 +1114,23 @@ body.tema-escuro .base-card .btn-open:hover {
         }
 
         async function revogarMestre(email) { if(confirm(`Revogar o acesso de Mestre de ${email}?`)) { await db.collection("mestres").doc(email).update({ ativo: false }); } }
+
+        // Revelações (lacres): regra padrão em configuracoes/globais.lacres — a mesma da Mesa (⚙️ → Controle diretor)
+        const HUB_LACRES = [['passos', '◆ PASSOS SECRETOS'], ['verdadeiro', 'FORMA VERDADEIRA'], ['pura', 'TRANSMUTAÇÃO PURA'], ['arquetipos', 'ARQUÉTIPOS'], ['chamado', 'O CHAMADO', 'chamado'], ['vampiro', 'VAMPIRISMO', 'vampiro'], ['hexatombe', 'HEXATOMBE', 'hexatombe'], ['apoteose', 'APOTEOSE (100%)', 'extremos']];
+        let HUB_GLOBAIS = {};
+        function renderHubLacres() {
+            const el = document.getElementById('hub-lacres'); if (!el) return;
+            const L = HUB_GLOBAIS.lacres || {};
+            el.innerHTML = HUB_LACRES.map(([k, n, est]) => est
+                ? `<button class="mestre-btn" disabled style="opacity:.4; cursor:default" title="Muda só pelo comando secreto na ficha${est !== 'vampiro' ? ' ou pelo segredo global acima' : ''}">[ ${(est !== 'vampiro' && HUB_GLOBAIS[est]) ? '🔓' : '🔒'} ${n} ]</button>`
+                : `<button class="mestre-btn" onclick="toggleLacreGlobal('${k}')" style="${L[k] ? 'background: var(--op-ink); color: var(--bg-paper);' : ''}">[ ${L[k] ? '🔓' : '🔒'} ${n} ]</button>`).join('');
+        }
+        function toggleLacreGlobal(k) {
+            const novo = !((HUB_GLOBAIS.lacres || {})[k]);
+            if (!confirm(`${novo ? 'ABRIR' : 'LACRAR'} "${k}" para todas as campanhas que estão em "Padrão"?`)) return;
+            db.collection("configuracoes").doc("globais").set({ lacres: { [k]: novo } }, { merge: true }).catch(e => { console.error(e); alert('Sem permissão.'); });
+        }
+        try { db.collection("configuracoes").doc("globais").onSnapshot(d => { HUB_GLOBAIS = d.exists ? d.data() : {}; renderHubLacres(); }, () => {}); } catch (e) {}
 
         function toggleGlobal(campo) {
             const docRef = db.collection("configuracoes").doc("globais");
