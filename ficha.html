@@ -8893,7 +8893,7 @@ let filtroSubAtualAtaques = 'Todos';
         await db.collection("fichas").doc(atual).collection((isHexatombe || globalHexatombe) ? "hexa_rituais" : "rituais").doc(id).update(up);
         if (todos && !(window.__ritDocs[id] || {}).aprendido && typeof toast === 'function') toast('Todos os Passos: a anomalia agora é Verdadeira.');
     }
-    window.ritPassoToggle = (id, i) => { const arr = window.ritPassos(window.__ritDocs[id]); if (!arr[i]) return; arr[i].ok = !arr[i].ok; ritSalvarPassos(id, arr); };
+    window.ritPassoToggle = (id, i) => { if (!window.__ritMestre) return; const arr = window.ritPassos(window.__ritDocs[id]); if (!arr[i]) return; arr[i].ok = !arr[i].ok; ritSalvarPassos(id, arr); };
     window.ritPassoNota = (id, i, txt) => { const arr = window.ritPassos(window.__ritDocs[id]); if (!arr[i]) return; arr[i].nota = txt; ritSalvarPassos(id, arr); };
     window.ritPassosQtd = (id, n) => {
         n = Math.max(1, Math.min(9, parseInt(n) || 1));
@@ -8901,6 +8901,14 @@ let filtroSubAtualAtaques = 'Todos';
         while (arr.length < n) arr.push({ ok: false, nota: '' });
         ritSalvarPassos(id, arr);
     };
+
+    // ---- Segredos do Encantamento: o que é cada amplificador (fala, símbolos...). O Mestre vê sempre;
+    //      o jogador só depois de dominar (até lá, descobrir é o minidesafio). Fica em encantamento.{k}.
+    const RIT_SEG = {
+        ritual:     [['fala', 'Fala'], ['simbolos', 'Símbolos'], ['componentes', 'Componentes'], ['passoAPasso', 'Passo a passo']],
+        conjuracao: [['fala', 'Fala'], ['gesto', 'Gesto']]
+    };
+    const ritVeSegredo = (pend) => !!window.__ritMestre || !pend;
 
     // ---- v1.4: teste de Esoterismo (1d20 + SAG + grau + bônus) + encantamento, contra DT 20 ----
     // Cada parte do encantamento: sem marcar (0), errada ou não feita (−2), feita certo (+2).
@@ -8948,6 +8956,7 @@ let filtroSubAtualAtaques = 'Todos';
         const campo = (rot, k, ph, cheio) => `<label class="rit-field${cheio ? ' full' : ''}"><span class="rit-label" style="color:${cor}">${rot}</span><input type="text" class="rit-input" placeholder="${ph}" value="${E(v[k])}" onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','${k}',this.value,${modoArg})"></label>`;
         const marca = (k, on, txt, dica) => `<label class="rit-chip${on ? ' on' : ''}" title="${dica}"><input type="checkbox" ${on ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','${k}',this.checked,'normal')">${txt}</label>`;
         const info = comp ? `${comp.etapas} ${comp.etapas === 1 ? 'etapa' : 'etapas'} · aprender ${comp.base} · execução ${ritExecRef(comp, mod)}` : 'Escolha a Complexidade.';
+        const veSeg = npc || ritVeSegredo(pend && !esp), mestreR = !!window.__ritMestre;
         const badges = (comp ? `<span class="rit-badge" title="${comp.nome}">${v.complexidade}</span>` : '')
             + `<span class="rit-badge" title="${MODALIDADES[mod].nome}">${MODALIDADES[mod].curto}</span>`
             + (ver ? '<span class="rit-badge alerta">Verdadeiro</span>' : '')
@@ -8959,7 +8968,7 @@ let filtroSubAtualAtaques = 'Todos';
     <div class="card-header" onclick="${toggleJs}"><span style="color:${cor};font-weight:900">${E(v.nome) || 'Nova Anomalia'}</span><span class="rit-badges">${badges}</span></div>
     <div class="card-body" id="rit-${id}" style="display:${aberto ? 'block' : 'none'}">
         <div class="rit-layout-top">
-            <div class="rit-symbol-box" onclick="${symbolJs}">${v.simbolo ? `<img src="${v.simbolo}" alt="" style="width:100%;height:100%;object-fit:cover;object-position:${v.sX || 50}% ${v.sY || 50}%;transform:scale(${v.sZ || 1});position:absolute;top:0;left:0;filter:grayscale(100%) contrast(150%);mix-blend-mode:multiply">` : `<span style="text-align:center;font:700 9px 'Inter',sans-serif;color:var(--cor-geral)">REGISTRO<br>(Clique)</span>`}</div>
+            <div class="rit-symbol-box" ${veSeg ? `onclick="${symbolJs}"` : 'title="O símbolo aparece quando a anomalia for dominada"'}>${!veSeg ? `<span style="text-align:center;font:700 9px 'Inter',sans-serif;color:var(--cor-geral)">🔒<br>SÍMBOLO<br>OCULTO</span>` : v.simbolo ? `<img src="${v.simbolo}" alt="" style="width:100%;height:100%;object-fit:cover;object-position:${v.sX || 50}% ${v.sY || 50}%;transform:scale(${v.sZ || 1});position:absolute;top:0;left:0;filter:grayscale(100%) contrast(150%);mix-blend-mode:multiply">` : `<span style="text-align:center;font:700 9px 'Inter',sans-serif;color:var(--cor-geral)">REGISTRO<br>(Clique)</span>`}</div>
             <div class="rit-grid-2">
                 <label class="rit-field full"><span class="rit-label" style="color:${cor}">Nome</span><input type="text" class="rit-input" placeholder="Nome da anomalia..." value="${E(v.nome)}" onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','nome',this.value,${modoArg})"></label>
                 <label class="rit-field"><span class="rit-label" style="color:${cor}">Complexidade</span><select class="rit-input" onclick="event.stopPropagation()" onchange="window.ritMudarComplexidade('${id}',this.value,${modoArg})">${ritOpcoesComplex(v.complexidade)}</select></label>
@@ -8975,13 +8984,28 @@ let filtroSubAtualAtaques = 'Todos';
             ${marca('espontanea', esp, 'Manifestação espontânea', 'Fenômeno sem conhecimento ou execução deliberada')}
         </div>
         ${npc ? '' : (() => {
-            const ps = window.ritPassos(r), achou = ps.filter(x => x.ok).length, mestre = !!window.__ritMestre;
+            const ps = window.ritPassos(r), achou = ps.filter(x => x.ok).length;
+            // Mestre: marca, escolhe quantos e escreve. Jogador: só vê o progresso; o texto aparece quando a forma Verdadeira chega.
+            const marc = (x, i) => mestreR
+                ? `<button type="button" class="rit-passo-m${x.ok ? ' on' : ''}" title="${x.ok ? 'Encontrado (clique para desmarcar)' : 'Marcar como encontrado'}" onclick="event.stopPropagation(); window.ritPassoToggle('${id}',${i})">${x.ok ? '◆' : '◇'}</button>`
+                : `<span class="rit-passo-m${x.ok ? ' on' : ''}" style="display:inline-flex;align-items:center;justify-content:center">${x.ok ? '◆' : '◇'}</span>`;
+            const linha = (x, i) => mestreR
+                ? `<input type="text" class="rit-input" placeholder="Passo ${i + 1}: o que ele aprimora..." value="${E(x.nota)}" onclick="event.stopPropagation()" onchange="window.ritPassoNota('${id}',${i},this.value)">`
+                : (ver ? `<span class="d-passo-nota">${ritFmt(x.nota) || 'Passo ' + (i + 1)}</span>` : `<span class="rit-passo-oculto">Passo ${i + 1}: ${x.ok ? 'encontrado' : 'ainda não encontrado'}</span>`);
             return `<div class="rit-passos" onclick="event.stopPropagation()">
-            <div class="rit-passos-h"><span class="rit-label" style="color:${cor}">Passos Secretos · ${achou}/${ps.length}${ver ? ' · Verdadeiro' : ''}</span>
-                <select class="rit-input" title="Quantos Passos esta anomalia guarda (em geral, um por nível de Complexidade)" onchange="window.ritPassosQtd('${id}',this.value)">${[1,2,3,4,5,6,7,8,9].map(n => `<option value="${n}" ${n === ps.length ? 'selected' : ''}>${n} ${n === 1 ? 'Passo' : 'Passos'}</option>`).join('')}</select></div>
-            ${ps.map((x, i) => `<div class="rit-passo"><button type="button" class="rit-passo-m${x.ok ? ' on' : ''}" title="${x.ok ? 'Encontrado (clique para desmarcar)' : 'Marcar como encontrado'}" onclick="event.stopPropagation(); window.ritPassoToggle('${id}',${i})">${x.ok ? '◆' : '◇'}</button>${(x.ok || mestre) ? `<input type="text" class="rit-input" placeholder="Passo ${i + 1}: o que ele aprimora..." value="${E(x.nota)}" onclick="event.stopPropagation()" onchange="window.ritPassoNota('${id}',${i},this.value)">` : `<span class="rit-passo-oculto">Passo ${i + 1}: ainda não encontrado</span>`}</div>`).join('')}
-            <div class="rit-dica">Cada Passo encontrado aprimora um pouco a anomalia; com todos, ela fica Verdadeira (e a versão Verdadeira passa a ser a editada).</div>
+            <div class="rit-passos-h"><span class="rit-label" style="color:${cor}">Passos Secretos${mestreR ? ` · ${achou}/${ps.length}` : ''}${ver ? ' · Verdadeiro' : ''}</span>
+                ${mestreR ? `<select class="rit-input" title="Quantos Passos esta anomalia guarda (em geral, um por nível de Complexidade)" onchange="window.ritPassosQtd('${id}',this.value)">${[1,2,3,4,5,6,7,8,9].map(n => `<option value="${n}" ${n === ps.length ? 'selected' : ''}>${n} ${n === 1 ? 'Passo' : 'Passos'}</option>`).join('')}</select>` : ''}</div>
+            ${mestreR ? ps.map((x, i) => `<div class="rit-passo">${marc(x, i)}${linha(x, i)}</div>`).join('')
+                : (ver ? ps.map((x, i) => `<div class="rit-passo">${marc(x, i)}${linha(x, i)}</div>`).join('')
+                    : (achou ? `<div class="rit-passo">${ps.filter(x => x.ok).map(x => marc(x)).join('')}</div>` : '<span class="rit-passo-oculto">Nenhum encontrado ainda.</span>'))}
+            <div class="rit-dica">${mestreR ? 'Só você marca e lê os Passos. O jogador vê só os achados (◆), sem saber quantos existem; o texto aparece para ele quando todos forem achados (forma Verdadeira).' : 'O Mestre marca os Passos quando você os encontra. Com todos, a anomalia fica Verdadeira e eles se revelam.'}</div>
         </div>`; })()}
+        ${npc ? '' : (() => {
+            const lista = RIT_SEG[mod] || RIT_SEG.ritual, enc = r.encantamento || {};
+            if (!veSeg) return `<div class="rit-passos"><span class="rit-label" style="color:${cor}">Encantamento</span><div class="rit-dica">🔒 ${lista.map(x => x[1]).join(', ')}: aparecem quando você dominar a anomalia.</div></div>`;
+            return `<div class="rit-passos" onclick="event.stopPropagation()"><span class="rit-label" style="color:${cor}">Encantamento${(pend && !esp) ? ' · só você vê até ele dominar' : ''}</span>
+            <div class="rit-grid-2" style="margin-top:6px">${lista.map(([k, n]) => `<label class="rit-field full"><span class="rit-label" style="color:${cor}">${n}</span><textarea class="cris-textarea" style="min-height:54px" placeholder="${{ fala: 'As palavras exatas...', simbolos: 'Quais símbolos e onde...', componentes: 'O que é preciso ter...', passoAPasso: 'A ordem do que se faz...', gesto: 'O movimento...' }[k]}" onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','encantamento.${k}',this.value,'normal')">${E(enc[k] || '')}</textarea></label>`).join('')}</div></div>`;
+        })()}
         ${inc ? `<div class="rit-field" style="margin-top:12px"><span class="rit-label rit-label-acao" style="color:${cor}">Efeitos de estar incompleto ou alterado<button type="button" class="rit-negrito" title="Negrito: selecione o texto e clique (fica **assim**)" onclick="event.stopPropagation(); window.ritNegrito(this)">B</button></span><textarea class="cris-textarea" placeholder="O que falta, o que sai diferente, o risco..." onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','efeitoIncompleto',this.value,'normal')">${E(r.efeitoIncompleto)}</textarea></div>` : ''}
         <div class="rit-grid-2">
             ${campo('Pré-requisitos', 'preRequisitos', 'Ex: Esoterismo II, a fonte...', true)}
@@ -9023,14 +9047,21 @@ let filtroSubAtualAtaques = 'Todos';
         const pura = (!npc && v.aprendido && !v.puraDominada && !esp && !pend) ? `<div class="d-teste">Pura: Teste de Esoterismo (${t.atr}) <b>${ritSinal(t.base)}</b> com <b>Desvantagem</b> contra DT 20</div>` : '';
         const desc = [v.descricao, v.efeito].filter(x => x && String(x).trim()).join('\n\n');
         const falhou = pend && !esp && v.aguardando;
-        let passosV = '';
+        let passosV = '', segV = '';
+        const mestreR = !!window.__ritMestre, raw = window.__ritDocs[id] || v;
         if (!npc && !esp) {
-            const ps = window.ritPassos(window.__ritDocs[id] || v), achou = ps.filter(x => x.ok).length;
-            passosV = `<div class="d-passos"><b style="color:${cor}">Passos Secretos</b>${ps.map((x, i) => `<button type="button" class="rit-passo-m${x.ok ? ' on' : ''}" title="Passo ${i + 1}: ${x.ok ? 'encontrado' : 'não encontrado'}" onclick="event.stopPropagation(); window.ritPassoToggle('${id}',${i})">${x.ok ? '◆' : '◇'}</button>`).join('')}<small>${achou}/${ps.length}${achou === ps.length ? ' · Verdadeiro' : ''}</small></div>`
-                + ps.map((x, i) => (x.ok && String(x.nota).trim()) ? `<div class="d-passo-nota">◆ ${ritFmt(x.nota)}</div>` : '').join('');
+            const ps = window.ritPassos(raw), achou = ps.filter(x => x.ok).length, todos = achou === ps.length;
+            passosV = (!mestreR && !achou) ? '' : `<div class="d-passos"><b style="color:${cor}">Passos Secretos</b>${(mestreR || todos ? ps : ps.filter(x => x.ok)).map((x, i) => mestreR
+                    ? `<button type="button" class="rit-passo-m${x.ok ? ' on' : ''}" title="Passo ${i + 1}: ${x.ok ? 'encontrado' : 'não encontrado'} (só você marca)" onclick="event.stopPropagation(); window.ritPassoToggle('${id}',${i})">${x.ok ? '◆' : '◇'}</button>`
+                    : `<span class="rit-passo-m${x.ok ? ' on' : ''}" style="display:inline-flex;align-items:center;justify-content:center">${x.ok ? '◆' : '◇'}</span>`).join('')}<small>${mestreR ? `${achou}/${ps.length}` : ''}${todos ? (mestreR ? ' · ' : '') + 'Verdadeiro' : ''}</small></div>`
+                + ((mestreR || todos) ? ps.map((x, i) => String(x.nota || '').trim() ? `<div class="d-passo-nota"${x.ok ? '' : ' style="opacity:.6"'}>${x.ok ? '◆' : '◇'} ${ritFmt(x.nota)}</div>` : '').join('') : '');
         }
-        let corpo = (v.simbolo ? `<img src="${v.simbolo}" alt="">` : '')
-            + enc + pura + passosV
+        if (!npc && ritVeSegredo(pend && !esp)) {
+            const enc = raw.encantamento || {}, lista = RIT_SEG[modk] || RIT_SEG.ritual;
+            segV = lista.map(([k, n]) => kv(n, ritFmt(enc[k]))).join('');
+        }
+        let corpo = ((v.simbolo && (npc || ritVeSegredo(pend && !esp))) ? `<img src="${v.simbolo}" alt="">` : '')
+            + enc + pura + passosV + segV
             + kv('Pré-requisitos', E(v.preRequisitos))
             + (v.incompleto ? kv('Versão incompleta (alterada)', ritFmt(v.efeitoIncompleto)) : '')
             + kv('Tempo de execução', E(v.tempoConjuracao)) + kv('Alcance', E(v.alcance)) + kv('Alvo / área', E(v.alvo)) + kv('Duração', E(v.duracao))
