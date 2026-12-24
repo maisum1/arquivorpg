@@ -60,6 +60,11 @@
         .badge { font: 900 9px 'Inter', sans-serif; letter-spacing: 1.5px; text-transform: uppercase; border: 1px solid currentColor; padding: 2px 6px; white-space: nowrap; }
         .badge.tipo { color: var(--san-purple); }
         .badge.tipo.direta { color: var(--op-red); }   /* Conjuração Direta se distingue do Ritual na lista */
+        .versao-dica { font: 12px 'Courier Prime', monospace; color: var(--cor-geral); margin: 6px 0 8px; line-height: 1.45; }
+        .passo-l { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
+        .passo-l b { font: 900 10px 'Inter', sans-serif; letter-spacing: 1px; color: var(--cor-geral); white-space: nowrap; }
+        .passo-l input { flex: 1 1 auto; min-width: 0; font: 14px 'Courier Prime', monospace; padding: 6px 8px; background: transparent; color: var(--op-ink); border: 1px solid var(--card-border); }
+        .chk { display: flex; gap: 8px; align-items: center; font: 13px 'Courier Prime', monospace; margin-top: 8px; cursor: pointer; }
         .chips.sub { margin-top: -2px; padding-left: 10px; border-left: 2px solid var(--card-border); }
         .st { font: 700 10px 'Inter', sans-serif; letter-spacing: .5px; white-space: nowrap; color: var(--cor-geral); }
         .st.lib { color: var(--ok); }
@@ -188,7 +193,7 @@
         complexidade: [['', '—'], ['I', 'I'], ['II', 'II'], ['III', 'III'], ['IV', 'IV'], ['V', 'V']],
         atributo: [['AGI', 'AGI'], ['FOR', 'FOR'], ['SAG', 'SAG'], ['VON', 'VON'], ['VIG', 'VIG']]
     };
-    const LONGOS = ['descricao', 'efeito', 'condicao', 'custoAdicional', 'preRequisito', 'preRequisitos'];
+    const LONGOS = ['descricao', 'efeito', 'condicao', 'custoAdicional', 'preRequisito', 'preRequisitos', 'efeitoIncompleto'];
     const INTERNOS = ['concluido', 'primeiraExecucao', 'primeiraConjuracao', 'aprendido', 'incompleto', 'espontanea', 'bibId', 'amplificadores', 'menusAbertos'];
     const ORDEM = ['nome', 'tipoHab', 'tipoPoder', 'modalidade', 'complexidade', 'elemento', 'categoria', 'classificacao', 'dano', 'tipo', 'alcance', 'alvo', 'duracao', 'tempoConjuracao', 'tempoAprendizado', 'municao', 'pericia', 'atributo', 'bonus', 'pressao', 'quantidade', 'custoPf', 'custoPl', 'custoPe', 'custoSanidade', 'preRequisito', 'preRequisitos', 'condicao', 'efeito', 'descricao', 'custoAdicional', 'simbolo'];
 
@@ -341,12 +346,39 @@
         }
         return `<div class="segs">${seg}</div>${corpo}`;
     }
+    // Anomalia: três versões, como na ficha. Comum = os campos da raiz; Alterada = dados.incompletoData; Verdadeira = dados.buffed.
+    // Campo vazio numa versão usa o valor da Comum (igual a ficha faz).
+    const VERSOES = [['comum', 'Comum'], ['incompletoData', 'Alterada / Incompleta'], ['buffed', 'Verdadeira']];
+    const VERSAO = {};   // id -> versão aberta
+    const passosDe = d => { const n = ({ I: 1, II: 2, III: 3, IV: 4, V: 5 })[d.complexidade] || 1; return Array.isArray(d.passos) ? d.passos.map(x => ({ ok: false, nota: (x && x.nota) || '' })) : Array.from({ length: n }, () => ({ ok: false, nota: '' })); };
+    function anomaliaHTML(e, chaves, rot) {
+        const d = e.dados || {}, ver = VERSAO[e.id] || 'comum';
+        const seg = VERSOES.map(([k, n]) => `<button type="button" class="seg${ver === k ? ' on' : ''}" data-versao="${k}">${n}</button>`).join('');
+        const dica = { comum: 'Como a anomalia é aprendida e conjurada normalmente.', incompletoData: 'A versão de quem só sabe pedaços: mais fraca ou alterada. Campo vazio = igual à Comum.', buffed: 'A forma original, depois de achar todos os Passos Secretos. Campo vazio = igual à Comum.' }[ver];
+        let campos;
+        if (ver === 'comum') campos = chaves.map(k => campoHTML(e.id, k, d[k] == null ? '' : d[k], rot[k])).join('');
+        else {
+            const vd = d[ver] || {};
+            campos = chaves.filter(k => k !== 'modalidade').map(k => campoHTML(e.id, k, vd[k] != null ? vd[k] : (d[k] == null ? '' : d[k]), rot[k]).replace(`data-k="${k}"`, `data-k="${k}" data-var="${ver}"`)).join('');
+            if (ver === 'incompletoData') campos += campoHTML(e.id, 'efeitoIncompleto', d.efeitoIncompleto || '', 'O que muda na versão Alterada').replace('class="campo"', 'class="campo larga"');
+        }
+        const ps = passosDe(d);
+        return `
+            <div class="sec">Versão</div>
+            <div class="segs">${seg}</div>
+            <div class="versao-dica">${dica}</div>
+            <div class="grade">${campos}</div>
+            ${ver === 'incompletoData' ? `<label class="chk"><input type="checkbox" data-k="incompleto" ${d.incompleto ? 'checked' : ''}> Entregar na ficha já como Alterada / Incompleta</label>` : ''}
+            <div class="sec">Passos Secretos (só você vê o texto; na ficha ele aparece quando o Passo é achado)</div>
+            <label class="campo" style="max-width:220px"><span>Quantos Passos</span><select data-passos-qtd="1">${[1,2,3,4,5,6,7,8,9].map(n => `<option value="${n}"${n === ps.length ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+            ${ps.map((x, i) => `<div class="passo-l"><b>PASSO ${i + 1}</b><input data-passo="${i}" placeholder="O que este Passo aprimora..." value="${esc(x.nota)}"></div>`).join('')}`;
+    }
     function corpoHTML(e) {
         const d = e.dados || {}, tipo = tipoDe(e), rot = ROT_TIPO[tipo] || {};
         const chaves = (CAMPOS[tipo] || Object.keys(d)).filter(k => !INTERNOS.includes(k));
         return `
             <div class="sec">Conteúdo (é isto que vai para a ficha)</div>
-            <div class="grade">${chaves.map(k => campoHTML(e.id, k, d[k] == null ? '' : d[k], rot[k])).join('')}</div>
+            ${tipo === 'anomalia' ? anomaliaHTML(e, chaves, rot) : `<div class="grade">${chaves.map(k => campoHTML(e.id, k, d[k] == null ? '' : d[k], rot[k])).join('')}</div>`}
             <div class="sec">Nota do Mestre (nunca vai para a ficha)</div>
             <label class="campo nota larga"><textarea data-nota="1" rows="2" placeholder="Balanceamento, de onde veio a ideia, para quem pode servir…">${esc(e.notaMestre)}</textarea></label>
             <div class="sec">Quem vê no + LISTA</div>
@@ -384,11 +416,25 @@
     function editarCampo(ev) {
         const card = ev.target.closest('.item'); if (!card) return;
         const id = card.dataset.id, e = ENTRADAS.find(x => x.id === id); if (!e) return;
-        const k = ev.target.dataset.k, nota = ev.target.dataset.nota;
-        if (!k && !nota) return;
-        if (ev.type === 'input' && ev.target.tagName === 'SELECT') return;
+        const k = ev.target.dataset.k, nota = ev.target.dataset.nota, vr = ev.target.dataset.var, pi = ev.target.dataset.passo, pq = ev.target.dataset.passosQtd;
+        if (!k && !nota && pi == null && !pq) return;
+        if (ev.type === 'input' && (ev.target.tagName === 'SELECT' || ev.target.type === 'checkbox')) return;
         let up;
+        e.dados = e.dados || {};
         if (nota) up = { notaMestre: ev.target.value };
+        else if (pq || pi != null) {   // Passos Secretos (o texto de cada Passo; a ficha marca quais foram achados)
+            let arr = passosDe(e.dados);
+            if (pq) { const n = parseInt(ev.target.value) || 1; arr = arr.slice(0, n); while (arr.length < n) arr.push({ ok: false, nota: '' }); }
+            else arr[+pi].nota = ev.target.value;
+            e.dados.passos = arr; up = { 'dados.passos': arr };
+            if (pq) setTimeout(() => { const c = card.querySelector('.corpo'); if (c) c.innerHTML = corpoHTML(e); }, 0);
+        }
+        else if (vr) {   // versão Alterada ou Verdadeira
+            let v = ev.target.value; if (ev.target.type === 'number') v = v === '' ? 0 : Number(v);
+            e.dados[vr] = e.dados[vr] || {}; e.dados[vr][k] = v;
+            up = { ['dados.' + vr + '.' + k]: v };
+        }
+        else if (ev.target.type === 'checkbox') { e.dados[k] = ev.target.checked; up = { ['dados.' + k]: ev.target.checked }; }
         else {
             let v = ev.target.value; if (ev.target.type === 'number') v = v === '' ? 0 : Number(v);
             e.dados = e.dados || {}; e.dados[k] = v;
@@ -398,7 +444,7 @@
             if (k === 'modalidade' || k === 'complexidade') setTimeout(() => { ev.target.blur(); renderTudo(); }, 0);   // etiqueta e contagem de Ritual / Direta
         }
         up.atualizadoEm = Date.now();
-        const chave = id + '|' + (k || 'nota');
+        const chave = id + '|' + (vr ? vr + '.' : '') + (k || nota && 'nota' || (pq ? 'passos' : 'passo' + pi));
         clearTimeout(timers[chave]);
         timers[chave] = setTimeout(async () => { try { await db.collection('biblioteca').doc(id).update(up); marcarSalvo(card); } catch (er) { console.error(er); toast('Não salvou. Verifique a conexão.'); } }, ev.type === 'change' ? 0 : 600);
     }
@@ -407,6 +453,8 @@
         const card = ev.target.closest('.item'); if (!card) return;
         const id = card.dataset.id, e = ENTRADAS.find(x => x.id === id); if (!e) return;
         if (ev.target.closest('[data-abrir]')) { ABERTO = ABERTO === id ? null : id; renderLista(); return; }
+        const vs = ev.target.closest('[data-versao]');
+        if (vs) { VERSAO[id] = vs.dataset.versao; const c = card.querySelector('.corpo'); if (c) c.innerHTML = corpoHTML(e); return; }
         const md = ev.target.closest('[data-modo]');
         if (md) {
             const m = md.dataset.modo; let up = null;
