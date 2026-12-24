@@ -21,6 +21,9 @@
             --fonte-nome: 'Rubik Dirt', 'Oswald', sans-serif;   /* troque por 'Permanent Marker' ou 'Oswald' */
             --fonte-numeros: 'Special Elite', 'Courier Prime', monospace;
             --inclinacao: -4deg;                                       /* 0deg = reto */
+            /* cores personalizáveis pela ficha (⚙️ → Transmissão & Portrait); estes são os padrões */
+            --cor-nome: #ffffff;
+            --brilho-rgb: 255, 0, 0;   /* brilho do nome e do contorno do personagem */
         }
 
         /* FORÇA TRANSPARÊNCIA TOTAL NO NAVEGADOR E NO OBS */
@@ -56,7 +59,7 @@
             background: transparent !important;
             transition: transform 0.3s ease-out, object-position 0.3s ease-out, filter 0.6s ease;
             /* drop-shadow não cria fundo preto, diferente de box-shadow */
-            filter: drop-shadow(0 0 8px rgba(255, 0, 0, 0.8));
+            filter: drop-shadow(0 0 8px rgba(var(--brilho-rgb), 0.8));
         }
 
         /* ---------- TEXTOS ---------- */
@@ -75,9 +78,9 @@
             line-height: 1.05;
             letter-spacing: .04em;
             text-transform: uppercase;
-            color: #fff;
+            color: var(--cor-nome);
             transform: rotate(var(--inclinacao)); transform-origin: left center;
-            text-shadow: 0 0 2px #000, 2px 2px 2px #000, 0 0 6px rgba(255, 0, 0, 1), 0 0 14px rgba(255, 0, 0, .98), 0 0 26px rgba(255, 0, 0, .9), 0 0 42px rgba(255, 0, 0, .6);
+            text-shadow: 0 0 2px #000, 2px 2px 2px #000, 0 0 6px rgba(var(--brilho-rgb), 1), 0 0 14px rgba(var(--brilho-rgb), .98), 0 0 26px rgba(var(--brilho-rgb), .9), 0 0 42px rgba(var(--brilho-rgb), .6);
             padding-bottom: 4px;
             margin-bottom: 4px;
             margin-left: -16px;
@@ -86,8 +89,8 @@
         #nome-val::after {
             content: ""; position: absolute; left: 0; bottom: 0;
             width: 100%; height: 2px;
-            background: linear-gradient(90deg, var(--vida) 0%, rgba(255, 42, 42, .55) 55%, transparent 100%);
-            box-shadow: 0 0 6px rgba(255, 0, 0, .8);
+            background: linear-gradient(90deg, rgb(var(--brilho-rgb)) 0%, rgba(var(--brilho-rgb), .55) 55%, transparent 100%);
+            box-shadow: 0 0 6px rgba(var(--brilho-rgb), .8);
         }
 
         /* Linhas de recurso: rótulo pequeno (datilografado) + valor grande */
@@ -298,6 +301,12 @@
                 setTexto('san-text', `${d.sanAtual}/${d.sanMax}`);
 
                 renderMarcadores(d.rastreadoresCena);
+
+                // cores escolhidas na ficha (sem nada salvo = padrão: nome branco, brilho vermelho)
+                const hexRgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '')); if (!m) return null; const n = parseInt(m[1], 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].join(', '); };
+                const raiz = document.documentElement.style;
+                if (/^#[0-9a-f]{6}$/i.test(d.portraitCorNome || '')) raiz.setProperty('--cor-nome', d.portraitCorNome); else raiz.removeProperty('--cor-nome');
+                const rgb = hexRgb(d.portraitCorBrilho); if (rgb) raiz.setProperty('--brilho-rgb', rgb); else raiz.removeProperty('--brilho-rgb');
 
                 let estado = "Normal";
                 if (d.vidaAtual <= 0) estado = "Morto";
