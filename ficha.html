@@ -136,13 +136,8 @@ body.tema-escuro #btn-toggle-iniciativa {
         body.tema-escuro .sigilo-container { filter: grayscale(100%) invert(1) brightness(0.8) opacity(0.8); mix-blend-mode: screen; }
         .sigilo-container::before { content: ""; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 110%; height: 110%; background-image: url('https://pngimg.com/uploads/pentagram/pentagram_PNG22.png'); background-size: contain; background-repeat: no-repeat; background-position: center; opacity: 0.4; z-index: -1; pointer-events: none; transition: all 1s ease; }
 
-        /* Apoteose (100%): o drop-shadow empilhado no PNG virava um quadrado no iPhone; agora o brilho é um círculo de luz que pulsa */
-        .sigilo-container.brilho-sangue { filter: grayscale(0) !important; mix-blend-mode: normal !important; isolation: isolate; }
-        .sigilo-container.brilho-sangue::before { filter: sepia(1) hue-rotate(-50deg) saturate(8) brightness(1.15) !important; opacity: 1 !important; animation: pulsar-sangue 1.6s ease-in-out infinite alternate !important; }
-        .sigilo-container.brilho-sangue::after { content: ""; position: absolute; left: 50%; top: 50%; width: 118%; height: 118%; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; z-index: -2;
-            background: radial-gradient(circle closest-side, rgba(255, 20, 20, .55) 0%, rgba(220, 0, 0, .32) 45%, rgba(180, 0, 0, .12) 75%, rgba(150, 0, 0, 0) 100%); animation: pulsar-halo 1.6s ease-in-out infinite alternate; }
-        @keyframes pulsar-sangue { from { opacity: .82; } to { opacity: 1; } }
-        @keyframes pulsar-halo { from { opacity: .55; transform: translate(-50%, -50%) scale(.94); } to { opacity: 1; transform: translate(-50%, -50%) scale(1.04); } }
+        .sigilo-container.brilho-sangue { filter: grayscale(0) drop-shadow(0 0 15px rgba(255, 0, 0, 0.8)) !important; mix-blend-mode: normal !important; }
+        .sigilo-container.brilho-sangue::before { filter: sepia(1) hue-rotate(-50deg) saturate(20) brightness(1.2) drop-shadow(0 0 20px #ff0000) drop-shadow(0 0 40px #ff0000) !important; opacity: 1 !important; animation: pulsar-sangue 1.5s infinite alternate !important; }
         
         .sigilo-container.brilho-restricao { filter: grayscale(0) drop-shadow(0 0 15px rgba(255, 255, 255, 0.9)) !important; mix-blend-mode: normal !important; }
         body:not(.tema-escuro):not(.tema-hexatombe) .sigilo-container.brilho-restricao { filter: grayscale(100%) drop-shadow(0 0 25px rgba(0, 0, 0, 1)) drop-shadow(0 0 15px rgba(0, 0, 0, 0.9)) brightness(0.4) !important; }
@@ -3216,10 +3211,10 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         'A presença se aproxima, paciente. Ela pode não esperar por muito tempo.'
     ];
     const CHAMADO_STATUS = {
-        atendido: { g: '◆', t: 'atendeu' },
-        ignorado: { g: '◇', t: 'ignorou' },
-        adiado:   { g: '✦', t: 'em espera (clique para responder)' },
-        perdido:  { g: '✕', t: 'perdeu' }
+        atendido: { g: '◆', t: 'atendeu ao chamado' },
+        ignorado: { g: '◇', t: 'ignorou o chamado' },
+        adiado:   { g: '✦', t: 'chamado em espera (clique para responder)' },
+        perdido:  { g: '✕', t: 'perdeu o chamado' }
     };
     let chamadoAberto = false, chamadoDados = {};
 
@@ -3319,7 +3314,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         const ov = document.createElement('div'); ov.id = 'chamado-overlay'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'O chamado');
         ov.innerHTML = `<div class="chamado-card">
             <div class="chamado-anel">✦</div>
-            <div class="chamado-tit">${(window.lacreAberto && !window.lacreAberto('chamado')) ? (reabrir ? 'Aquilo ainda espera' : 'Você sente algo') : (reabrir ? 'O chamado ainda espera' : 'Você sente o chamado')}</div>
+            <div class="chamado-tit">${reabrir ? 'O chamado ainda espera' : 'Você sente o chamado'}</div>
             <div class="chamado-nivel"><small>EXPOSIÇÃO</small>${nivel}%</div>
             ${fila > 1 ? `<div class="chamado-fila">Salto de exposição · mais ${fila - 1} depois deste</div>` : ''}
             <p class="chamado-texto">${frase}</p>
@@ -11806,7 +11801,7 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
                 <dt data-lacre="passos">Passos Secretos</dt><dd data-lacre="passos">O que se perdeu da forma original. Cada Passo encontrado aprimora um pouco<span data-lacre="verdadeiro">; todos = Verdadeiro</span>. Acha-se experimentando (errou = amplificador errado, −2), pelo Esoterismo, num 20 natural, pela história ou pelo Estudo Profundo.</dd>
                 <dt data-lacre="passos">Estudo Profundo (Inatividade)</dt><dd data-lacre="passos">Anomalia dominada + uma fonte: 1d4 de Lucidez Máxima por Passo revelado.</dd>
                 <dt data-lacre="pura">Transmutação Pura</dt><dd data-lacre="pura">Exige Verdadeiro. Sem encantamento: teste com Desvantagem; falhar é Paradoxo direto. Depois do primeiro sucesso, sai como Ação Livre (paga o custo inteiro a cada uso).</dd>
-                <dt>Conjuração Direta</dt><dd>Só nasce da Persona<span data-lacre="chamado">, pelo Chamado</span>. A primeira manifestação pode sair desproporcional; no descanso seguinte, ela se acomoda.</dd>
+                <dt>Conjuração Direta</dt><dd>Só nasce da Persona, pelo Chamado. A primeira manifestação pode sair desproporcional; no descanso seguinte, ela se acomoda.</dd>
             </dl>
             <h4>Resistindo a uma anomalia</h4>
             <p>Reflexos (físico e energia), Fortitude (invasão ao corpo) ou Resiliência (mente) contra a <b>DT das Anomalias = 10 + SAG + Esoterismo</b> (+2 para o Transmutador).</p>
@@ -12489,7 +12484,7 @@ body.ficha-editando .marc-vit .mv-n, body:not(.ficha-editando) .marc-vit .mv-in{
         const msg = (el.querySelector('#vamp-msg') || {}).textContent || '';
         el.style.display = 'block';
         el.innerHTML = `
-            <div class="vamp-cab">🦇 ${(window.lacreAberto && !window.lacreAberto('vampiro')) ? '████' : 'VAMPIRISMO'} <span class="vamp-fase">${f.nome}</span></div>
+            <div class="vamp-cab">🦇 VAMPIRISMO <span class="vamp-fase">${f.nome}</span></div>
             <div class="vamp-linha">
                 <span>FOME <span class="vamp-fome">${[1, 2, 3, 4, 5].map(i => `<button type="button" class="vamp-gota${i <= fome ? ' on' : ''}" title="Fome ${i}" onclick="window.vampFome(${i})"></button>`).join('')}</span>${fome ? ` <b>−${fome}</b> <small>em testes sociais e de Vontade</small>` : ''}</span>
                 <span>RD MENTAL <b>${f.rd}</b></span>
@@ -12504,7 +12499,7 @@ body.ficha-editando .marc-vit .mv-n, body:not(.ficha-editando) .marc-vit .mv-in{
                 <li><b>PV 0 → Torpor:</b> caído e imóvel, ${f.torpor}. Só o sol mata.</li>
                 <li><b>Estaca ou madeira no coração:</b> paralisa ${f.estaca}.</li>
                 <li><b>Membro arrancado:</b> ${f.membro}.</li>
-                <li data-lacre="chamado"><b>O Chamado:</b> o vampiro não escolhe. Ele sempre transcende, e paga 1d3 de Lucidez Máxima a cada marco.</li>
+                <li><b>O Chamado:</b> o vampiro não escolhe. Ele sempre transcende, e paga 1d3 de Lucidez Máxima a cada marco.</li>
                 <li><b>Lucidez 0:</b> Frenesi. <b>Lucidez Máxima 0:</b> Perdido.</li>
             </ul></details>`;
     };
@@ -13170,7 +13165,11 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
     window.LACRES_LISTA = LACRES;
     let G = {}, C = {}, F = {};
     const val = (o, k) => (o && typeof o[k] === 'boolean') ? o[k] : undefined;
-    window.lacreValor = k => { const f = val(F, k), c = val(C, k), g = val(G, k); return f !== undefined ? f : c !== undefined ? c : !!g; };
+    // lacres de ESTADO: não têm botão; abrem só quando a Persona está naquele estado (comando secreto ou botão de estado)
+    const ESTADO = { chamado: 'chamado', vampiro: 'vampiro', hexatombe: 'hexatombe', apoteose: 'extremos' };
+    let GS = {}, DD = null;
+    const estadoAtivo = k => { const c = ESTADO[k]; return !!(DD && DD[c]) || (c !== 'vampiro' && !!GS[c]); };
+    window.lacreValor = k => { if (ESTADO[k]) return estadoAtivo(k); const f = val(F, k), c = val(C, k), g = val(G, k); return f !== undefined ? f : c !== undefined ? c : !!g; };
     window.__revel = new Proxy({}, { get: (t, k) => window.lacreValor(k) });
     window.lacreAberto = k => !!window.__ritMestre || window.lacreValor(k);
     window.aplicarClassesLacre = function () {
@@ -13192,39 +13191,25 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
         if (wrap) wrap.style.display = '';
         const herdado = k => { const c = val(C, k); return c !== undefined ? c : !!val(G, k); };
         el.innerHTML = '<div class="rit-dica" style="margin:0 0 6px">Vale mais que a campanha e o global. "Padrão" segue a campanha.</div>'
-            + LACRES.map(([k, n]) => { const f = val(F, k), h = herdado(k), au = !!((DD || {}).lacresAuto || {})[k];
+            + LACRES.map(([k, n]) => { const f = val(F, k), h = herdado(k);
+                if (ESTADO[k]) return `<div class="lf-l" style="opacity:.5" title="Muda só pelo comando secreto (ou pelo botão de estado na Mesa)"><span>${estadoAtivo(k) ? '🔓' : '🔒'} ${n}</span><small>${estadoAtivo(k) ? 'ativo' : 'inativo'} · pelo comando</small></div>`;
                 return `<div class="lf-l"><span>${window.lacreValor(k) ? '🔓' : '🔒'} ${n}</span><select onchange="window.mudarLacreFicha('${k}', this.value)">
                     <option value="" ${f === undefined ? 'selected' : ''}>Padrão (${h ? 'aberto' : 'lacrado'})</option>
-                    <option value="1" ${f === true ? 'selected' : ''}>${au ? 'Aberto (estado ativo)' : 'Aberto nesta ficha'}</option>
+                    <option value="1" ${f === true ? 'selected' : ''}>Aberto nesta ficha</option>
                     <option value="0" ${f === false ? 'selected' : ''}>Lacrado nesta ficha</option></select></div>`; }).join('');
     }
     window.mudarLacreFicha = async function (k, v) {
         const valor = v === '' ? firebase.firestore.FieldValue.delete() : v === '1';
         // escolha do Mestre: deixa de ser automática (a sincronização com o estado não mexe mais nela)
-        try { await db.collection('fichas').doc(atual).update({ ['lacres.' + k]: valor, ['lacresAuto.' + k]: firebase.firestore.FieldValue.delete() }); } catch (e) { console.error(e); alert('Não salvou.'); }
+        try { await db.collection('fichas').doc(atual).update({ ['lacres.' + k]: valor }); } catch (e) { console.error(e); alert('Não salvou.'); }
     };
-    // ---- estado ↔ lacre: quando a Persona entra num estado (comando secreto, botão da Mesa ou do Hub, global),
-    //      o lacre daquilo abre sozinho nesta ficha; quando sai, volta ao Padrão.
-    //      Não abre se o Mestre lacrou de propósito (na ficha ou na campanha). ----
-    const ESTADO = { chamado: 'chamado', vampiro: 'vampiro', hexatombe: 'hexatombe', apoteose: 'extremos' };
-    let GS = {}, DD = null, campPronto = false;
-    function sincronizarEstados() {
-        if (!DD || !campPronto || typeof atual === 'undefined' || !atual) return;
-        const del = firebase.firestore.FieldValue.delete(), auto = DD.lacresAuto || {}, up = {};
-        Object.entries(ESTADO).forEach(([k, campo]) => {
-            const ativo = !!DD[campo] || (campo !== 'vampiro' && !!GS[campo]);
-            const f = val(F, k), c = val(C, k);
-            if (ativo && f === undefined && c !== false) { up['lacres.' + k] = true; up['lacresAuto.' + k] = true; }
-            else if (!ativo && f === true && auto[k]) { up['lacres.' + k] = del; up['lacresAuto.' + k] = del; }
-        });
-        if (Object.keys(up).length) db.collection('fichas').doc(atual).update(up).catch(e => console.warn('lacres auto', e));
-    }
+    let campPronto = false;
     async function iniciar() {
         const u = firebase.auth().currentUser;
         if (!u || typeof atual === 'undefined' || !atual) { setTimeout(iniciar, 800); return; }
         if (window.__ritMestre === undefined) window.__ritMestre = (u.email === 'pedroacpr@gmail.com') && !(window.__simulandoJogador && window.__simulandoJogador());
         window.aplicarClassesLacre();
-        db.collection('configuracoes').doc('globais').onSnapshot(d => { GS = d.exists ? d.data() : {}; G = GS.lacres || {}; aplicar(); sincronizarEstados(); }, e => console.warn('lacres globais', e));
+        db.collection('configuracoes').doc('globais').onSnapshot(d => { GS = d.exists ? d.data() : {}; G = GS.lacres || {}; aplicar(); }, e => console.warn('lacres globais', e));
         let campAtual = null, unsubC = null;
         db.collection('fichas').doc(atual).onSnapshot(d => {
             const dd = d.exists ? d.data() : {};
@@ -13232,9 +13217,9 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
             const camp = dd.campanhaId || '';
             if (camp !== campAtual) {
                 campAtual = camp; if (unsubC) { unsubC(); unsubC = null; } C = {}; campPronto = !camp;
-                if (camp) unsubC = db.collection('campanhas').where('codigo', '==', camp).onSnapshot(sn => { C = (!sn.empty && sn.docs[0].data().revelacoes) || {}; campPronto = true; aplicar(); sincronizarEstados(); }, e => { console.warn('revelacoes', e); campPronto = true; });
+                if (camp) unsubC = db.collection('campanhas').where('codigo', '==', camp).onSnapshot(sn => { C = (!sn.empty && sn.docs[0].data().revelacoes) || {}; campPronto = true; aplicar(); }, e => { console.warn('revelacoes', e); campPronto = true; });
             }
-            aplicar(); sincronizarEstados();
+            aplicar();
         });
     }
     window.aplicarClassesLacre();
