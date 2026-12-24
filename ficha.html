@@ -720,6 +720,14 @@ body.modo-sobrevivencia .status-icon-item.ativo {
 .rit-info{font:12px/1.5 'Courier Prime',monospace;padding:7px 10px;border:1px dashed var(--card-border);margin:10px 0;background:rgba(0,0,0,.03);color:var(--op-ink)}
 .rit-info div{margin-top:4px;color:var(--op-red)}
 .rit-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+/* Revelações: com o lacre fechado, o jogador não vê o que pertence a ele (o Mestre vê tudo) */
+body.lacres-on:not(.lacre-passos) [data-lacre~="passos"], body.lacres-on:not(.lacre-verdadeiro) [data-lacre~="verdadeiro"], body.lacres-on:not(.lacre-pura) [data-lacre~="pura"],
+body.lacres-on:not(.lacre-chamado) [data-lacre~="chamado"], body.lacres-on:not(.lacre-vampiro) [data-lacre~="vampiro"], body.lacres-on:not(.lacre-hexatombe) [data-lacre~="hexatombe"], body.lacres-on:not(.lacre-apoteose) [data-lacre~="apoteose"]{display:none!important}
+.lacres-ficha{border:1px dashed var(--card-border);padding:10px;margin-bottom:12px}
+.lacres-ficha .lf-l{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:5px 0;font:13px 'Courier Prime',monospace}
+.lacres-ficha select{font:12px 'Courier Prime',monospace;background:transparent;color:var(--op-ink);border:1px solid var(--card-border);padding:3px 4px}
+.lacres-ficha select option{background:var(--bg-paper);color:var(--op-ink)}
+.lacre-tag{font:700 8.5px 'Inter',sans-serif;letter-spacing:.08em;color:var(--cor-geral);border:1px dashed var(--card-border);padding:1px 4px;margin-left:6px;text-transform:uppercase}
 .rit-passos{border:1px dashed var(--card-border);padding:8px 10px;margin:0 0 12px}
 .rit-passos-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .rit-passos-h select{width:auto;padding:2px 4px}
@@ -3203,10 +3211,10 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         'A presença se aproxima, paciente. Ela pode não esperar por muito tempo.'
     ];
     const CHAMADO_STATUS = {
-        atendido: { g: '◆', t: 'atendeu ao chamado' },
-        ignorado: { g: '◇', t: 'ignorou o chamado' },
-        adiado:   { g: '✦', t: 'chamado em espera (clique para responder)' },
-        perdido:  { g: '✕', t: 'perdeu o chamado' }
+        atendido: { g: '◆', t: 'atendeu' },
+        ignorado: { g: '◇', t: 'ignorou' },
+        adiado:   { g: '✦', t: 'em espera (clique para responder)' },
+        perdido:  { g: '✕', t: 'perdeu' }
     };
     let chamadoAberto = false, chamadoDados = {};
 
@@ -3274,7 +3282,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         const ov = document.createElement('div'); ov.id = 'chamado-overlay'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'O chamado');
         ov.innerHTML = `<div class="chamado-card">
             <div class="chamado-anel">✦</div>
-            <div class="chamado-tit">${reabrir ? 'O chamado ainda espera' : 'Você sente o chamado'}</div>
+            <div class="chamado-tit">${(window.lacreAberto && !window.lacreAberto('chamado')) ? (reabrir ? 'Aquilo ainda espera' : 'Você sente algo') : (reabrir ? 'O chamado ainda espera' : 'Você sente o chamado')}</div>
             <div class="chamado-nivel"><small>EXPOSIÇÃO</small>${nivel}%</div>
             ${fila > 1 ? `<div class="chamado-fila">Salto de exposição · mais ${fila - 1} depois deste</div>` : ''}
             <p class="chamado-texto">${frase}</p>
@@ -8266,6 +8274,11 @@ let filtroSubAtualAtaques = 'Todos';
                 <button type="button" class="cfg-btn" style="width:100%" onclick="toggleElem('modal-config'); abrirLivro(event)">Consultar livro do sistema</button>
             </div>
 
+            <details class="cfg-details" id="cfg-lacres-wrap" style="display:none">
+                <summary>REVELAÇÕES DESTA FICHA (MESTRE)</summary>
+                <div class="cfg-details-body"><div id="lacres-ficha" class="lacres-ficha"></div></div>
+            </details>
+
             <details class="cfg-details">
                 <summary>TERMINAL</summary>
                 <div class="cfg-details-body">
@@ -8276,7 +8289,7 @@ let filtroSubAtualAtaques = 'Todos';
                     </div>
                 </div>
             </details>
-        `;
+        `;    setTimeout(() => { if (window.aplicarClassesLacre) window.aplicarClassesLacre(); }, 0);   // painel de Revelações da ficha
     }
 
     window.syncBotaoSobrevConfig = function() {
@@ -8909,6 +8922,9 @@ let filtroSubAtualAtaques = 'Todos';
         conjuracao: [['fala', 'Fala'], ['gesto', 'Gesto']]
     };
     const ritVeSegredo = (pend) => !!window.__ritMestre || !pend;
+    // lacres da campanha (Revelações, na Mesa): fechado = o jogador não sabe que aquilo existe
+    const LA = k => (typeof window.lacreAberto === 'function' ? window.lacreAberto(k) : !!window.__ritMestre);
+    const lacreTag = k => (window.__ritMestre && !(window.__revel || {})[k]) ? '<span class="lacre-tag" title="Lacrado para os jogadores desta campanha (abra em Revelações, na Mesa)">🔒 lacrado</span>' : '';
 
     // ---- v1.4: teste de Esoterismo (1d20 + SAG + grau + bônus) + encantamento, contra DT 20 ----
     // Cada parte do encantamento: sem marcar (0), errada ou não feita (−2), feita certo (+2).
@@ -8959,7 +8975,7 @@ let filtroSubAtualAtaques = 'Todos';
         const veSeg = npc || ritVeSegredo(pend && !esp), mestreR = !!window.__ritMestre;
         const badges = (comp ? `<span class="rit-badge" title="${comp.nome}">${v.complexidade}</span>` : '')
             + `<span class="rit-badge" title="${MODALIDADES[mod].nome}">${MODALIDADES[mod].curto}</span>`
-            + (ver ? '<span class="rit-badge alerta">Verdadeiro</span>' : '')
+            + ((ver && LA('verdadeiro')) ? '<span class="rit-badge alerta">Verdadeiro</span>' : '')
             + (inc ? '<span class="rit-badge alerta">Alterado</span>' : '')
             + ((pend && !esp) ? '<span class="rit-badge alerta">Não dominado</span>' : '')
             + ((ver && pura) ? '<span class="rit-badge">Pura</span>' : '')
@@ -8980,25 +8996,27 @@ let filtroSubAtualAtaques = 'Todos';
             ${npc ? '' : `<label class="rit-chip${!pend ? ' on' : ''}" title="Já conjurou com sucesso: só paga o custo"><input type="checkbox" ${!pend ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','primeiraExecucao',!this.checked,'normal')">Dominado</label>`}
             <label class="rit-chip${inc ? ' on' : ''}" title="Sabe só pedaços: versão mais fraca ou alterada (salva à parte)"><input type="checkbox" ${inc ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.ritIncompleto('${id}',this.checked)">Alterado</label>
             ${npc ? `<label class="rit-chip${ver ? ' on' : ''}" title="Versão Verdadeira (salva à parte)"><input type="checkbox" ${ver ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.ritAprendido('${id}',this.checked)">Verdadeiro</label>` : ''}
-            ${(ver && !npc) ? marca('puraDominada', pura, 'Pura dominada', 'Já fez sem encantamento: sai como Ação Livre') : ''}
+            ${(ver && !npc && LA('verdadeiro') && LA('pura')) ? marca('puraDominada', pura, 'Pura dominada', 'Já fez sem encantamento: sai como Ação Livre') : ''}
             ${marca('espontanea', esp, 'Manifestação espontânea', 'Fenômeno sem conhecimento ou execução deliberada')}
         </div>
         ${npc ? '' : (() => {
             const ps = window.ritPassos(r), achou = ps.filter(x => x.ok).length;
+            // lacre fechado: o jogador vê só os ◆ achados, sem nome e sem explicação (marcador silencioso)
+            if (!mestreR && !LA('passos')) return achou ? `<div class="rit-passos" style="border-style:dotted"><div class="rit-passo">${'<span class="rit-passo-m on" style="display:inline-flex;align-items:center;justify-content:center">◆</span>'.repeat(achou)}</div></div>` : '';
             // Mestre: marca, escolhe quantos e escreve. Jogador: só vê o progresso; o texto aparece quando a forma Verdadeira chega.
             const marc = (x, i) => mestreR
                 ? `<button type="button" class="rit-passo-m${x.ok ? ' on' : ''}" title="${x.ok ? 'Encontrado (clique para desmarcar)' : 'Marcar como encontrado'}" onclick="event.stopPropagation(); window.ritPassoToggle('${id}',${i})">${x.ok ? '◆' : '◇'}</button>`
                 : `<span class="rit-passo-m${x.ok ? ' on' : ''}" style="display:inline-flex;align-items:center;justify-content:center">${x.ok ? '◆' : '◇'}</span>`;
             const linha = (x, i) => mestreR
                 ? `<input type="text" class="rit-input" placeholder="Passo ${i + 1}: o que ele aprimora..." value="${E(x.nota)}" onclick="event.stopPropagation()" onchange="window.ritPassoNota('${id}',${i},this.value)">`
-                : (ver ? `<span class="d-passo-nota">${ritFmt(x.nota) || 'Passo ' + (i + 1)}</span>` : `<span class="rit-passo-oculto">Passo ${i + 1}: ${x.ok ? 'encontrado' : 'ainda não encontrado'}</span>`);
+                : ((ver && LA('verdadeiro')) ? `<span class="d-passo-nota">${ritFmt(x.nota) || 'Passo ' + (i + 1)}</span>` : `<span class="rit-passo-oculto">Passo ${i + 1}: ${x.ok ? 'encontrado' : 'ainda não encontrado'}</span>`);
             return `<div class="rit-passos" onclick="event.stopPropagation()">
-            <div class="rit-passos-h"><span class="rit-label" style="color:${cor}">Passos Secretos${mestreR ? ` · ${achou}/${ps.length}` : ''}${ver ? ' · Verdadeiro' : ''}</span>
+            <div class="rit-passos-h"><span class="rit-label" style="color:${cor}">Passos Secretos${mestreR ? ` · ${achou}/${ps.length}` : ''}${(ver && LA('verdadeiro')) ? ' · Verdadeiro' : ''}${lacreTag('passos')}</span>
                 ${mestreR ? `<select class="rit-input" title="Quantos Passos esta anomalia guarda (em geral, um por nível de Complexidade)" onchange="window.ritPassosQtd('${id}',this.value)">${[1,2,3,4,5,6,7,8,9].map(n => `<option value="${n}" ${n === ps.length ? 'selected' : ''}>${n} ${n === 1 ? 'Passo' : 'Passos'}</option>`).join('')}</select>` : ''}</div>
             ${mestreR ? ps.map((x, i) => `<div class="rit-passo">${marc(x, i)}${linha(x, i)}</div>`).join('')
-                : (ver ? ps.map((x, i) => `<div class="rit-passo">${marc(x, i)}${linha(x, i)}</div>`).join('')
+                : ((ver && LA('verdadeiro')) ? ps.map((x, i) => `<div class="rit-passo">${marc(x, i)}${linha(x, i)}</div>`).join('')
                     : (achou ? `<div class="rit-passo">${ps.filter(x => x.ok).map(x => marc(x)).join('')}</div>` : '<span class="rit-passo-oculto">Nenhum encontrado ainda.</span>'))}
-            <div class="rit-dica">${mestreR ? 'Só você marca e lê os Passos. O jogador vê só os achados (◆), sem saber quantos existem; o texto aparece para ele quando todos forem achados (forma Verdadeira).' : 'O Mestre marca os Passos quando você os encontra. Com todos, a anomalia fica Verdadeira e eles se revelam.'}</div>
+            <div class="rit-dica">${mestreR ? 'Só você marca e lê os Passos. O jogador vê só os achados (◆), sem saber quantos existem; o texto aparece para ele quando todos forem achados (forma Verdadeira).' : (LA('verdadeiro') ? 'O Mestre marca os Passos quando você os encontra. Com todos, a anomalia fica Verdadeira e eles se revelam.' : 'O Mestre marca os Passos quando você os encontra.')}</div>
         </div>`; })()}
         ${npc ? '' : (() => {
             const lista = RIT_SEG[mod] || RIT_SEG.ritual, enc = r.encantamento || {};
@@ -9044,17 +9062,18 @@ let filtroSubAtualAtaques = 'Todos';
                     + `<div class="d-teste">Teste de Esoterismo (${t.atr}) <b>${ritSinal(t.tot)}</b>${t.semEnc ? ' com <b>Desvantagem</b>' : ''} contra DT 20</div>`;
             }
         }
-        const pura = (!npc && v.aprendido && !v.puraDominada && !esp && !pend) ? `<div class="d-teste">Pura: Teste de Esoterismo (${t.atr}) <b>${ritSinal(t.base)}</b> com <b>Desvantagem</b> contra DT 20</div>` : '';
+        const pura = (!npc && v.aprendido && LA('verdadeiro') && LA('pura') && !v.puraDominada && !esp && !pend) ? `<div class="d-teste">Pura: Teste de Esoterismo (${t.atr}) <b>${ritSinal(t.base)}</b> com <b>Desvantagem</b> contra DT 20</div>` : '';
         const desc = [v.descricao, v.efeito].filter(x => x && String(x).trim()).join('\n\n');
         const falhou = pend && !esp && v.aguardando;
         let passosV = '', segV = '';
         const mestreR = !!window.__ritMestre, raw = window.__ritDocs[id] || v;
         if (!npc && !esp) {
             const ps = window.ritPassos(raw), achou = ps.filter(x => x.ok).length, todos = achou === ps.length;
-            passosV = (!mestreR && !achou) ? '' : `<div class="d-passos"><b style="color:${cor}">Passos Secretos</b>${(mestreR || todos ? ps : ps.filter(x => x.ok)).map((x, i) => mestreR
+            if (!mestreR && !LA('passos')) passosV = achou ? `<div class="d-passos">${'<span class="rit-passo-m on" style="display:inline-flex;align-items:center;justify-content:center">◆</span>'.repeat(achou)}</div>` : '';
+            else passosV = (!mestreR && !achou) ? '' : `<div class="d-passos"><b style="color:${cor}">Passos Secretos</b>${(mestreR || todos ? ps : ps.filter(x => x.ok)).map((x, i) => mestreR
                     ? `<button type="button" class="rit-passo-m${x.ok ? ' on' : ''}" title="Passo ${i + 1}: ${x.ok ? 'encontrado' : 'não encontrado'} (só você marca)" onclick="event.stopPropagation(); window.ritPassoToggle('${id}',${i})">${x.ok ? '◆' : '◇'}</button>`
-                    : `<span class="rit-passo-m${x.ok ? ' on' : ''}" style="display:inline-flex;align-items:center;justify-content:center">${x.ok ? '◆' : '◇'}</span>`).join('')}<small>${mestreR ? `${achou}/${ps.length}` : ''}${todos ? (mestreR ? ' · ' : '') + 'Verdadeiro' : ''}</small></div>`
-                + ((mestreR || todos) ? ps.map((x, i) => String(x.nota || '').trim() ? `<div class="d-passo-nota"${x.ok ? '' : ' style="opacity:.6"'}>${x.ok ? '◆' : '◇'} ${ritFmt(x.nota)}</div>` : '').join('') : '');
+                    : `<span class="rit-passo-m${x.ok ? ' on' : ''}" style="display:inline-flex;align-items:center;justify-content:center">${x.ok ? '◆' : '◇'}</span>`).join('')}<small>${mestreR ? `${achou}/${ps.length}` : ''}${(todos && LA('verdadeiro')) ? (mestreR ? ' · ' : '') + 'Verdadeiro' : ''}</small>${lacreTag('passos')}</div>`
+                + ((mestreR || (todos && LA('passos') && LA('verdadeiro'))) ? ps.map((x, i) => String(x.nota || '').trim() ? `<div class="d-passo-nota"${x.ok ? '' : ' style="opacity:.6"'}>${x.ok ? '◆' : '◇'} ${ritFmt(x.nota)}</div>` : '').join('') : '');
         }
         if (!npc && ritVeSegredo(pend && !esp)) {
             const enc = raw.encantamento || {}, lista = RIT_SEG[modk] || RIT_SEG.ritual;
@@ -9068,9 +9087,9 @@ let filtroSubAtualAtaques = 'Todos';
             + kv('Resistência', E(v.resistencia))
             + (desc ? `<p class="d-desc">${ritFmt(desc)}</p>` : '');
         if (falhou) corpo = `<div class="d-falhou"><div>Falhou na primeira conjuração</div><small>Nova tentativa depois de ${comp ? comp.falha : 'estudar de novo'} de estudo.</small><button type="button" onclick="event.stopPropagation(); window.ritTempoPassou('${id}')">Tentar de novo</button></div><div class="d-apagado">${corpo}</div>`;
-        const tagModo = v.aprendido ? '<small>[VERDADEIRO]</small>' : (v.incompleto ? '<small>[ALTERADO]</small>' : '');
+        const tagModo = (v.aprendido && (npc || LA('verdadeiro'))) ? '<small>[VERDADEIRO]</small>' : (v.incompleto ? '<small>[ALTERADO]</small>' : '');
         const badges = (comp ? `<span class="rit-badge" title="${comp.nome}">${v.complexidade}</span>` : '') + `<span class="rit-badge" title="${mod.nome}">${mod.curto}</span>`
-            + ((pend && !esp) ? '<span class="rit-badge alerta">Não dominado</span>' : '') + ((!npc && v.aprendido && v.puraDominada) ? '<span class="rit-badge">Pura</span>' : '');
+            + ((pend && !esp) ? '<span class="rit-badge alerta">Não dominado</span>' : '') + ((!npc && v.aprendido && v.puraDominada && LA('verdadeiro') && LA('pura')) ? '<span class="rit-badge">Pura</span>' : '');
         return `<div class="d-rit d-rit-anomalia${aberto ? ' aberto' : ''}" id="rv-${id}" style="border-left-color:${cor}"><div class="d-rit-h" onclick="ritToggleV('${id}')"><span style="color:${cor}">❖ ${E(v.nome) || 'Nova Anomalia'}${tagModo}${custo ? `<span class="d-custo">${E(custo)}</span>` : ''}</span><span class="d-rit-dir"><span class="rit-badges">${badges}</span><i>▸</i></span></div><div class="d-rit-b" id="rvb-${id}" style="display:${aberto ? 'block' : 'none'}">${corpo || '<em>Sem detalhes.</em>'}${extra ? `<div class="rit-botoes">${extra}</div>` : ''}</div></div>`;
     };
 
@@ -9091,6 +9110,7 @@ let filtroSubAtualAtaques = 'Todos';
             const nexAtual = parseInt(document.getElementById('nex-personagem')?.value) || 0;
 
             window.__ritMestre = isMestre;
+            if (typeof window.aplicarClassesLacre === 'function') window.aplicarClassesLacre();
             snap.forEach(doc => {
                 const r = doc.data();
                 const id = doc.id;
@@ -9112,7 +9132,7 @@ let filtroSubAtualAtaques = 'Todos';
 
                 window.__ritFq.push({
                     nome: rView.nome,
-                    verdadeiro: isBuffado,
+                    verdadeiro: isBuffado && LA('verdadeiro'),
                     incompleto: isIncompleto,
                     custo: ritCustoTxt(rView),
                     comp: rView.complexidade || '',
@@ -11720,7 +11740,7 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
             <dl>
                 <dt>Atributo</dt><dd>Ritual: <b>SAG</b> (entendimento). Conjuração Direta: <b>VON</b> (nasce de você).</dd>
                 <dt>Encantamento (obrigatório)</dt><dd>Cada parte (amplificador) feita certo dá <b>+2</b>; não feita ou feita errado, <b>−2</b>; nenhuma, Desvantagem. Ritual: fala, símbolos, componentes e passo a passo. Conjuração Direta: fala e gesto, sempre Ação Padrão.</dd>
-                <dt>Esoterismo na preparação</dt><dd>Cada grau = uma informação sobre um amplificador à escolha (uma por amplificador). Os graus que sobram (V no Ritual; III a V na Direta) podem render uma dica de Passo Secreto, a critério do Mestre.</dd>
+                <dt>Esoterismo na preparação</dt><dd>Cada grau = uma informação sobre um amplificador à escolha (uma por amplificador).<span data-lacre="passos"> Os graus que sobram (V no Ritual; III a V na Direta) podem render uma dica de Passo Secreto, a critério do Mestre.</span></dd>
                 <dt>Queimar a Carne</dt><dd>Sem Fôlego suficiente para uma Distorção ou Anomalia, o que falta sai em PV, 1 por 1.</dd>
             </dl>
             <table><tr><th>Complexidade</th><th>Etapas</th><th>Aprender</th><th>Depois de falhar</th><th>Execução</th></tr>
@@ -11734,16 +11754,17 @@ body.somente-leitura .trm-bts, body.somente-leitura .trm-x, body.somente-leitura
                 <li><b>Falhou:</b> o custo foi pago e a energia se dissipou. Pode forçar.</li>
                 <li><b>Forçar:</b> paga de novo e rola de novo; acontece de qualquer jeito: passou, sai certo; falhou, <b>Paradoxo</b> (sai fora de controle: invertido, desviado ou pior). Esoterismo 0 não força.</li>
                 <li><b>1 natural:</b> Paradoxo e custo em dobro (dobro de PF, Lucidez rolada duas vezes). Na primeira rolagem, não se força.</li>
-                <li><b>20 natural:</b> sai da melhor forma possível (efeito no máximo, ou uma dica de Passo Secreto), a critério do Mestre.</li>
+                <li><b>20 natural:</b> sai da melhor forma possível (efeito no máximo<span data-lacre="passos">, ou uma dica de Passo Secreto</span>), a critério do Mestre.</li>
                 <li>Sem forçar, ou depois de um Paradoxo, só tenta de novo depois do tempo de <b>Depois de falhar</b>.</li>
             </ul>
-            <h4>Graus e a forma Verdadeira</h4>
+            <h4>Graus<span data-lacre="verdadeiro"> e a forma Verdadeira</span></h4>
             <dl>
-                <dt>Incompleto · Comum · Verdadeiro</dt><dd>Sabe pedaços (versão mais fraca) · replica como aprendeu · conhece a forma original e sabe modificar.</dd>
-                <dt>Passos Secretos</dt><dd>O que se perdeu da forma original. Cada Passo encontrado aprimora um pouco; todos = Verdadeiro. Acha-se experimentando (errou = amplificador errado, −2), pelo Esoterismo, num 20 natural, pela história ou pelo Estudo Profundo.</dd>
-                <dt>Estudo Profundo (Inatividade)</dt><dd>Anomalia dominada + uma fonte: 1d4 de Lucidez Máxima por Passo revelado.</dd>
-                <dt>Transmutação Pura</dt><dd>Exige Verdadeiro. Sem encantamento: teste com Desvantagem; falhar é Paradoxo direto. Depois do primeiro sucesso, sai como Ação Livre (paga o custo inteiro a cada uso).</dd>
-                <dt>Conjuração Direta</dt><dd>Só nasce da Persona, pelo Chamado. A primeira manifestação pode sair desproporcional; no descanso seguinte, ela se acomoda.</dd>
+                <dt>Incompleto · Comum</dt><dd>Sabe pedaços (versão mais fraca) · replica como aprendeu.</dd>
+                <dt data-lacre="verdadeiro">Verdadeiro</dt><dd data-lacre="verdadeiro">Conhece a forma original e sabe modificar.</dd>
+                <dt data-lacre="passos">Passos Secretos</dt><dd data-lacre="passos">O que se perdeu da forma original. Cada Passo encontrado aprimora um pouco<span data-lacre="verdadeiro">; todos = Verdadeiro</span>. Acha-se experimentando (errou = amplificador errado, −2), pelo Esoterismo, num 20 natural, pela história ou pelo Estudo Profundo.</dd>
+                <dt data-lacre="passos">Estudo Profundo (Inatividade)</dt><dd data-lacre="passos">Anomalia dominada + uma fonte: 1d4 de Lucidez Máxima por Passo revelado.</dd>
+                <dt data-lacre="pura">Transmutação Pura</dt><dd data-lacre="pura">Exige Verdadeiro. Sem encantamento: teste com Desvantagem; falhar é Paradoxo direto. Depois do primeiro sucesso, sai como Ação Livre (paga o custo inteiro a cada uso).</dd>
+                <dt>Conjuração Direta</dt><dd>Só nasce da Persona<span data-lacre="chamado">, pelo Chamado</span>. A primeira manifestação pode sair desproporcional; no descanso seguinte, ela se acomoda.</dd>
             </dl>
             <h4>Resistindo a uma anomalia</h4>
             <p>Reflexos (físico e energia), Fortitude (invasão ao corpo) ou Resiliência (mente) contra a <b>DT das Anomalias = 10 + SAG + Esoterismo</b> (+2 para o Transmutador).</p>
@@ -12426,7 +12447,7 @@ body.ficha-editando .marc-vit .mv-n, body:not(.ficha-editando) .marc-vit .mv-in{
         const msg = (el.querySelector('#vamp-msg') || {}).textContent || '';
         el.style.display = 'block';
         el.innerHTML = `
-            <div class="vamp-cab">🦇 VAMPIRISMO <span class="vamp-fase">${f.nome}</span></div>
+            <div class="vamp-cab">🦇 ${(window.lacreAberto && !window.lacreAberto('vampiro')) ? '████' : 'VAMPIRISMO'} <span class="vamp-fase">${f.nome}</span></div>
             <div class="vamp-linha">
                 <span>FOME <span class="vamp-fome">${[1, 2, 3, 4, 5].map(i => `<button type="button" class="vamp-gota${i <= fome ? ' on' : ''}" title="Fome ${i}" onclick="window.vampFome(${i})"></button>`).join('')}</span>${fome ? ` <b>−${fome}</b> <small>em testes sociais e de Vontade</small>` : ''}</span>
                 <span>RD MENTAL <b>${f.rd}</b></span>
@@ -12441,7 +12462,7 @@ body.ficha-editando .marc-vit .mv-n, body:not(.ficha-editando) .marc-vit .mv-in{
                 <li><b>PV 0 → Torpor:</b> caído e imóvel, ${f.torpor}. Só o sol mata.</li>
                 <li><b>Estaca ou madeira no coração:</b> paralisa ${f.estaca}.</li>
                 <li><b>Membro arrancado:</b> ${f.membro}.</li>
-                <li><b>O Chamado:</b> o vampiro não escolhe. Ele sempre transcende, e paga 1d3 de Lucidez Máxima a cada marco.</li>
+                <li data-lacre="chamado"><b>O Chamado:</b> o vampiro não escolhe. Ele sempre transcende, e paga 1d3 de Lucidez Máxima a cada marco.</li>
                 <li><b>Lucidez 0:</b> Frenesi. <b>Lucidez Máxima 0:</b> Perdido.</li>
             </ul></details>`;
     };
@@ -13092,6 +13113,73 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
         aplicarOrig();
     };
     setTimeout(iniciar, 1200);
+})();
+</script>
+
+<script id="revelacoes">
+/* ===== Revelações (lacres) =====
+   Três níveis, o de baixo vale mais:  global (Controle diretor, configuracoes/globais.lacres)
+   < campanha (campanhas/{id}.revelacoes)  < esta ficha (fichas/{id}.lacres).
+   Sem nada marcado em lugar nenhum = lacrado. Lacre fechado: o jogador não vê o nome nem a explicação.
+   O Mestre sempre vê tudo. Os comandos secretos (despertar, vampiro...) continuam iguais: eles mudam o
+   ESTADO da Persona; o lacre só decide se o jogador sabe o nome daquilo. */
+(function () {
+    const LACRES = [['passos', '◆ Passos Secretos'], ['verdadeiro', 'Forma Verdadeira'], ['pura', 'Transmutação Pura'], ['chamado', 'O Chamado'], ['vampiro', 'Vampirismo'], ['hexatombe', 'Hexatombe'], ['apoteose', 'Apoteose (100%)']];
+    window.LACRES_LISTA = LACRES;
+    let G = {}, C = {}, F = {};
+    const val = (o, k) => (o && typeof o[k] === 'boolean') ? o[k] : undefined;
+    window.lacreValor = k => { const f = val(F, k), c = val(C, k), g = val(G, k); return f !== undefined ? f : c !== undefined ? c : !!g; };
+    window.__revel = new Proxy({}, { get: (t, k) => window.lacreValor(k) });
+    window.lacreAberto = k => !!window.__ritMestre || window.lacreValor(k);
+    window.aplicarClassesLacre = function () {
+        document.body.classList.add('lacres-on');
+        LACRES.forEach(([k]) => document.body.classList.toggle('lacre-' + k, window.lacreAberto(k)));
+        painel();
+    };
+    let ultimoEstado = '';
+    function aplicar() {
+        window.aplicarClassesLacre();
+        const est = LACRES.map(([k]) => window.lacreValor(k) ? 1 : 0).join('');
+        if (est === ultimoEstado) return; ultimoEstado = est;
+        try { if (typeof carregarRituais === 'function' && document.getElementById('lista-rituais')) carregarRituais(); } catch (e) {}
+    }
+    // painel no ⚙️ da ficha (só o Mestre): Padrão (segue campanha/global) · Aberto · Lacrado
+    function painel() {
+        const el = document.getElementById('lacres-ficha'), wrap = document.getElementById('cfg-lacres-wrap'); if (!el) return;
+        if (!window.__ritMestre) { if (wrap) wrap.style.display = 'none'; return; }
+        if (wrap) wrap.style.display = '';
+        const herdado = k => { const c = val(C, k); return c !== undefined ? c : !!val(G, k); };
+        el.innerHTML = '<div class="rit-dica" style="margin:0 0 6px">Vale mais que a campanha e o global. "Padrão" segue a campanha.</div>'
+            + LACRES.map(([k, n]) => { const f = val(F, k), h = herdado(k);
+                return `<div class="lf-l"><span>${window.lacreValor(k) ? '🔓' : '🔒'} ${n}</span><select onchange="window.mudarLacreFicha('${k}', this.value)">
+                    <option value="" ${f === undefined ? 'selected' : ''}>Padrão (${h ? 'aberto' : 'lacrado'})</option>
+                    <option value="1" ${f === true ? 'selected' : ''}>Aberto nesta ficha</option>
+                    <option value="0" ${f === false ? 'selected' : ''}>Lacrado nesta ficha</option></select></div>`; }).join('');
+    }
+    window.mudarLacreFicha = async function (k, v) {
+        const valor = v === '' ? firebase.firestore.FieldValue.delete() : v === '1';
+        try { await db.collection('fichas').doc(atual).update({ ['lacres.' + k]: valor }); } catch (e) { console.error(e); alert('Não salvou.'); }
+    };
+    async function iniciar() {
+        const u = firebase.auth().currentUser;
+        if (!u || typeof atual === 'undefined' || !atual) { setTimeout(iniciar, 800); return; }
+        if (window.__ritMestre === undefined) window.__ritMestre = (u.email === 'pedroacpr@gmail.com') && !(window.__simulandoJogador && window.__simulandoJogador());
+        window.aplicarClassesLacre();
+        db.collection('configuracoes').doc('globais').onSnapshot(d => { G = (d.exists && d.data().lacres) || {}; aplicar(); }, e => console.warn('lacres globais', e));
+        let campAtual = null, unsubC = null;
+        db.collection('fichas').doc(atual).onSnapshot(d => {
+            const dd = d.exists ? d.data() : {};
+            F = dd.lacres || {};
+            const camp = dd.campanhaId || '';
+            if (camp !== campAtual) {
+                campAtual = camp; if (unsubC) { unsubC(); unsubC = null; } C = {};
+                if (camp) unsubC = db.collection('campanhas').where('codigo', '==', camp).onSnapshot(sn => { C = (!sn.empty && sn.docs[0].data().revelacoes) || {}; aplicar(); }, e => console.warn('revelacoes', e));
+            }
+            aplicar();
+        });
+    }
+    window.aplicarClassesLacre();
+    setTimeout(iniciar, 1000);
 })();
 </script>
 
