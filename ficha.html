@@ -137,7 +137,12 @@ body.tema-escuro #btn-toggle-iniciativa {
         .sigilo-container::before { content: ""; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 110%; height: 110%; background-image: url('https://pngimg.com/uploads/pentagram/pentagram_PNG22.png'); background-size: contain; background-repeat: no-repeat; background-position: center; opacity: 0.4; z-index: -1; pointer-events: none; transition: all 1s ease; }
 
         .sigilo-container.brilho-sangue { filter: grayscale(0) drop-shadow(0 0 15px rgba(255, 0, 0, 0.8)) !important; mix-blend-mode: normal !important; }
-        .sigilo-container.brilho-sangue::before { filter: sepia(1) hue-rotate(-50deg) saturate(20) brightness(1.2) drop-shadow(0 0 20px #ff0000) drop-shadow(0 0 40px #ff0000) !important; opacity: 1 !important; animation: pulsar-sangue 1.5s infinite alternate !important; }
+        .sigilo-container.brilho-sangue::before { filter: sepia(1) hue-rotate(-50deg) saturate(20) brightness(1.2) drop-shadow(0 0 20px #ff0000) drop-shadow(0 0 40px #ff0000); opacity: 1 !important; animation: pulsar-sangue 1.5s infinite alternate !important; }
+        /* o brilho fica sempre "em movimento" (variação imperceptível): parado, o Safari do iPhone desenha o brilho como um quadrado */
+        @keyframes pulsar-sangue {
+            from { filter: sepia(1) hue-rotate(-50deg) saturate(20) brightness(1.2) drop-shadow(0 0 20px #ff0000) drop-shadow(0 0 40px #ff0000); }
+            to   { filter: sepia(1) hue-rotate(-50deg) saturate(20) brightness(1.22) drop-shadow(0 0 21px #ff0000) drop-shadow(0 0 41px #ff0000); }
+        }
         
         .sigilo-container.brilho-restricao { filter: grayscale(0) drop-shadow(0 0 15px rgba(255, 255, 255, 0.9)) !important; mix-blend-mode: normal !important; }
         body:not(.tema-escuro):not(.tema-hexatombe) .sigilo-container.brilho-restricao { filter: grayscale(100%) drop-shadow(0 0 25px rgba(0, 0, 0, 1)) drop-shadow(0 0 15px rgba(0, 0, 0, 0.9)) brightness(0.4) !important; }
@@ -722,6 +727,7 @@ body.modo-sobrevivencia .status-icon-item.ativo {
 .rit-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 /* Revelações: com o lacre fechado, o jogador não vê o que pertence a ele (o Mestre vê tudo) */
 body.lacres-on:not(.lacre-passos) [data-lacre~="passos"], body.lacres-on:not(.lacre-verdadeiro) [data-lacre~="verdadeiro"], body.lacres-on:not(.lacre-pura) [data-lacre~="pura"],
+body.lacres-on:not(.lacre-arquetipos) #grupo-arquetipo, body.lacres-on:not(.lacre-arquetipos) #fq2-arquetipo,
 body.lacres-on:not(.lacre-chamado) [data-lacre~="chamado"], body.lacres-on:not(.lacre-vampiro) [data-lacre~="vampiro"], body.lacres-on:not(.lacre-hexatombe) [data-lacre~="hexatombe"], body.lacres-on:not(.lacre-apoteose) [data-lacre~="apoteose"]{display:none!important}
 .lacres-ficha{border:1px dashed var(--card-border);padding:10px;margin-bottom:12px}
 .lacres-ficha .lf-l{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:5px 0;font:13px 'Courier Prime',monospace}
@@ -7442,7 +7448,7 @@ let filtroSubAtualAtaques = 'Todos';
     const nivel=main('nivel-personagem')?.value || '0';
     const nex=main('nex-personagem')?.value || '—';
     $('fq-nome').textContent=name;$('fq-origem').textContent=origem;
-    $('fq-classe').textContent=classe ? window.nomeArquetipo(classe).toUpperCase() : '—';
+    $('fq-classe').textContent=(classe && window.nomeArquetipoVisivel ? window.nomeArquetipoVisivel(classe) : '').toUpperCase() || '—';
     $('fq-idade').textContent=idade!=='—' ? 'IDADE '+idade : '';
     [['fq-residencia','RES.','bgResidencia'],['fq-nascimento','NASC.','bgNascimento']].forEach(([id,pref,campo])=>{
       const v=(main(campo)?.value||'').trim(), e=$(id);
@@ -10011,7 +10017,7 @@ let filtroSubAtualAtaques = 'Todos';
         if (arqEl) {
             if (nivel >= 2 && classe) {
                 arqEl.style.display = 'inline';
-                arqEl.innerText = `• ${window.nomeArquetipo(classe)}`;
+                arqEl.innerText = `• ${window.nomeArquetipoVisivel ? window.nomeArquetipoVisivel(classe) : window.nomeArquetipo(classe)}`;
             } else {
                 arqEl.style.display = 'none';
             }
@@ -13161,7 +13167,7 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
    O Mestre sempre vê tudo. Os comandos secretos (despertar, vampiro...) continuam iguais: eles mudam o
    ESTADO da Persona; o lacre só decide se o jogador sabe o nome daquilo. */
 (function () {
-    const LACRES = [['passos', '◆ Passos Secretos'], ['verdadeiro', 'Forma Verdadeira'], ['pura', 'Transmutação Pura'], ['chamado', 'O Chamado'], ['vampiro', 'Vampirismo'], ['hexatombe', 'Hexatombe'], ['apoteose', 'Apoteose (100%)']];
+    const LACRES = [['passos', '◆ Passos Secretos'], ['verdadeiro', 'Forma Verdadeira'], ['pura', 'Transmutação Pura'], ['arquetipos', 'Arquétipos'], ['chamado', 'O Chamado'], ['vampiro', 'Vampirismo'], ['hexatombe', 'Hexatombe'], ['apoteose', 'Apoteose (100%)']];
     window.LACRES_LISTA = LACRES;
     let G = {}, C = {}, F = {};
     const val = (o, k) => (o && typeof o[k] === 'boolean') ? o[k] : undefined;
@@ -13175,8 +13181,18 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
     window.aplicarClassesLacre = function () {
         document.body.classList.add('lacres-on');
         LACRES.forEach(([k]) => document.body.classList.toggle('lacre-' + k, window.lacreAberto(k)));
+        arquetipos();
         painel();
     };
+    // Arquétipos: lacrado = "INDEFINIDO" com 1 e 2 (como era); aberto = os nomes (Modulador, Transmutador)
+    // Arquétipos: lacrado = o campo nem aparece para o jogador; aberto = aparece com os nomes (Modulador, Transmutador)
+    window.nomeArquetipoVisivel = v => (!v || !window.lacreAberto('arquetipos')) ? '' : window.nomeArquetipo(v);
+    function arquetipos() {
+        const sel = document.getElementById('classe-personagem'); if (!sel) return;
+        const lab = sel.parentElement && sel.parentElement.querySelector('label');
+        if (lab) lab.textContent = 'ARQUÉTIPO';
+        [...sel.options].forEach(o => { o.textContent = o.value ? window.nomeArquetipo(o.value) : 'Escolha...'; });
+    }
     let ultimoEstado = '';
     function aplicar() {
         window.aplicarClassesLacre();
