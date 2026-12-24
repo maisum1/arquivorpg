@@ -59,6 +59,8 @@
         .cab .nome { font: 700 15px 'Special Elite', monospace; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .badge { font: 900 9px 'Inter', sans-serif; letter-spacing: 1.5px; text-transform: uppercase; border: 1px solid currentColor; padding: 2px 6px; white-space: nowrap; }
         .badge.tipo { color: var(--san-purple); }
+        .badge.tipo.direta { color: var(--op-red); }   /* Conjuração Direta se distingue do Ritual na lista */
+        .chips.sub { margin-top: -2px; padding-left: 10px; border-left: 2px solid var(--card-border); }
         .st { font: 700 10px 'Inter', sans-serif; letter-spacing: .5px; white-space: nowrap; color: var(--cor-geral); }
         .st.lib { color: var(--ok); }
         .prev { padding: 0 12px 9px; font-size: 13px; color: var(--cor-geral); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -202,7 +204,9 @@
     }
 
     let USER = null, ENTRADAS = [], CAMPS = [], PERSONAS = [], ABERTO = null;
-    const FILTRO = { tipo: 'todos', status: 'todos', busca: '' };
+    const FILTRO = { tipo: 'todos', forma: 'todas', status: 'todos', busca: '' };
+    const FORMAS = [['ritual', 'Ritual'], ['conjuracao', 'Conjuração Direta']];
+    const formaDe = e => ((e.dados || {}).modalidade === 'conjuracao' ? 'conjuracao' : 'ritual');   // sem forma salva = Ritual
 
     function bloquear(msg) { $('app').innerHTML = `<div class="bloqueio">${msg}</div>`; }
 
@@ -218,14 +222,15 @@
         $('app').innerHTML = `
             <details class="aviso-topo"><summary>Como funciona</summary>Guarde aqui traços, talentos, anomalias, vínculos, itens e armas. Tudo nasce <b>oculto</b>; o que você liberar aparece no <b>+ LISTA</b> da ficha de quem você escolher. Para trazer algo de uma ficha, abra o card no modo de edição e toque em <b>📚 BIBLIOTECA</b>.</details>
             <div class="chips rolar" id="chips-tipo"></div>
+            <div class="chips sub" id="chips-forma" style="display:none"></div>
             <div class="chips" id="chips-status"></div>
             <div id="lista"></div>`;
         $('barra').style.display = '';
-        $('op-nova').innerHTML = Object.entries(TIPOS).map(([k, t]) => `<button type="button" data-nova="${k}">${t.nome}</button>`).join('') + '<button type="button" data-importar="1">⤓ Importar sugestões</button>';
+        $('op-nova').innerHTML = Object.entries(TIPOS).map(([k, t]) => k === 'anomalia' ? '<button type="button" data-nova="anomalia" data-forma="ritual">Anomalia: Ritual</button><button type="button" data-nova="anomalia" data-forma="conjuracao">Anomalia: Conjuração Direta</button>' : `<button type="button" data-nova="${k}">${t.nome}</button>`).join('') + '<button type="button" data-importar="1">⤓ Importar sugestões</button>';
         $('busca').addEventListener('input', e => { FILTRO.busca = e.target.value; renderLista(); });
         $('btn-nova').onclick = ev => { ev.stopPropagation(); $('op-nova').classList.toggle('on'); };
         document.addEventListener('click', ev => { if (!ev.target.closest('.menu-nova')) $('op-nova') && $('op-nova').classList.remove('on'); });
-        $('op-nova').onclick = ev => { if (ev.target.closest('[data-importar]')) { $('op-nova').classList.remove('on'); importarSugestoes(); return; } const b = ev.target.closest('[data-nova]'); if (b) { $('op-nova').classList.remove('on'); nova(b.dataset.nova); } };
+        $('op-nova').onclick = ev => { if (ev.target.closest('[data-importar]')) { $('op-nova').classList.remove('on'); importarSugestoes(); return; } const b = ev.target.closest('[data-nova]'); if (b) { $('op-nova').classList.remove('on'); nova(b.dataset.nova, b.dataset.forma); } };
         $('lista').addEventListener('click', cliqueLista);
         $('lista').addEventListener('input', editarCampo);
         $('lista').addEventListener('change', editarCampo);
@@ -264,19 +269,25 @@
         const b = norm(FILTRO.busca);
         return ENTRADAS.filter(e => {
             if (FILTRO.tipo !== 'todos' && tipoDe(e) !== FILTRO.tipo) return false;
+            if (FILTRO.tipo === 'anomalia' && FILTRO.forma !== 'todas' && formaDe(e) !== FILTRO.forma) return false;
             if (FILTRO.status === 'ocultos' && liberado(e)) return false;
             if (FILTRO.status === 'liberados' && !liberado(e)) return false;
             if (b) { const txt = norm([e.nome, e.notaMestre, ...Object.values(e.dados || {}).filter(v => typeof v !== 'object')].join(' ')); if (!txt.includes(b)) return false; }
             return true;
-        }).sort((a, b2) => Object.keys(TIPOS).indexOf(tipoDe(a)) - Object.keys(TIPOS).indexOf(tipoDe(b2)) || String(a.nome || '').localeCompare(String(b2.nome || '')));
+        }).sort((a, b2) => Object.keys(TIPOS).indexOf(tipoDe(a)) - Object.keys(TIPOS).indexOf(tipoDe(b2)) || (tipoDe(a) === 'anomalia' ? (formaDe(a) === 'conjuracao') - (formaDe(b2) === 'conjuracao') : 0) || String(a.nome || '').localeCompare(String(b2.nome || '')));
     }
 
     function renderChips() {
         const cont = {}; ENTRADAS.forEach(e => { const t = tipoDe(e); cont[t] = (cont[t] || 0) + 1; });
         $('chips-tipo').innerHTML = `<button class="chip${FILTRO.tipo === 'todos' ? ' on' : ''}" data-ft="todos">Todos<small>${ENTRADAS.length}</small></button>` +
             Object.entries(TIPOS).map(([k, t]) => `<button class="chip${FILTRO.tipo === k ? ' on' : ''}" data-ft="${k}">${t.nome}<small>${cont[k] || 0}</small></button>`).join('');
+        const fm = $('chips-forma'), anoms = ENTRADAS.filter(e => tipoDe(e) === 'anomalia');
+        fm.style.display = FILTRO.tipo === 'anomalia' ? '' : 'none';
+        fm.innerHTML = `<button class="chip${FILTRO.forma === 'todas' ? ' on' : ''}" data-ff="todas">Todas<small>${anoms.length}</small></button>` +
+            FORMAS.map(([k, n]) => `<button class="chip${FILTRO.forma === k ? ' on' : ''}" data-ff="${k}">${n}<small>${anoms.filter(e => formaDe(e) === k).length}</small></button>`).join('');
+        fm.onclick = ev => { const b = ev.target.closest('[data-ff]'); if (b) { FILTRO.forma = b.dataset.ff; renderTudo(); } };
         $('chips-status').innerHTML = [['todos', 'Todos'], ['ocultos', '🔒 Ocultos'], ['liberados', '✦ Liberados']].map(([k, n]) => `<button class="chip${FILTRO.status === k ? ' on' : ''}" data-fs="${k}">${n}</button>`).join('');
-        $('chips-tipo').onclick = ev => { const b = ev.target.closest('[data-ft]'); if (b) { FILTRO.tipo = b.dataset.ft; renderTudo(); } };
+        $('chips-tipo').onclick = ev => { const b = ev.target.closest('[data-ft]'); if (b) { if (b.dataset.ft !== FILTRO.tipo) FILTRO.forma = 'todas'; FILTRO.tipo = b.dataset.ft; renderTudo(); } };
         $('chips-status').onclick = ev => { const b = ev.target.closest('[data-fs]'); if (b) { FILTRO.status = b.dataset.fs; renderTudo(); } };
     }
     function renderTudo() { renderChips(); renderLista(); }
@@ -354,9 +365,10 @@
         el.innerHTML = L.map(e => {
             const d = e.dados || {}, t = TIPOS[tipoDe(e)] || { nome: '?' };
             const prev = d.efeito || d.descricao || d.condicao || '';
-            const extra = d.complexidade ? ' · ' + d.complexidade : (d.modalidade === 'conjuracao' ? ' · Direta' : '');
+            const anom = tipoDe(e) === 'anomalia', direta = anom && formaDe(e) === 'conjuracao';
+            const extra = (anom ? (direta ? ' · Direta' : ' · Ritual') : '') + (d.complexidade ? ' · ' + d.complexidade : '');
             return `<div class="item${ABERTO === e.id ? ' aberto' : ''}" data-id="${e.id}">
-                <div class="cab" data-abrir="1"><span class="badge tipo">${t.nome}${esc(extra)}</span><span class="nome">${esc(e.nome || d.nome || 'Sem nome')}</span><span class="st${liberado(e) ? ' lib' : ''}">${statusTxt(e)}</span><span class="salvo" data-salvo="1">✓ salvo</span></div>
+                <div class="cab" data-abrir="1"><span class="badge tipo${direta ? ' direta' : ''}">${t.nome}${esc(extra)}</span><span class="nome">${esc(e.nome || d.nome || 'Sem nome')}</span><span class="st${liberado(e) ? ' lib' : ''}">${statusTxt(e)}</span><span class="salvo" data-salvo="1">✓ salvo</span></div>
                 ${prev ? `<div class="prev">${esc(prev)}</div>` : ''}
                 <div class="corpo">${ABERTO === e.id ? corpoHTML(e) : ''}</div>
             </div>`;
@@ -383,6 +395,7 @@
             up = { ['dados.' + k]: v };
             if (k === 'nome') up.nome = v;
             if (k === 'tipoHab' || k === 'tipoPoder') { up.tipo = tipoDe(e); setTimeout(() => { ev.target.blur(); renderLista(); }, 0); }
+            if (k === 'modalidade' || k === 'complexidade') setTimeout(() => { ev.target.blur(); renderTudo(); }, 0);   // etiqueta e contagem de Ritual / Direta
         }
         up.atualizadoEm = Date.now();
         const chave = id + '|' + (k || 'nota');
@@ -459,9 +472,10 @@
         }
         toast(novas.length + ' sugestões importadas (ocultas).');
     }
-    async function nova(tipo) {
+    async function nova(tipo, forma) {
         const t = TIPOS[tipo]; if (!t) return;
-        const r = await db.collection('biblioteca').add({ tipo, col: t.col, nome: t.esqueleto.nome, dados: Object.assign({}, t.esqueleto), notaMestre: '', dono: USER.uid, donoEmail: USER.email || '', paraTodos: false, todasCampanhas: false, campanhas: [], personas: [], criadoEm: Date.now(), atualizadoEm: Date.now() });
+        const dados = Object.assign({}, t.esqueleto); if (forma) { dados.modalidade = forma; if (forma === 'conjuracao') dados.nome = 'Nova Conjuração Direta'; }
+        const r = await db.collection('biblioteca').add({ tipo, col: t.col, nome: dados.nome, dados, notaMestre: '', dono: USER.uid, donoEmail: USER.email || '', paraTodos: false, todasCampanhas: false, campanhas: [], personas: [], criadoEm: Date.now(), atualizadoEm: Date.now() });
         ABERTO = r.id; FILTRO.tipo = 'todos'; FILTRO.status = 'todos'; FILTRO.busca = ''; if ($('busca')) $('busca').value = '';
         renderTudo();
         setTimeout(() => { const c = document.querySelector(`.item[data-id="${r.id}"]`); if (c) { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); const i = c.querySelector('[data-k="nome"]'); if (i) { i.focus(); i.select(); } } }, 200);
