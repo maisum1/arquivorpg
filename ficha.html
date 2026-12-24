@@ -3124,8 +3124,8 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         add('select-tpl-origem', templatesOrigens, t => t.nome);
         add('select-tpl-ataque', templatesAtaques, t => t.nome); // Nome limpo
         add('select-tpl-traco', Object.fromEntries(Object.entries(templatesTracos).filter(([, t]) => !ehMarcaIdade(t))), t => t.nome);   // marcas da idade têm seção própria
-        add('select-tpl-espec', templatesEspecializacoes, t => `${t.nome} (${t.elemento})`);
-        add('select-tpl-anomalia', templatesAnomalias, t => `${t.nome} (${t.elemento})`);
+        add('select-tpl-espec', templatesEspecializacoes, t => t.nome);
+        add('select-tpl-anomalia', templatesAnomalias, t => t.nome);
         add('select-tpl-item', templatesInventario, t => t.nome);
     }
     
@@ -3636,8 +3636,8 @@ let filtroSubAtualAtaques = 'Todos';
                 p.innerHTML = `<strong>Dano:</strong> ${d.dano} | <strong>Tipo:</strong> ${d.tipo}<br><strong>Alcance:</strong> ${d.alcance}${txtClasse}${d.efeito ? `<br><strong>Efeito:</strong> ${d.efeito}` : ''}`; 
             }
         }        else if (tipo === 'traco') { d = templatesTracos[val]; if(d) p.innerHTML = `${d.preRequisito ? `<strong>Pré-requisito:</strong> ${d.preRequisito}<br>` : ''}<strong>Descrição:</strong> ${d.descricao}`; }
-        else if (tipo === 'espec') { d = templatesEspecializacoes[val]; if(d) p.innerHTML = `<strong>Elemento:</strong> ${d.elemento}<br><strong>Efeito:</strong> ${d.descricao}`; }
-        else if (tipo === 'anomalia') { d = templatesAnomalias[val]; if(d) p.innerHTML = `<strong>Elemento:</strong> ${d.elemento}${d.preRequisitos ? '<br><strong>Pré-requisitos:</strong> ' + d.preRequisitos : ''}<br><strong>Efeito:</strong> ${d.efeito || d.descricao}`; }
+        else if (tipo === 'espec') { d = templatesEspecializacoes[val]; if(d) p.innerHTML = `<strong>Efeito:</strong> ${d.descricao}`; }
+        else if (tipo === 'anomalia') { d = templatesAnomalias[val]; if(d) p.innerHTML = `${d.preRequisitos ? '<strong>Pré-requisitos:</strong> ' + d.preRequisitos + '<br>' : ''}<strong>Efeito:</strong> ${d.efeito || d.descricao}`; }
         else if (tipo === 'item') { d = templatesInventario[val]; if(d) p.innerHTML = `<strong>Categoria:</strong> ${d.categoria} | <strong>Efeito:</strong> ${d.descricao}`; }
         else if (tipo === 'origem') { d = templatesOrigens[val]; if(d) p.innerHTML = `<span style="display:block; margin-bottom:8px;"><strong>Descrição:</strong> ${d.desc}</span><strong style="color:var(--op-red)">Perícias Treinadas:</strong> ${d.p1}${d.s1 ? ' (' + d.s1 + ')' : ''} (+3), ${d.p2}${d.s2 ? ' (' + d.s2 + ')' : ''} (+1)<br><strong style="color:var(--op-red)">Nível de Crédito:</strong> ${nomeNivelCredito(d.ncBase)}`; }
     }
@@ -4828,7 +4828,7 @@ let filtroSubAtualAtaques = 'Todos';
             if(!c) return;
             c.innerHTML = RIT_AJUDA; 
             window.__ritFq = [];   // resumo para a ficha rápida
-            const cE = { "Morte": "var(--cor-morte)", "Sangue": "var(--op-red)", "Energia": "#483d8b", "Conhecimento": "#b8860b", "Nenhum": "var(--op-ink)" }; 
+            const cE = {}; // elementos cortados 
             
             // CHECAGEM DIRETA E INFALÍVEL
             const currentUser = firebase.auth().currentUser;
@@ -4893,7 +4893,7 @@ let filtroSubAtualAtaques = 'Todos';
         if(unsubPod) unsubPod(); const p = (isHexatombe || globalHexatombe) ? "hexa_poderes" : "poderes"; 
         unsubPod = db.collection("fichas").doc(atual).collection(p).onSnapshot(snap => { 
             const c = document.getElementById('lista-poderes'); window.__podFq = []; c.innerHTML = ehMestreFicha() ? subBtnColar('poderes') : ""; 
-            const cE = { "Morte": "var(--cor-morte)", "Sangue": "var(--op-red)", "Energia": "#483d8b", "Conhecimento": "#b8860b", "Geral": "var(--op-ink)", "Nenhum": "var(--op-ink)" }; 
+            const cE = {}; // elementos cortados 
             const isSuperAdmin = (firebase.auth().currentUser && firebase.auth().currentUser.email === "pedroacpr@gmail.com") && !window.__simulandoJogador();
 
             // Lê o nível de Exposição (NEX) atual da ficha
@@ -4923,17 +4923,6 @@ let filtroSubAtualAtaques = 'Todos';
             <div class="rit-field" style="grid-column: span 2;">
                 <span class="rit-label" style="color:${cor}">Identificação</span>
                 <input type="text" class="rit-input" placeholder="Nome da Especialização ou Vínculo..." value="${po.nome || ''}" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'poderes', 'nome', this.value)">
-            </div>
-            <div class="rit-field" style="display:none;">
-                <span class="rit-label" style="color:${cor}">Vínculo Oculto</span>
-                <select class="rit-input" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'poderes', 'elemento', this.value)">
-                    <option value="Nenhum" ${po.elemento=='Nenhum'?'selected':''}>Nenhum</option>
-                    <option value="Morte" ${po.elemento=='Morte'?'selected':''}>Morte</option>
-                    <option value="Sangue" ${po.elemento=='Sangue'?'selected':''}>Sangue</option>
-                    <option value="Energia" ${po.elemento=='Energia'?'selected':''}>Energia</option>
-                    <option value="Conhecimento" ${po.elemento=='Conhecimento'?'selected':''}>Conhecimento</option>
-                    <option value="Geral" ${po.elemento=='Geral'?'selected':''}>Geral</option>
-                </select>
             </div>
         </div>
         <div class="rit-grid-2" style="margin-bottom:10px;"><label class="rit-field"><span class="rit-label" style="color:${cor}">Tipo</span><select class="rit-input" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'poderes', 'tipoPoder', this.value)"><option value="especializacao" ${ehVinc ? '' : 'selected'}>Especialização</option><option value="vinculo" ${ehVinc ? 'selected' : ''}>Vínculo</option></select></label>${ehVinc ? `<label class="rit-field"><span class="rit-label" style="color:${cor}">Grau (custo-recompensa)</span><select class="rit-input" onclick="event.stopPropagation()" onchange="updateSub('${id}', 'poderes', 'complexidade', this.value)">${ritOpcoesComplex(po.complexidade)}</select></label>` : `<div class="rit-info" style="margin:0;align-self:end">Habilidade aprendida: custos e descrição.</div>`}</div>
@@ -5254,7 +5243,7 @@ let filtroSubAtualAtaques = 'Todos';
         const p = (isHexatombe || globalHexatombe) ? "hexa_rituais" : "rituais"; 
         let novaRef = db.collection("fichas").doc(atual).collection(p).doc();
         menusAbertos.add('rit-' + novaRef.id);
-        await novaRef.set({ nome: "Nova Anomalia", elemento: "Nenhum", preRequisitos: "", custoAdicional: "", efeito: "", concluido: false, complexidade: "", modalidade: "ritual", primeiraExecucao: true, amplificadores: {}, incompleto: false, espontanea: false, descricao: "", aprendido: false, primeiraConjuracao: false, tempoAprendizado: "", tempoConjuracao: "", alcance: "", alvo: "", duracao: "", custoPe: "", custoSanidade: "", simbolo: "" }); 
+        await novaRef.set({ nome: "Nova Anomalia", preRequisitos: "", custoAdicional: "", efeito: "", concluido: false, complexidade: "", modalidade: "ritual", primeiraExecucao: true, amplificadores: {}, incompleto: false, espontanea: false, descricao: "", aprendido: false, primeiraConjuracao: false, tempoAprendizado: "", tempoConjuracao: "", alcance: "", alvo: "", duracao: "", custoPe: "", custoSanidade: "", simbolo: "" }); 
         setTimeout(() => { let el = document.getElementById('rit-' + novaRef.id); if(el) el.parentElement.scrollIntoView({behavior: "smooth", block: "center"}); }, 300);
     }
     
@@ -5262,7 +5251,7 @@ let filtroSubAtualAtaques = 'Todos';
         const p = (isHexatombe || globalHexatombe) ? "hexa_poderes" : "poderes"; 
         let novaRef = db.collection("fichas").doc(atual).collection(p).doc();
         menusAbertos.add('pod-' + novaRef.id);
-        await novaRef.set({ nome: "Novo Vínc./Especialização", elemento: "Nenhum", tipoPoder: "especializacao", custoPf: "", custoPl: "", custoAdicional: "", condicao: "", efeito: "", descricao: "", afinidade: "", concluido: false }); 
+        await novaRef.set({ nome: "Novo Vínc./Especialização", tipoPoder: "especializacao", custoPf: "", custoPl: "", custoAdicional: "", condicao: "", efeito: "", descricao: "", afinidade: "", concluido: false }); 
         setTimeout(() => { let el = document.getElementById('pod-' + novaRef.id); if(el) el.parentElement.scrollIntoView({behavior: "smooth", block: "center"}); }, 300);
     }
     
@@ -5429,7 +5418,7 @@ let filtroSubAtualAtaques = 'Todos';
                 const efBuffed = (r.buffed?.efeito || r.efeito || '').replace(/\n/g, '\\n').replace(/"/g, '\\"');
                 const afinBuffed = (r.buffed?.afinidade || r.afinidade || '').replace(/\n/g, '\\n').replace(/"/g, '\\"');
 
-                const template = `    "${ritId}": { nome: "${r.nome || ''}", elemento: "${r.elemento || 'Nenhum'}", complexidade: "${r.complexidade || ''}", modalidade: "${r.modalidade || 'ritual'}", preRequisitos: "${(r.preRequisitos || '').replace(/"/g, '\\"')}", simbolo: "", tempoAprendizado: "${r.tempoAprendizado || ''}", primeiraConjuracao: false, tempoConjuracao: "${r.tempoConjuracao || ''}", alcance: "${r.alcance || ''}", alvo: "${r.alvo || ''}", duracao: "${r.duracao || ''}", custoAdicional: "${String(r.custoAdicional || '').replace(/"/g, '\\"')}", custoPe: "${r.custoPe || ''}", custoSanidade: "${r.custoSanidade || ''}", efeito: "${efBase}", descricao: "${descBase}", afinidade: "${afinBase}", buffed: { nome: "${r.buffed?.nome || r.nome || ''}", complexidade: "${r.buffed?.complexidade || r.complexidade || ''}", modalidade: "${r.buffed?.modalidade || r.modalidade || 'ritual'}", preRequisitos: "${(r.buffed?.preRequisitos || r.preRequisitos || '').replace(/"/g, '\\"')}", simbolo: "", tempoAprendizado: "${r.buffed?.tempoAprendizado || r.tempoAprendizado || ''}", primeiraConjuracao: false, tempoConjuracao: "${r.buffed?.tempoConjuracao || r.tempoConjuracao || ''}", alcance: "${r.buffed?.alcance || r.alcance || ''}", alvo: "${r.buffed?.alvo || r.alvo || ''}", duracao: "${r.buffed?.duracao || r.duracao || ''}", custoAdicional: "${String((r.buffed || {}).custoAdicional || r.custoAdicional || '').replace(/"/g, '\\"')}", custoPe: "${r.buffed?.custoPe || r.custoPe || ''}", custoSanidade: "${r.buffed?.custoSanidade || r.custoSanidade || ''}", efeito: "${efBuffed}", descricao: "${descBuffed}", afinidade: "${afinBuffed}" } },`;
+                const template = `    "${ritId}": { nome: "${r.nome || ''}", complexidade: "${r.complexidade || ''}", modalidade: "${r.modalidade || 'ritual'}", preRequisitos: "${(r.preRequisitos || '').replace(/"/g, '\\"')}", simbolo: "", tempoAprendizado: "${r.tempoAprendizado || ''}", primeiraConjuracao: false, tempoConjuracao: "${r.tempoConjuracao || ''}", alcance: "${r.alcance || ''}", alvo: "${r.alvo || ''}", duracao: "${r.duracao || ''}", custoAdicional: "${String(r.custoAdicional || '').replace(/"/g, '\\"')}", custoPe: "${r.custoPe || ''}", custoSanidade: "${r.custoSanidade || ''}", efeito: "${efBase}", descricao: "${descBase}", afinidade: "${afinBase}", buffed: { nome: "${r.buffed?.nome || r.nome || ''}", complexidade: "${r.buffed?.complexidade || r.complexidade || ''}", modalidade: "${r.buffed?.modalidade || r.modalidade || 'ritual'}", preRequisitos: "${(r.buffed?.preRequisitos || r.preRequisitos || '').replace(/"/g, '\\"')}", simbolo: "", tempoAprendizado: "${r.buffed?.tempoAprendizado || r.tempoAprendizado || ''}", primeiraConjuracao: false, tempoConjuracao: "${r.buffed?.tempoConjuracao || r.tempoConjuracao || ''}", alcance: "${r.buffed?.alcance || r.alcance || ''}", alvo: "${r.buffed?.alvo || r.alvo || ''}", duracao: "${r.buffed?.duracao || r.duracao || ''}", custoAdicional: "${String((r.buffed || {}).custoAdicional || r.custoAdicional || '').replace(/"/g, '\\"')}", custoPe: "${r.buffed?.custoPe || r.custoPe || ''}", custoSanidade: "${r.buffed?.custoSanidade || r.custoSanidade || ''}", efeito: "${efBuffed}", descricao: "${descBuffed}", afinidade: "${afinBuffed}" } },`;
 
                 await navigator.clipboard.writeText(template);
                 alert("✅ CÓDIGO COMPACTO EXPORTADO!\n\nEle foi copiado em formato de linha única para a sua Área de Transferência.\n\nLembre-se de salvar a imagem do símbolo separadamente e adicionar o link na propriedade 'simbolo'!");
@@ -5466,7 +5455,7 @@ let filtroSubAtualAtaques = 'Todos';
                 const desc = (po.descricao || '').replace(/\n/g, '\\n').replace(/"/g, '\\"');
                 const afin = (po.afinidade || '').replace(/\n/g, '\\n').replace(/"/g, '\\"');
                 const esc2 = s => String(s || '').replace(/\n/g, '\\n').replace(/"/g, '\\"');
-                const template = `    "${podId}": { nome: "${po.nome || ''}", elemento: "${po.elemento || 'Geral'}", tipoPoder: "${po.tipoPoder || 'especializacao'}", custoPf: "${esc2(po.custoPf)}", custoPl: "${esc2(po.custoPl)}", custoAdicional: "${esc2(po.custoAdicional)}", condicao: "${esc2(po.condicao)}", efeito: "${esc2(po.efeito)}", descricao: "${desc}", afinidade: "${afin}" },`;
+                const template = `    "${podId}": { nome: "${po.nome || ''}", tipoPoder: "${po.tipoPoder || 'especializacao'}", custoPf: "${esc2(po.custoPf)}", custoPl: "${esc2(po.custoPl)}", custoAdicional: "${esc2(po.custoAdicional)}", condicao: "${esc2(po.condicao)}", efeito: "${esc2(po.efeito)}", descricao: "${desc}", afinidade: "${afin}" },`;
                 await navigator.clipboard.writeText(template);
                 alert("✅ ESPECIALIZAÇÃO EXPORTADA!\n\nCopiada em formato compacto de linha única para colar em 'templatesEspecializacoes'.");
             }
@@ -8996,7 +8985,7 @@ let filtroSubAtualAtaques = 'Todos';
             if (!c) return;
             c.innerHTML = RIT_AJUDA;
             window.__ritFq = [];
-            const cE = { "Morte": "var(--cor-morte)", "Sangue": "var(--op-red)", "Energia": "#483d8b", "Conhecimento": "#b8860b", "Nenhum": "var(--op-ink)" };
+            const cE = {}; // elementos cortados
 
             const currentUser = firebase.auth().currentUser;
             const isSuperAdmin = currentUser && (currentUser.email === "pedroacpr@gmail.com") && !window.__simulandoJogador();
@@ -9066,7 +9055,7 @@ let filtroSubAtualAtaques = 'Todos';
             const b = r.buffed || {};
             const inc = r.incompletoData || {};
 
-            const template = `    "${ritId}": { nome: "${r.nome || ''}", elemento: "${r.elemento || 'Nenhum'}", complexidade: "${r.complexidade || ''}", modalidade: "${r.modalidade || 'ritual'}", preRequisitos: "${esc(r.preRequisitos)}", simbolo: "", tempoAprendizado: "${r.tempoAprendizado || ''}", primeiraConjuracao: false, tempoConjuracao: "${r.tempoConjuracao || ''}", alcance: "${r.alcance || ''}", alvo: "${r.alvo || ''}", duracao: "${r.duracao || ''}", resistencia: "${esc(r.resistencia)}", custoAdicional: "${esc(r.custoAdicional)}", custoPe: "${r.custoPe || ''}", custoSanidade: "${r.custoSanidade || ''}", efeito: "${esc(r.efeito)}", descricao: "${esc(r.descricao)}", afinidade: "${esc(r.afinidade)}", buffed: { nome: "${b.nome || r.nome || ''}", complexidade: "${b.complexidade || r.complexidade || ''}", modalidade: "${b.modalidade || r.modalidade || 'ritual'}", preRequisitos: "${esc(b.preRequisitos || r.preRequisitos)}", simbolo: "", tempoAprendizado: "${b.tempoAprendizado || r.tempoAprendizado || ''}", primeiraConjuracao: false, tempoConjuracao: "${b.tempoConjuracao || ''}", alcance: "${b.alcance || r.alcance || ''}", alvo: "${b.alvo || r.alvo || ''}", duracao: "${b.duracao || r.duracao || ''}", resistencia: "${esc(b.resistencia || r.resistencia)}", custoAdicional: "${esc(b.custoAdicional || r.custoAdicional)}", custoPe: "${b.custoPe || r.custoPe || ''}", custoSanidade: "${b.custoSanidade || r.custoSanidade || ''}", efeito: "${esc(b.efeito || r.efeito)}", descricao: "${esc(b.descricao || r.descricao)}", afinidade: "${esc(b.afinidade || r.afinidade)}" }, incompletoData: { nome: "${inc.nome || r.nome || ''}", complexidade: "${inc.complexidade || r.complexidade || ''}", modalidade: "${inc.modalidade || r.modalidade || 'ritual'}", preRequisitos: "${esc(inc.preRequisitos || r.preRequisitos)}", simbolo: "", tempoAprendizado: "${inc.tempoAprendizado || r.tempoAprendizado || ''}", primeiraConjuracao: false, tempoConjuracao: "${inc.tempoConjuracao || r.tempoConjuracao || ''}", alcance: "${inc.alcance || r.alcance || ''}", alvo: "${inc.alvo || r.alvo || ''}", duracao: "${inc.duracao || r.duracao || ''}", resistencia: "${esc(inc.resistencia || r.resistencia)}", custoAdicional: "${esc(inc.custoAdicional || r.custoAdicional)}", custoPe: "${inc.custoPe || r.custoPe || ''}", custoSanidade: "${inc.custoSanidade || r.custoSanidade || ''}", efeito: "${esc(inc.efeito || r.efeito)}", descricao: "${esc(inc.descricao || r.descricao)}", afinidade: "${esc(inc.afinidade || r.afinidade)}" } },`;
+            const template = `    "${ritId}": { nome: "${r.nome || ''}", complexidade: "${r.complexidade || ''}", modalidade: "${r.modalidade || 'ritual'}", preRequisitos: "${esc(r.preRequisitos)}", simbolo: "", tempoAprendizado: "${r.tempoAprendizado || ''}", primeiraConjuracao: false, tempoConjuracao: "${r.tempoConjuracao || ''}", alcance: "${r.alcance || ''}", alvo: "${r.alvo || ''}", duracao: "${r.duracao || ''}", resistencia: "${esc(r.resistencia)}", custoAdicional: "${esc(r.custoAdicional)}", custoPe: "${r.custoPe || ''}", custoSanidade: "${r.custoSanidade || ''}", efeito: "${esc(r.efeito)}", descricao: "${esc(r.descricao)}", afinidade: "${esc(r.afinidade)}", buffed: { nome: "${b.nome || r.nome || ''}", complexidade: "${b.complexidade || r.complexidade || ''}", modalidade: "${b.modalidade || r.modalidade || 'ritual'}", preRequisitos: "${esc(b.preRequisitos || r.preRequisitos)}", simbolo: "", tempoAprendizado: "${b.tempoAprendizado || r.tempoAprendizado || ''}", primeiraConjuracao: false, tempoConjuracao: "${b.tempoConjuracao || ''}", alcance: "${b.alcance || r.alcance || ''}", alvo: "${b.alvo || r.alvo || ''}", duracao: "${b.duracao || r.duracao || ''}", resistencia: "${esc(b.resistencia || r.resistencia)}", custoAdicional: "${esc(b.custoAdicional || r.custoAdicional)}", custoPe: "${b.custoPe || r.custoPe || ''}", custoSanidade: "${b.custoSanidade || r.custoSanidade || ''}", efeito: "${esc(b.efeito || r.efeito)}", descricao: "${esc(b.descricao || r.descricao)}", afinidade: "${esc(b.afinidade || r.afinidade)}" }, incompletoData: { nome: "${inc.nome || r.nome || ''}", complexidade: "${inc.complexidade || r.complexidade || ''}", modalidade: "${inc.modalidade || r.modalidade || 'ritual'}", preRequisitos: "${esc(inc.preRequisitos || r.preRequisitos)}", simbolo: "", tempoAprendizado: "${inc.tempoAprendizado || r.tempoAprendizado || ''}", primeiraConjuracao: false, tempoConjuracao: "${inc.tempoConjuracao || r.tempoConjuracao || ''}", alcance: "${inc.alcance || r.alcance || ''}", alvo: "${inc.alvo || r.alvo || ''}", duracao: "${inc.duracao || r.duracao || ''}", resistencia: "${esc(inc.resistencia || r.resistencia)}", custoAdicional: "${esc(inc.custoAdicional || r.custoAdicional)}", custoPe: "${inc.custoPe || r.custoPe || ''}", custoSanidade: "${inc.custoSanidade || r.custoSanidade || ''}", efeito: "${esc(inc.efeito || r.efeito)}", descricao: "${esc(inc.descricao || r.descricao)}", afinidade: "${esc(inc.afinidade || r.afinidade)}" } },`;
 
             await navigator.clipboard.writeText(template);
             alert("📤 ANOMALIA EXPORTADA!\n\nCopiado em linha única (com Resistência, Verdadeiro e Incompleto) para sua Área de Transferência.");
@@ -9095,7 +9084,7 @@ let filtroSubAtualAtaques = 'Todos';
             const po = doc.data();
             const podId = po.nome ? po.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, '_').toLowerCase() : 'nova_especializacao';
             const esc = s => String(s || '').replace(/\n/g, '\\n').replace(/"/g, '\\"');
-            const template = `    "${podId}": { nome: "${po.nome || ''}", elemento: "${po.elemento || 'Geral'}", tipoPoder: "${po.tipoPoder || 'especializacao'}", complexidade: "${po.complexidade || ''}", custoPf: "${esc(po.custoPf)}", custoPl: "${esc(po.custoPl)}", custoAdicional: "${esc(po.custoAdicional)}", condicao: "${esc(po.condicao)}", efeito: "${esc(po.efeito)}", descricao: "${esc(po.descricao)}", afinidade: "${esc(po.afinidade)}" },`;
+            const template = `    "${podId}": { nome: "${po.nome || ''}", tipoPoder: "${po.tipoPoder || 'especializacao'}", complexidade: "${po.complexidade || ''}", custoPf: "${esc(po.custoPf)}", custoPl: "${esc(po.custoPl)}", custoAdicional: "${esc(po.custoAdicional)}", condicao: "${esc(po.condicao)}", efeito: "${esc(po.efeito)}", descricao: "${esc(po.descricao)}", afinidade: "${esc(po.afinidade)}" },`;
             await navigator.clipboard.writeText(template);
             alert("📤 ESPECIALIZAÇÃO EXPORTADA!");
         } catch(e) { alert("Erro ao copiar especialização: " + e); }
