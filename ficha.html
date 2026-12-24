@@ -13150,32 +13150,49 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
         if (wrap) wrap.style.display = '';
         const herdado = k => { const c = val(C, k); return c !== undefined ? c : !!val(G, k); };
         el.innerHTML = '<div class="rit-dica" style="margin:0 0 6px">Vale mais que a campanha e o global. "Padrão" segue a campanha.</div>'
-            + LACRES.map(([k, n]) => { const f = val(F, k), h = herdado(k);
+            + LACRES.map(([k, n]) => { const f = val(F, k), h = herdado(k), au = !!((DD || {}).lacresAuto || {})[k];
                 return `<div class="lf-l"><span>${window.lacreValor(k) ? '🔓' : '🔒'} ${n}</span><select onchange="window.mudarLacreFicha('${k}', this.value)">
                     <option value="" ${f === undefined ? 'selected' : ''}>Padrão (${h ? 'aberto' : 'lacrado'})</option>
-                    <option value="1" ${f === true ? 'selected' : ''}>Aberto nesta ficha</option>
+                    <option value="1" ${f === true ? 'selected' : ''}>${au ? 'Aberto (estado ativo)' : 'Aberto nesta ficha'}</option>
                     <option value="0" ${f === false ? 'selected' : ''}>Lacrado nesta ficha</option></select></div>`; }).join('');
     }
     window.mudarLacreFicha = async function (k, v) {
         const valor = v === '' ? firebase.firestore.FieldValue.delete() : v === '1';
-        try { await db.collection('fichas').doc(atual).update({ ['lacres.' + k]: valor }); } catch (e) { console.error(e); alert('Não salvou.'); }
+        // escolha do Mestre: deixa de ser automática (a sincronização com o estado não mexe mais nela)
+        try { await db.collection('fichas').doc(atual).update({ ['lacres.' + k]: valor, ['lacresAuto.' + k]: firebase.firestore.FieldValue.delete() }); } catch (e) { console.error(e); alert('Não salvou.'); }
     };
+    // ---- estado ↔ lacre: quando a Persona entra num estado (comando secreto, botão da Mesa ou do Hub, global),
+    //      o lacre daquilo abre sozinho nesta ficha; quando sai, volta ao Padrão.
+    //      Não abre se o Mestre lacrou de propósito (na ficha ou na campanha). ----
+    const ESTADO = { chamado: 'chamado', vampiro: 'vampiro', hexatombe: 'hexatombe', apoteose: 'extremos' };
+    let GS = {}, DD = null, campPronto = false;
+    function sincronizarEstados() {
+        if (!DD || !campPronto || typeof atual === 'undefined' || !atual) return;
+        const del = firebase.firestore.FieldValue.delete(), auto = DD.lacresAuto || {}, up = {};
+        Object.entries(ESTADO).forEach(([k, campo]) => {
+            const ativo = !!DD[campo] || (campo !== 'vampiro' && !!GS[campo]);
+            const f = val(F, k), c = val(C, k);
+            if (ativo && f === undefined && c !== false) { up['lacres.' + k] = true; up['lacresAuto.' + k] = true; }
+            else if (!ativo && f === true && auto[k]) { up['lacres.' + k] = del; up['lacresAuto.' + k] = del; }
+        });
+        if (Object.keys(up).length) db.collection('fichas').doc(atual).update(up).catch(e => console.warn('lacres auto', e));
+    }
     async function iniciar() {
         const u = firebase.auth().currentUser;
         if (!u || typeof atual === 'undefined' || !atual) { setTimeout(iniciar, 800); return; }
         if (window.__ritMestre === undefined) window.__ritMestre = (u.email === 'pedroacpr@gmail.com') && !(window.__simulandoJogador && window.__simulandoJogador());
         window.aplicarClassesLacre();
-        db.collection('configuracoes').doc('globais').onSnapshot(d => { G = (d.exists && d.data().lacres) || {}; aplicar(); }, e => console.warn('lacres globais', e));
+        db.collection('configuracoes').doc('globais').onSnapshot(d => { GS = d.exists ? d.data() : {}; G = GS.lacres || {}; aplicar(); sincronizarEstados(); }, e => console.warn('lacres globais', e));
         let campAtual = null, unsubC = null;
         db.collection('fichas').doc(atual).onSnapshot(d => {
             const dd = d.exists ? d.data() : {};
-            F = dd.lacres || {};
+            DD = dd; F = dd.lacres || {};
             const camp = dd.campanhaId || '';
             if (camp !== campAtual) {
-                campAtual = camp; if (unsubC) { unsubC(); unsubC = null; } C = {};
-                if (camp) unsubC = db.collection('campanhas').where('codigo', '==', camp).onSnapshot(sn => { C = (!sn.empty && sn.docs[0].data().revelacoes) || {}; aplicar(); }, e => console.warn('revelacoes', e));
+                campAtual = camp; if (unsubC) { unsubC(); unsubC = null; } C = {}; campPronto = !camp;
+                if (camp) unsubC = db.collection('campanhas').where('codigo', '==', camp).onSnapshot(sn => { C = (!sn.empty && sn.docs[0].data().revelacoes) || {}; campPronto = true; aplicar(); sincronizarEstados(); }, e => { console.warn('revelacoes', e); campPronto = true; });
             }
-            aplicar();
+            aplicar(); sincronizarEstados();
         });
     }
     window.aplicarClassesLacre();
