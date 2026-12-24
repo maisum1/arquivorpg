@@ -720,6 +720,20 @@ body.modo-sobrevivencia .status-icon-item.ativo {
 .rit-info{font:12px/1.5 'Courier Prime',monospace;padding:7px 10px;border:1px dashed var(--card-border);margin:10px 0;background:rgba(0,0,0,.03);color:var(--op-ink)}
 .rit-info div{margin-top:4px;color:var(--op-red)}
 .rit-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.rit-passos{border:1px dashed var(--card-border);padding:8px 10px;margin:0 0 12px}
+.rit-passos-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.rit-passos-h select{width:auto;padding:2px 4px}
+.rit-passo{display:flex;align-items:center;gap:6px;margin:4px 0}
+.rit-passo .rit-input{flex:1 1 auto;min-width:0}
+.rit-passo-m{-webkit-appearance:none;appearance:none;background:transparent;border:1px solid var(--card-border);color:var(--cor-geral);font:16px/1 serif;width:30px;height:28px;cursor:pointer;flex:0 0 auto}
+.rit-passo-m.on{border-color:var(--op-ink);color:var(--op-ink);background:var(--card-hover)}
+.rit-passo-oculto{font:12px 'Courier Prime',monospace;color:var(--cor-geral);font-style:italic}
+.rit-dica{font:11.5px 'Courier Prime',monospace;color:var(--cor-geral);margin-top:4px}
+.d-passos{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:6px 0}
+.d-passos b{font:700 10px 'Inter',sans-serif;letter-spacing:.08em;text-transform:uppercase;margin-right:4px}
+.d-passos .rit-passo-m{width:26px;height:24px;font-size:14px}
+.d-passos small{font:700 10px 'Inter',sans-serif;color:var(--cor-geral);margin-left:4px}
+.d-passo-nota{font:13px/1.5 'Courier Prime',monospace;margin:2px 0 2px 4px}
 .rit-chip{display:inline-flex;align-items:center;cursor:pointer;border:1px solid var(--card-border);padding:4px 9px;font:700 10px 'Inter',sans-serif;letter-spacing:.05em;text-transform:uppercase;user-select:none;-webkit-user-select:none;color:var(--op-ink)}
 .rit-chip input{display:none}
 .rit-chip.on{background:var(--op-ink);color:var(--bg-paper);border-color:var(--op-ink)}
@@ -2467,6 +2481,11 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
 
 <div id="modal-tpl-anomalia" class="modal-padrao">
     <h3 class="section-header" style="margin:0 0 15px 0; display: block;">BANCO DE ANOMALIAS</h3>
+    <div class="filtros-container" style="justify-content: center; margin-bottom: 8px;">
+        <button class="btn-filtro active" onclick="setFiltroModal('select-tpl-anomalia', 'Todos', this)">TODOS</button>
+        <button class="btn-filtro" onclick="setFiltroModal('select-tpl-anomalia', 'Ritual', this)">RITUAL</button>
+        <button class="btn-filtro" onclick="setFiltroModal('select-tpl-anomalia', 'Conjuração Direta', this)">CONJURAÇÃO DIRETA</button>
+    </div>
     <input type="text" class="search-banco" placeholder="Pesquisar anomalia..." onkeyup="filtrarBanco(this, 'select-tpl-anomalia')">
     <select id="select-tpl-anomalia" class="lista-padronizada" size="6" onchange="previewTemplate('anomalia')">
         <option value="" style="color:var(--hp-red) !important; font-weight:bold;">Selecione uma Anomalia...</option>
@@ -3104,6 +3123,8 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
         return String(ta).localeCompare(String(tb), 'pt', { sensitivity: 'base' });
     }
     window.cmpOpcaoTpl = cmpOpcaoTpl;
+    // filtro do banco de anomalias: a forma (Ritual ou Conjuração Direta)
+    window.formaAnomalia = v => (v && (v.modalidade === 'conjuracao' || /conjura/i.test(v.modalidade || ''))) ? 'Conjuração Direta' : 'Ritual';
     function popularModais() {
         const add = (id, dict, textFn) => {
             const sel = document.getElementById(id); if(!sel) return;
@@ -3114,6 +3135,7 @@ body.tema-hexatombe .fq-character img:not(.fq-cutout){mix-blend-mode:screen}
                 opt.value = k; 
                 opt.text = textFn(v); // Nome limpo sem colchetes
                 if(v.categoria) opt.dataset.categoria = v.categoria;
+                if (id === 'select-tpl-anomalia') opt.dataset.categoria = window.formaAnomalia(v);
                 if(v.classificacao) opt.dataset.classificacao = v.classificacao;
                 if(v.alcance) opt.dataset.alcance = v.alcance;
                 if(v.categoria === 'Anômalo' || v.anomalo) opt.dataset.anomalo = "true";
@@ -5308,6 +5330,10 @@ let filtroSubAtualAtaques = 'Todos';
         if (c === 'rituais') { d = Object.assign({}, templatesAnomalias[ch]); prefix = 'rit-'; }
         if (c === 'inventario') { d = Object.assign({}, templatesInventario[ch]); prefix = 'inv-'; }
         if (c === 'rituais' && d && d.primeiraExecucao === undefined) d.primeiraExecucao = true;   // ritual novo: primeira execução ainda pendente
+        if (c === 'rituais' && d && d.bibId) {   // da Biblioteca: entra sem o progresso de quem mandou (domínio, Passos, Verdadeiro)
+            d.primeiraExecucao = true; d.aguardando = false; d.amplificadores = {}; d.aprendido = false; d.puraDominada = false;
+            if (Array.isArray(d.passos)) d.passos = d.passos.map(x => ({ ok: false, nota: (x && x.nota) || '' }));
+        }
         if (['rituais', 'habilidades', 'poderes', 'ataques', 'inventario'].includes(c) && d && d.concluido === undefined) d.concluido = true;   // do banco já vem pronto: aparece na visualização simplificada
         
         if (d && Object.keys(d).length > 0) { 
@@ -8849,6 +8875,33 @@ let filtroSubAtualAtaques = 'Todos';
         await db.collection("fichas").doc(atual).collection((isHexatombe || globalHexatombe) ? "hexa_rituais" : "rituais").doc(id).update(up);
     };
 
+    // ---- Passos Secretos: marcadores até o Verdadeiro (todos achados = Verdadeiro) ----
+    // passos: [{ ok, nota }] na raiz da anomalia. Sem lista salva: um por nível de Complexidade
+    // (antigos já Verdadeiros entram com todos marcados).
+    const RIT_NIVEL = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
+    window.__ritDocs = window.__ritDocs || {};
+    window.ritPassos = function(r) {
+        r = r || {};
+        if (Array.isArray(r.passos)) return r.passos.map(x => ({ ok: !!(x && x.ok), nota: (x && x.nota) || '' }));
+        return Array.from({ length: RIT_NIVEL[r.complexidade] || 1 }, () => ({ ok: !!r.aprendido, nota: '' }));
+    };
+    async function ritSalvarPassos(id, arr) {
+        const todos = arr.length > 0 && arr.every(x => x.ok);
+        const up = { passos: arr, aprendido: todos };
+        if (todos) up.incompleto = false;
+        menusAbertos.add('rit-' + id);
+        await db.collection("fichas").doc(atual).collection((isHexatombe || globalHexatombe) ? "hexa_rituais" : "rituais").doc(id).update(up);
+        if (todos && !(window.__ritDocs[id] || {}).aprendido && typeof toast === 'function') toast('Todos os Passos: a anomalia agora é Verdadeira.');
+    }
+    window.ritPassoToggle = (id, i) => { const arr = window.ritPassos(window.__ritDocs[id]); if (!arr[i]) return; arr[i].ok = !arr[i].ok; ritSalvarPassos(id, arr); };
+    window.ritPassoNota = (id, i, txt) => { const arr = window.ritPassos(window.__ritDocs[id]); if (!arr[i]) return; arr[i].nota = txt; ritSalvarPassos(id, arr); };
+    window.ritPassosQtd = (id, n) => {
+        n = Math.max(1, Math.min(9, parseInt(n) || 1));
+        const arr = window.ritPassos(window.__ritDocs[id]).slice(0, n);
+        while (arr.length < n) arr.push({ ok: false, nota: '' });
+        ritSalvarPassos(id, arr);
+    };
+
     // ---- v1.4: teste de Esoterismo (1d20 + SAG + grau + bônus) + encantamento, contra DT 20 ----
     // Cada parte do encantamento: sem marcar (0), errada ou não feita (−2), feita certo (+2).
     // Nenhuma parte marcada = sem encantamento: Desvantagem (como a Pura).
@@ -8917,10 +8970,18 @@ let filtroSubAtualAtaques = 'Todos';
         <div class="rit-chips">
             ${npc ? '' : `<label class="rit-chip${!pend ? ' on' : ''}" title="Já conjurou com sucesso: só paga o custo"><input type="checkbox" ${!pend ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','primeiraExecucao',!this.checked,'normal')">Dominado</label>`}
             <label class="rit-chip${inc ? ' on' : ''}" title="Sabe só pedaços: versão mais fraca ou alterada (salva à parte)"><input type="checkbox" ${inc ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.ritIncompleto('${id}',this.checked)">Alterado</label>
-            <label class="rit-chip${ver ? ' on' : ''}" title="Estudo Profundo: sabe modificar e pode tentar a Pura (salvo à parte)"><input type="checkbox" ${ver ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.ritAprendido('${id}',this.checked)">Verdadeiro</label>
+            ${npc ? `<label class="rit-chip${ver ? ' on' : ''}" title="Versão Verdadeira (salva à parte)"><input type="checkbox" ${ver ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.ritAprendido('${id}',this.checked)">Verdadeiro</label>` : ''}
             ${(ver && !npc) ? marca('puraDominada', pura, 'Pura dominada', 'Já fez sem encantamento: sai como Ação Livre') : ''}
             ${marca('espontanea', esp, 'Manifestação espontânea', 'Fenômeno sem conhecimento ou execução deliberada')}
         </div>
+        ${npc ? '' : (() => {
+            const ps = window.ritPassos(r), achou = ps.filter(x => x.ok).length, mestre = !!window.__ritMestre;
+            return `<div class="rit-passos" onclick="event.stopPropagation()">
+            <div class="rit-passos-h"><span class="rit-label" style="color:${cor}">Passos Secretos · ${achou}/${ps.length}${ver ? ' · Verdadeiro' : ''}</span>
+                <select class="rit-input" title="Quantos Passos esta anomalia guarda (em geral, um por nível de Complexidade)" onchange="window.ritPassosQtd('${id}',this.value)">${[1,2,3,4,5,6,7,8,9].map(n => `<option value="${n}" ${n === ps.length ? 'selected' : ''}>${n} ${n === 1 ? 'Passo' : 'Passos'}</option>`).join('')}</select></div>
+            ${ps.map((x, i) => `<div class="rit-passo"><button type="button" class="rit-passo-m${x.ok ? ' on' : ''}" title="${x.ok ? 'Encontrado (clique para desmarcar)' : 'Marcar como encontrado'}" onclick="event.stopPropagation(); window.ritPassoToggle('${id}',${i})">${x.ok ? '◆' : '◇'}</button>${(x.ok || mestre) ? `<input type="text" class="rit-input" placeholder="Passo ${i + 1}: o que ele aprimora..." value="${E(x.nota)}" onclick="event.stopPropagation()" onchange="window.ritPassoNota('${id}',${i},this.value)">` : `<span class="rit-passo-oculto">Passo ${i + 1}: ainda não encontrado</span>`}</div>`).join('')}
+            <div class="rit-dica">Cada Passo encontrado aprimora um pouco a anomalia; com todos, ela fica Verdadeira (e a versão Verdadeira passa a ser a editada).</div>
+        </div>`; })()}
         ${inc ? `<div class="rit-field" style="margin-top:12px"><span class="rit-label rit-label-acao" style="color:${cor}">Efeitos de estar incompleto ou alterado<button type="button" class="rit-negrito" title="Negrito: selecione o texto e clique (fica **assim**)" onclick="event.stopPropagation(); window.ritNegrito(this)">B</button></span><textarea class="cris-textarea" placeholder="O que falta, o que sai diferente, o risco..." onclick="event.stopPropagation()" onchange="window.updateRitualField('${id}','efeitoIncompleto',this.value,'normal')">${E(r.efeitoIncompleto)}</textarea></div>` : ''}
         <div class="rit-grid-2">
             ${campo('Pré-requisitos', 'preRequisitos', 'Ex: Esoterismo II, a fonte...', true)}
@@ -8962,8 +9023,14 @@ let filtroSubAtualAtaques = 'Todos';
         const pura = (!npc && v.aprendido && !v.puraDominada && !esp && !pend) ? `<div class="d-teste">Pura: Teste de Esoterismo (${t.atr}) <b>${ritSinal(t.base)}</b> com <b>Desvantagem</b> contra DT 20</div>` : '';
         const desc = [v.descricao, v.efeito].filter(x => x && String(x).trim()).join('\n\n');
         const falhou = pend && !esp && v.aguardando;
+        let passosV = '';
+        if (!npc && !esp) {
+            const ps = window.ritPassos(window.__ritDocs[id] || v), achou = ps.filter(x => x.ok).length;
+            passosV = `<div class="d-passos"><b style="color:${cor}">Passos Secretos</b>${ps.map((x, i) => `<button type="button" class="rit-passo-m${x.ok ? ' on' : ''}" title="Passo ${i + 1}: ${x.ok ? 'encontrado' : 'não encontrado'}" onclick="event.stopPropagation(); window.ritPassoToggle('${id}',${i})">${x.ok ? '◆' : '◇'}</button>`).join('')}<small>${achou}/${ps.length}${achou === ps.length ? ' · Verdadeiro' : ''}</small></div>`
+                + ps.map((x, i) => (x.ok && String(x.nota).trim()) ? `<div class="d-passo-nota">◆ ${ritFmt(x.nota)}</div>` : '').join('');
+        }
         let corpo = (v.simbolo ? `<img src="${v.simbolo}" alt="">` : '')
-            + enc + pura
+            + enc + pura + passosV
             + kv('Pré-requisitos', E(v.preRequisitos))
             + (v.incompleto ? kv('Versão incompleta (alterada)', ritFmt(v.efeitoIncompleto)) : '')
             + kv('Tempo de execução', E(v.tempoConjuracao)) + kv('Alcance', E(v.alcance)) + kv('Alvo / área', E(v.alvo)) + kv('Duração', E(v.duracao))
@@ -8992,9 +9059,11 @@ let filtroSubAtualAtaques = 'Todos';
             const isMestre = isSuperAdmin || (typeof isNaListaManutencao !== 'undefined' && isNaListaManutencao);
             const nexAtual = parseInt(document.getElementById('nex-personagem')?.value) || 0;
 
+            window.__ritMestre = isMestre;
             snap.forEach(doc => {
                 const r = doc.data();
                 const id = doc.id;
+                window.__ritDocs[id] = r;
                 const iO = menusAbertos.has('rit-' + id);
                 const isBuffado = !!r.aprendido;
                 const isIncompleto = !isBuffado && !!r.incompleto;
@@ -12945,6 +13014,7 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
                 const o = document.createElement('option'); o.value = k; o.dataset.bib = '1';
                 o.text = (e.dados.nome || e.nome || 'Sem nome') + (col === 'habilidades' && e.dados.tipoHab === 'talento' ? ' (Talento)' : '');
                 if (e.dados.categoria) o.dataset.categoria = e.dados.categoria;
+                if (col === 'rituais') o.dataset.categoria = window.formaAnomalia(e.dados);
                 if (e.dados.classificacao) o.dataset.classificacao = e.dados.classificacao;
                 if (e.dados.alcance) o.dataset.alcance = e.dados.alcance;
                 return o;
