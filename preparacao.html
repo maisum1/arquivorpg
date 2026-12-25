@@ -775,7 +775,8 @@ function empurrar(par){const p=P(),vs=visIds(),G=40,anc=new Set(chain(par.id).ma
 function desempurrar(id){const p=P(),rec=p.empurra&&p.empurra[id];if(!rec)return;const vs=visIds();
  for(const[nid,r]of Object.entries(rec)){const n=nodeById(nid);if(n&&vs.has(nid)&&n.x===r.nx&&n.y===r.ny){n.x=r.x;n.y=r.y}}delete p.empurra[id]}
 function posMap(){const m={};vis().forEach(n=>m[n.id]=[n.x,n.y]);return m}
-function animar(antes,par){const ps=par&&sizeOf(par),pc=par?[par.x+ps.w/2,par.y+ps.h/2]:null,mv=[];
+const SEM_ANIM=()=>{try{return matchMedia('(pointer:coarse)').matches||document.body.classList.contains('touch')}catch(e){return false}};
+function animar(antes,par){if(SEM_ANIM())return;const ps=par&&sizeOf(par),pc=par?[par.x+ps.w/2,par.y+ps.h/2]:null,mv=[];
  world.querySelectorAll('.node').forEach(e=>{const n=nodeById(e.dataset.id);if(!n)return;const o=antes[n.id];
   if(o){if(o[0]!==n.x||o[1]!==n.y){e.style.transition='none';e.style.left=o[0]+'px';e.style.top=o[1]+'px';mv.push([e,n])}}
   else if(pc){const s=sizeOf(n);e.style.setProperty('--fx',Math.round(pc[0]-n.x-s.w/2)+'px');e.style.setProperty('--fy',Math.round(pc[1]-n.y-s.h/2)+'px');e.classList.add('pop');setTimeout(()=>e.classList.remove('pop'),650)}});
@@ -790,7 +791,7 @@ function abrirCaixa(id,quieto){const n=nodeById(id);if(ehLugar(n)){setLayer(id);
 function fecharCaixa(id,quieto){const p=P();if(!OPN().includes(id))return;
  const fim=()=>{const antes=posMap();[id,...descendants(id)].filter(x=>p.abertos.includes(x)).sort((a,b)=>depth(b)-depth(a)).forEach(x=>{p.abertos=p.abertos.filter(y=>y!==x);abrirFix();desempurrar(x)});
   save();render();if(!quieto)animar(antes,null)};
- if(quieto)return fim();
+ if(quieto||SEM_ANIM())return fim();
  const par=nodeById(id),ps=sizeOf(par),pc=[par.x+ps.w/2,par.y+ps.h/2],vs=visIds();
  subVis(id,vs).forEach(n=>{const e=world.querySelector(`[data-id="${n.id}"]`);if(!e)return;const s=sizeOf(n);e.style.setProperty('--fx',Math.round(pc[0]-n.x-s.w/2)+'px');e.style.setProperty('--fy',Math.round(pc[1]-n.y-s.h/2)+'px');e.classList.add('sink')});
  svg.style.visibility=svgTop.style.visibility='hidden';setTimeout(fim,240)}
