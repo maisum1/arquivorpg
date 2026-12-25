@@ -754,24 +754,27 @@ function caixaBox(ns){const bs=ns.map(bb);return{x:Math.min(...bs.map(b=>b.x)),y
 function subVis(id,vs){const out=[],st=[id];while(st.length){const c=st.pop();for(const n of kids(c))if(vs.has(n.id)){out.push(n);st.push(n.id)}}return out}
 function empurrar(par){const p=P(),vs=visIds(),G=40,anc=new Set(chain(par.id).map(a=>a.id)),cl=[par,...subVis(par.id,vs)],inCl=new Set(cl.map(n=>n.id));
  const rec=(p.empurra=p.empurra||{})[par.id]=p.empurra[par.id]||{},ps=sizeOf(par),cx=par.x+ps.w/2,cy=par.y+ps.h/2;
- const units=vis().filter(n=>!inCl.has(n.id)&&!anc.has(n.id)&&n.type!=='imagem'&&!n.lock&&(!n.parent||!vs.has(n.parent)||anc.has(n.parent))).map(n=>[n,...subVis(n.id,vs)]);
- const moved=new Set(),mexe=(u,dx,dy)=>u.forEach(n=>{if(!rec[n.id])rec[n.id]={x:n.x,y:n.y};n.x=Math.round(n.x+dx);n.y=Math.round(n.y+dy)});
- const fora=(u,o)=>{const a=caixaBox(u),ux=a.x+a.w/2-cx,uy=a.y+a.h/2-cy,d=Math.hypot(ux,uy)||1,dx=ux/d,dy=uy/d,
-   ox=(a.w+o.w)/2+G-Math.abs(a.x+a.w/2-(o.x+o.w/2)),oy=(a.h+o.h)/2+G-Math.abs(a.y+a.h/2-(o.y+o.h/2));if(ox<=0||oy<=0)return false;
-   const t=Math.min(Math.abs(dx)>.01?ox/Math.abs(dx):1e9,Math.abs(dy)>.01?oy/Math.abs(dy):1e9)+2;mexe(u,dx*t,dy*t);return true};
- for(let it=0;it<40;it++){let any=false;const C=caixaBox(cl);
-  for(const u of units){if(fora(u,C)){moved.add(u);any=true}}
-  for(const u of units)if(moved.has(u))for(const w of units){if(w===u)continue;const a=caixaBox(u),b=caixaBox(w),da=Math.hypot(a.x+a.w/2-cx,a.y+a.h/2-cy),db=Math.hypot(b.x+b.w/2-cx,b.y+b.h/2-cy);
-   const far=db>=da?w:u,near=far===w?u:w;if(fora(far,caixaBox(near))){moved.add(far);any=true}}
+ const vl=vis(),rel={};vl.forEach(n=>{const b=bb(n);rel[n.id]={dx:b.x-n.x,dy:b.y-n.y,w:b.w,h:b.h}});
+ const boxU=ns=>{let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;for(const n of ns){const r=rel[n.id];if(!r)continue;const x=n.x+r.dx,y=n.y+r.dy;if(x<x1)x1=x;if(y<y1)y1=y;if(x+r.w>x2)x2=x+r.w;if(y+r.h>y2)y2=y+r.h}return{x:x1,y:y1,w:x2-x1,h:y2-y1}};
+ const C=boxU(cl),units=vl.filter(n=>!inCl.has(n.id)&&!anc.has(n.id)&&n.type!=='imagem'&&!n.lock&&(!n.parent||!vs.has(n.parent)||anc.has(n.parent))).map(n=>{const ns=[n,...subVis(n.id,vs)];return{ns,b:boxU(ns),mv:false}});
+ const mexe=(u,dx,dy)=>{u.ns.forEach(n=>{if(!rec[n.id])rec[n.id]={x:n.x,y:n.y};n.x=Math.round(n.x+dx);n.y=Math.round(n.y+dy)});u.b.x+=dx;u.b.y+=dy;u.mv=true};
+ const fora=(u,o)=>{const a=u.b,ux=a.x+a.w/2-cx,uy=a.y+a.h/2-cy,d=Math.hypot(ux,uy);let dx=1,dy=0;if(d>1){dx=ux/d;dy=uy/d}
+   const ox=(a.w+o.w)/2+G-Math.abs(a.x+a.w/2-(o.x+o.w/2)),oy=(a.h+o.h)/2+G-Math.abs(a.y+a.h/2-(o.y+o.h/2));if(ox<=0||oy<=0)return false;
+   const t=Math.min(Math.abs(dx)>.05?ox/Math.abs(dx):1e9,Math.abs(dy)>.05?oy/Math.abs(dy):1e9,4000)+2;mexe(u,dx*t,dy*t);return true};
+ const dist=u=>Math.hypot(u.b.x+u.b.w/2-cx,u.b.y+u.b.h/2-cy);
+ for(let it=0;it<30;it++){let any=false;
+  for(const u of units)if(fora(u,C))any=true;
+  for(const u of units){if(!u.mv)continue;for(const w of units){if(w===u)continue;const far=dist(w)>=dist(u)?w:u,near=far===w?u:w;if(fora(far,near.b))any=true}}
   if(!any)break}
- Object.keys(rec).forEach(id=>{const n=nodeById(id);if(n&&rec[id].nx==null){rec[id].nx=n.x;rec[id].ny=n.y}else if(n){rec[id].nx=n.x;rec[id].ny=n.y}})}
+ Object.keys(rec).forEach(id=>{const n=nodeById(id);if(n){rec[id].nx=n.x;rec[id].ny=n.y}})}
 function desempurrar(id){const p=P(),rec=p.empurra&&p.empurra[id];if(!rec)return;const vs=visIds();
  for(const[nid,r]of Object.entries(rec)){const n=nodeById(nid);if(n&&vs.has(nid)&&n.x===r.nx&&n.y===r.ny){n.x=r.x;n.y=r.y}}delete p.empurra[id]}
 function posMap(){const m={};vis().forEach(n=>m[n.id]=[n.x,n.y]);return m}
-function animar(antes,par){const ps=par&&sizeOf(par),pc=par?[par.x+ps.w/2,par.y+ps.h/2]:null;
+function animar(antes,par){const ps=par&&sizeOf(par),pc=par?[par.x+ps.w/2,par.y+ps.h/2]:null,mv=[];
  world.querySelectorAll('.node').forEach(e=>{const n=nodeById(e.dataset.id);if(!n)return;const o=antes[n.id];
-  if(o){if(o[0]!==n.x||o[1]!==n.y){e.style.transition='none';e.style.left=o[0]+'px';e.style.top=o[1]+'px';void e.offsetWidth;e.style.transition='left .5s cubic-bezier(.2,.9,.3,1),top .5s cubic-bezier(.2,.9,.3,1)';e.style.left=n.x+'px';e.style.top=n.y+'px';setTimeout(()=>{e.style.transition=''},560)}}
+  if(o){if(o[0]!==n.x||o[1]!==n.y){e.style.transition='none';e.style.left=o[0]+'px';e.style.top=o[1]+'px';mv.push([e,n])}}
   else if(pc){const s=sizeOf(n);e.style.setProperty('--fx',Math.round(pc[0]-n.x-s.w/2)+'px');e.style.setProperty('--fy',Math.round(pc[1]-n.y-s.h/2)+'px');e.classList.add('pop');setTimeout(()=>e.classList.remove('pop'),650)}});
+ if(mv.length){void world.offsetWidth;mv.forEach(([e,n])=>{e.style.transition='left .5s cubic-bezier(.2,.9,.3,1),top .5s cubic-bezier(.2,.9,.3,1)';e.style.left=n.x+'px';e.style.top=n.y+'px'});setTimeout(()=>mv.forEach(([e])=>{e.style.transition=''}),560)}
  [svg,svgTop].forEach(q=>{q.style.transition='none';q.style.opacity='0';setTimeout(()=>{q.style.transition='opacity .3s';q.style.opacity='1'},470)})}
 function mostrarGrupo(id){const n=nodeById(id);if(!n)return;const vs=visIds(),B=caixaBox([n,...subVis(id,vs)]),v=P().v,W=cv.clientWidth,top=$('tools').offsetHeight+16,H=cv.clientHeight-top-$('bar').offsetHeight-28;
  const x1=B.x*v.k+v.x,y1=B.y*v.k+v.y,x2=(B.x+B.w)*v.k+v.x,y2=(B.y+B.h)*v.k+v.y;if(x1>=8&&y1>=top&&x2<=W-8&&y2<=top+H)return;
