@@ -2127,7 +2127,12 @@ $('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjec
 $('imp').onclick=()=>$('impf').click();
 $('impf').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!d.projects)throw 0;if(confirm('Isso substitui tudo que está neste navegador. Continuar?')){for(const k in H)delete H[k];S=d;fixProjects();if(!S.projects[S.cur])S.cur=Object.keys(S.projects)[0];save();render()}}catch(_){say('Arquivo inválido.')}})};
 
-const hStr=()=>JSON.stringify(P(),(k,x)=>LOCAL.includes(k)?undefined:x);
+// histórico (Desfazer) guarda as imagens uma vez só e põe uma referência nos passos:
+// antes, cada passo copiava todas as imagens (MBs) e o iPhone ficava sem memória depois de alguns passos
+const HIMG=new Map(),HIMGR=[];
+const himgKey=x=>{let k=HIMG.get(x);if(k===undefined){k=HIMGR.length;HIMGR.push(x);HIMG.set(x,k)}return 'himg:'+k};
+const hStr=()=>JSON.stringify(P(),(k,x)=>LOCAL.includes(k)?undefined:(typeof x==='string'&&x.length>300&&x.startsWith('data:')?himgKey(x):x));
+const hParse=t=>JSON.parse(t,(k,x)=>typeof x==='string'&&x.startsWith('himg:')&&HIMGR[+x.slice(5)]!==undefined?HIMGR[+x.slice(5)]:x);
 function histEnsure(){const id=S.cur;if(S.projects[id]&&!H[id])H[id]={u:[],r:[],b:hStr(),t:0}}
 function histCommit(){if(hSkip||!S.projects[S.cur])return;const id=S.cur,h=H[id],c=hStr();if(!h){H[id]={u:[],r:[],b:c,t:0};return}
  if(c===h.b)return;const now=Date.now();
@@ -2152,7 +2157,7 @@ function histDiff(a,b){const P2=t=>JSON.parse(t.replace(/"data:[^"]*"/g,m=>'"d'+
  const na=(A.sessions||[]).map(x=>x.name).join('|'),nb=(B.sessions||[]).map(x=>x.name).join('|');if(na!==nb&&!sc.length)out.push('🎬 sessões criadas/renomeadas/apagadas');
  return{lines:out.length?out:['alteração pequena'],ids}}
 
-function histRestore(st){const id=S.cur,old=S.projects[id],np=JSON.parse(st);LOCAL.forEach(k=>{if(old[k]!==undefined)np[k]=old[k]});S.projects[id]=np;sel=null;msel.clear();pOpen=false;hideMenu();hSkip=true;try{fixProjects();save()}finally{hSkip=false}render()}
+function histRestore(st){const id=S.cur,old=S.projects[id],np=hParse(st);LOCAL.forEach(k=>{if(old[k]!==undefined)np[k]=old[k]});S.projects[id]=np;sel=null;msel.clear();pOpen=false;hideMenu();hSkip=true;try{fixProjects();save()}finally{hSkip=false}render()}
 function flashIds(ids){const f=ids.map(nodeById).find(Boolean);if(!f)return;if(!visIds().has(f.id)){revelarNo(f.id);render()}
  setTimeout(()=>ids.forEach(i=>{const e=world.querySelector(`[data-id="${i}"]`);if(e){e.classList.add('flash');setTimeout(()=>e.classList.remove('flash'),3600)}}),60)}
 function histGo(from,to,verb){const id=S.cur,h=H[id];if(!h||!h[from].length)return say(from==='u'?'Nada para desfazer.':'Nada para refazer.',2000);
