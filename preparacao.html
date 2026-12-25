@@ -738,16 +738,20 @@ function setLayer(id){const p=P();id=id||null;if((p.layer||null)===id)return;
    Na caixa aberta, cada filha guarda: lx/ly = posição dentro da camada antiga; ox/oy = onde ficou em volta da mãe (volta pra lá ao reabrir).
    As vizinhas empurradas para dar espaço voltam para onde estavam quando a caixa fecha (se você não as mexeu). */
 const depth=id=>chain(id).length;
+const ehLugar=n=>!!n&&n.type==='lugar';
 function unexp(n,keep){const par=nodeById(n.parent);if(par){n.ox=Math.round(n.x-par.x);n.oy=Math.round(n.y-par.y)}if(!keep&&n.lx!=null){n.x=n.lx;n.y=n.ly}delete n.lx;delete n.ly;delete n.xp;delete n.xpL}
 function placeKids(par,cs){const ps=sizeOf(par),pcx=par.x+ps.w/2,pcy=par.y+ps.h/2,l=L()||null,novos=cs.filter(c=>c.ox==null);
+ cs.forEach(c=>{if(c.ox!=null&&!(isFinite(c.ox)&&isFinite(c.oy)&&Math.hypot(c.ox,c.oy)<1400)){delete c.ox;delete c.oy}});
+ const novos2=cs.filter(c=>c.ox==null);novos.length=0;novos.push(...novos2);
  cs.forEach(c=>{c.lx=c.x;c.ly=c.y;c.xp=1;c.xpL=l;if(c.ox!=null){c.x=par.x+c.ox;c.y=par.y+c.oy}});
  if(!novos.length)return;const all=kids(par.id),n=all.length,base=n-novos.length,szs=novos.map(sizeOf),mw=Math.max(...szs.map(s=>s.w)),mh=Math.max(...szs.map(s=>s.h));
- let Rx=ps.w/2+mw/2+50,Ry=ps.h/2+mh/2+45;const per=2*Math.PI*Math.sqrt((Rx*Rx+Ry*Ry)/2),f=Math.max(1,n*(Math.min(mw,mh*1.6)+34)/per);Rx*=f;Ry*=f;
+ let Rx=ps.w/2+mw/2+40,Ry=ps.h/2+mh/2+35;const per=2*Math.PI*Math.sqrt((Rx*Rx+Ry*Ry)/2),f=Math.min(3,Math.max(1,n*(Math.min(mw,mh*1.6)+34)/per));Rx*=f;Ry*=f;
  novos.forEach((c,i)=>{const t=-Math.PI/2+(base+i)/n*2*Math.PI,s=szs[i];c.x=Math.round(pcx+Math.cos(t)*Rx-s.w/2);c.y=Math.round(pcy+Math.sin(t)*Ry-s.h/2)});
  separate([par,...all],par.id,24)}
-function abrirFix(){const p=P();p.abertos=OPN().filter((id,i,a)=>a.indexOf(id)===i&&nodeById(id)&&kids(id).length);
+function abrirFix(){const p=P(),tirar=OPN().filter(id=>ehLugar(nodeById(id)));p.abertos=OPN().filter((id,i,a)=>a.indexOf(id)===i&&nodeById(id)&&!ehLugar(nodeById(id))&&kids(id).length);
  let vs=visIds();const l=L()||null;
  p.nodes.filter(n=>n.xp&&!(vs.has(n.id)&&(n.parent||null)!==l)).sort((a,b)=>depth(b.id)-depth(a.id)).forEach(n=>unexp(n,vs.has(n.id)&&(n.xpL||null)===l));
+ tirar.forEach(id=>desempurrar(id));
  p.abertos.filter(id=>vs.has(id)).sort((a,b)=>depth(a)-depth(b)).forEach(id=>{const cs=kids(id).filter(c=>!c.xp);if(cs.length)placeKids(nodeById(id),cs)})}
 function recolherCoords(){P().nodes.filter(n=>n.xp).sort((a,b)=>depth(b.id)-depth(a.id)).forEach(n=>unexp(n))}
 function caixaBox(ns){const bs=ns.map(bb);return{x:Math.min(...bs.map(b=>b.x)),y:Math.min(...bs.map(b=>b.y)),w:Math.max(...bs.map(b=>b.x+b.w))-Math.min(...bs.map(b=>b.x)),h:Math.max(...bs.map(b=>b.y+b.h))-Math.min(...bs.map(b=>b.y))}}
@@ -780,7 +784,7 @@ function mostrarGrupo(id){const n=nodeById(id);if(!n)return;const vs=visIds(),B=
  const x1=B.x*v.k+v.x,y1=B.y*v.k+v.y,x2=(B.x+B.w)*v.k+v.x,y2=(B.y+B.h)*v.k+v.y;if(x1>=8&&y1>=top&&x2<=W-8&&y2<=top+H)return;
  const k=Math.max(MINK,Math.min(v.k,(W-48)/B.w,H/B.h)),nx=(W-B.w*k)/2-B.x*k,ny=top+(H-B.h*k)/2-B.y*k;
  world.style.transition='transform .45s cubic-bezier(.2,.9,.3,1)';v.k=k;v.x=nx;v.y=ny;applyView();saveView();setTimeout(()=>{world.style.transition=''},480)}
-function abrirCaixa(id,quieto){const n=nodeById(id);if(!n||!kids(id).length||OPN().includes(id))return;const antes=posMap();
+function abrirCaixa(id,quieto){const n=nodeById(id);if(ehLugar(n)){setLayer(id);return}if(!n||!kids(id).length||OPN().includes(id))return;const antes=posMap();
  OPN().push(id);abrirFix();empurrar(n);save();render();if(!quieto){animar(antes,n);setTimeout(()=>mostrarGrupo(id),60)}}
 function fecharCaixa(id,quieto){const p=P();if(!OPN().includes(id))return;
  const fim=()=>{const antes=posMap();[id,...descendants(id)].filter(x=>p.abertos.includes(x)).sort((a,b)=>depth(b)-depth(a)).forEach(x=>{p.abertos=p.abertos.filter(y=>y!==x);abrirFix();desempurrar(x)});
@@ -789,10 +793,11 @@ function fecharCaixa(id,quieto){const p=P();if(!OPN().includes(id))return;
  const par=nodeById(id),ps=sizeOf(par),pc=[par.x+ps.w/2,par.y+ps.h/2],vs=visIds();
  subVis(id,vs).forEach(n=>{const e=world.querySelector(`[data-id="${n.id}"]`);if(!e)return;const s=sizeOf(n);e.style.setProperty('--fx',Math.round(pc[0]-n.x-s.w/2)+'px');e.style.setProperty('--fy',Math.round(pc[1]-n.y-s.h/2)+'px');e.classList.add('sink')});
  svg.style.transition=svgTop.style.transition='opacity .15s';svg.style.opacity=svgTop.style.opacity='0';setTimeout(fim,240)}
-function alternarCaixa(id){if(OPN().includes(id))fecharCaixa(id);else abrirCaixa(id)}
-function revelarNo(id){if(!nodeById(id))return;if(L()&&!chain(id).some(a=>a.id===L())&&id!==L())setLayer(null);
- const ch=chain(id),i=L()?ch.findIndex(a=>a.id===L()):-1;ch.slice(i+1).forEach(a=>{if(!OPN().includes(a.id)){OPN().push(a.id);abrirFix();empurrar(a)}});save()}
-function novaDentro(pid){const par=nodeById(pid);if(!par)return;const n={id:uid(),type:'nota',title:'Nova caixa',text:'',x:0,y:0,parent:pid};P().nodes.push(n);
+function alternarCaixa(id){if(ehLugar(nodeById(id)))return setLayer(id);if(OPN().includes(id))fecharCaixa(id);else abrirCaixa(id)}
+function revelarNo(id){if(!nodeById(id))return;let ch=chain(id),li=-1;ch.forEach((a,i)=>{if(ehLugar(a))li=i});
+ const iL=L()?ch.findIndex(a=>a.id===L()):-1;if(!(iL>=li&&(iL>=0||!L())))setLayer(li>=0?ch[li].id:null);
+ const i=L()?ch.findIndex(a=>a.id===L()):-1;ch.slice(i+1).forEach(a=>{if(!OPN().includes(a.id)){OPN().push(a.id);abrirFix();empurrar(a)}});save()}
+function novaDentro(pid){const par=nodeById(pid);if(!par)return;if(ehLugar(par)){setLayer(pid);return}const n={id:uid(),type:'nota',title:'Nova caixa',text:'',x:0,y:0,parent:pid};P().nodes.push(n);
  if(OPN().includes(pid)&&visIds().has(pid)){abrirFix();empurrar(par);save();render()}else abrirCaixa(pid);
  msel.clear();sel=n.id;pOpen=true;render();setTimeout(()=>{const t=$('ptitle');if(t){t.focus();t.select()}},60)}
 
@@ -991,7 +996,7 @@ function nodeEl(n){
  if(n.text&&n.type!=='texto'){const p=document.createElement('p');p.textContent=n.text.replace(/\[\[([^\]]+)\]\]/g,'$1');e.append(p)}
  if(tw)e.append(tw);
  if(n.img){const i=document.createElement('img');i.src=n.img;i.onload=settleSoon;e.append(i)}
- if(k){const q=document.createElement('div');q.className='kids';q.textContent=(OPN().includes(n.id)?'▾ ':'▸ ')+k+(k>1?' itens dentro':' item dentro');e.append(q)}
+ if(k){const q=document.createElement('div');q.className='kids';q.textContent=(OPN().includes(n.id)&&!ehLugar(n)?'▾ ':'▸ ')+k+(k>1?' itens dentro':' item dentro');e.append(q)}
  {const ex=extEdges(n.id);if(ex.length){const l0=L(),pt=ex.map(x=>{const o=rep(x.from,l0)===n.id?x.to:x.from,nn=nodeById(o);return(rep(x.from,l0)===n.id?'→ ':'← ')+((nn&&nn.title)||'?').slice(0,18)});const q=document.createElement('div');q.className='ext';q.textContent='🔗 '+pt.slice(0,2).join(' · ')+(pt.length>2?' +'+(pt.length-2):'');q.title='Ligações para fora desta camada. Clique para ver.';e.append(q)}}
  const sn=P().sessions.map((s,i)=>s.items.some(x=>x.n===n.id)?(s.name||'S'+(i+1)):null).filter(Boolean);
  if(sn.length){const q=document.createElement('div');q.className='ses';q.textContent='🎬 '+sn.join(' · ');e.append(q)}
@@ -1007,7 +1012,7 @@ function repararMapa(p,forcar){if(!p||!Array.isArray(p.nodes))return false;const
  Object.values(p.empurra||{}).forEach(rec=>Object.entries(rec||{}).forEach(([id,r])=>{const n=by[id];if(n&&r&&isFinite(r.x)&&isFinite(r.y)){n.x=r.x;n.y=r.y}}));
  const dep=n=>{let d=0,q=n;while(q&&q.parent&&d<60){q=by[q.parent];d++}return d};
  p.nodes.filter(n=>n.xp).sort((a,b)=>dep(b)-dep(a)).forEach(n=>{if(n.lx!=null&&isFinite(n.lx)){n.x=n.lx;n.y=n.ly}delete n.lx;delete n.ly;delete n.xp;delete n.xpL;delete n.ox;delete n.oy});
- p.abertos=[];p.empurra={};
+ p.abertos=[];p.empurra={};if(forcar)p.nodes.forEach(n=>{delete n.ox;delete n.oy});
  let i=0;p.nodes.forEach(n=>{if(ruim(n)){n.x=(i%6)*260;n.y=2000+Math.floor(i/6)*200;i++}});
  return true}
 {let rr=false;const seg=/[?&]seguro=1/.test(location.search);try{Object.values(S.projects||{}).forEach(p=>{if(repararMapa(p,seg))rr=true})}catch(e){}if(rr)setTimeout(()=>{try{save();say('Arrumei as posições das caixas da Preparação.',5000)}catch(e){}},500)}
@@ -1174,7 +1179,7 @@ function pasteBoxes(c,near){c=c||clip;if(!c){try{c=JSON.parse(localStorage.getIt
 function showMenu(x,y,id){const g=grp(id),one=g.length===1;if(!g.length)return;nm.innerHTML='';
  const add=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{hideMenu();f()};nm.append(b)};
  const mod=fn=>{g.forEach(fn);save();render()},rot=d=>mod(n=>{n.rot=((n.rot||0)+d)%360;if(!n.rot)delete n.rot});
- if(one&&!['imagem','texto'].includes(g[0].type)){const id0=g[0].id;if(kids(id0).length)add(OPN().includes(id0)?'▴ Fechar caixa':'▾ Abrir caixa aqui',()=>alternarCaixa(id0));add('＋ Caixa dentro',()=>novaDentro(id0))}
+ if(one&&!['imagem','texto','lugar'].includes(g[0].type)){const id0=g[0].id;if(kids(id0).length)add(OPN().includes(id0)?'▴ Fechar caixa':'▾ Abrir caixa aqui',()=>alternarCaixa(id0));add('＋ Caixa dentro',()=>novaDentro(id0))}
  if(one&&!['nota','imagem','texto'].includes(g[0].type))add('▸ Abrir camada interna',()=>setLayer(g[0].id));
  add('↻ Girar 90° direita',()=>rot(90));add('↺ Girar 90° esquerda',()=>rot(270));
  add('⬆ Trazer para frente',()=>{const m=Math.max(0,...vis().map(n=>n.z||0));mod(n=>{n.z=m+1})});
@@ -1312,7 +1317,7 @@ const endP=ev=>{ptrs.delete(ev.pointerId);clearTimeout(lpT);
  if(d.moved){separate(vis(),d.n.id);syncDOM();save();return}
  if(d.n.type==='texto'&&!d.n.lock&&!ev.ctrlKey&&!ev.shiftKey){setTimeout(()=>startTextEdit(d.n,ev.clientX,ev.clientY),30);return}
  const now=Date.now();
- if(d.n.type!=='imagem'&&d.n.type!=='texto'&&(d.kids||(lastTap.id===d.n.id&&now-lastTap.t<380))){lastTap={id:null,t:0};clearTimeout(tapT);if(kids(d.n.id).length)alternarCaixa(d.n.id);return}
+ if(d.n.type!=='imagem'&&d.n.type!=='texto'&&(d.kids||(lastTap.id===d.n.id&&now-lastTap.t<380))){lastTap={id:null,t:0};clearTimeout(tapT);if(ehLugar(d.n))setLayer(d.n.id);else if(kids(d.n.id).length)alternarCaixa(d.n.id);return}
  lastTap={id:d.n.id,t:now};
  if(mob()){clearTimeout(tapT);tapT=setTimeout(()=>{pOpen=true;renderPanel();reveal(d.n)},380)}};
 
@@ -1658,7 +1663,7 @@ function renderPanel(){gboxUpdate();renderDraw();tfbarUpdate();const n=cur();$('
  pt.value=n.type;fieldsFor(n.type);clPanel(n);$('pskill').value=n.skill||'';renderDts(n);$('pdc').value=n.dc==null?'':n.dc;$('pszw').style.display=n.type==='imagem'?'none':'block';$('psec').value=n.sec||0;$('purl').value=n.url||'';
  renderWikiLinks(n);pmentRender(n);renderArq(n);
  $('psz').value=n.sz==null?2:n.sz;$('pwhenw').style.display=n.type==='evento'?'block':'none';
- const k=kids(n.id).length;$('popen').textContent=k?(OPN().includes(n.id)?'▴ Fechar ('+k+')':'▾ Abrir ('+k+')'):'＋ Caixa dentro';
+ const k=kids(n.id).length;$('popen').textContent=ehLugar(n)?'Abrir camada ▸'+(k?' ('+k+')':''):k?(OPN().includes(n.id)?'▴ Fechar ('+k+')':'▾ Abrir ('+k+')'):'＋ Caixa dentro';
  const m=$('pmove'),bad=new Set([n.id,...descendants(n.id)]);m.innerHTML='';
  const o0=document.createElement('option');o0.value='';o0.textContent='⌂ Nível principal';m.append(o0);
  P().nodes.filter(x=>!bad.has(x.id)&&x.type!=='imagem'&&x.type!=='texto').map(x=>{const ps=pathStr(x.id);return[x.id,(ps?ps+' › ':'')+(x.title||'Sem título')]}).sort((a,b)=>a[1].localeCompare(b[1])).forEach(([id,t])=>{const o=document.createElement('option');o.value=id;o.textContent=t;m.append(o)});
@@ -1701,7 +1706,7 @@ $('pwhen').oninput=e=>upd(n=>n.when=e.target.value);
 pt.onchange=e=>{upd(n=>n.type=e.target.value);renderPanel()};
 $('psz').onchange=e=>{const v=+e.target.value;upd(n=>{if(v===2)delete n.sz;else n.sz=v});const n=cur();if(n&&settle(n.id))save()};
 $('porbit').onclick=()=>{const n=cur();if(!n)return;if(!P().edges.some(e=>e.from===n.id||e.to===n.id))return say('Ligue outras caixas a esta primeiro (🔗).',4000);hier([n]);fitView()};
-$('popen').onclick=()=>{const n=cur();if(!n)return;if(kids(n.id).length)alternarCaixa(n.id);else novaDentro(n.id)};
+$('popen').onclick=()=>{const n=cur();if(!n)return;if(ehLugar(n))setLayer(n.id);else if(kids(n.id).length)alternarCaixa(n.id);else novaDentro(n.id)};
 $('pmove').onchange=e=>{const n=cur();if(n)moveNode(n,e.target.value||null)};
 function moveNode(n,pid){if(pid&&(pid===n.id||descendants(n.id).includes(pid)))return;
  const dest=pid?nodeById(pid):null;if(pid)n.parent=pid;else delete n.parent;
