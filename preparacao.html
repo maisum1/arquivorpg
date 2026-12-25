@@ -779,11 +779,11 @@ function animar(antes,par){const ps=par&&sizeOf(par),pc=par?[par.x+ps.w/2,par.y+
   if(o){if(o[0]!==n.x||o[1]!==n.y){e.style.transition='none';e.style.left=o[0]+'px';e.style.top=o[1]+'px';mv.push([e,n])}}
   else if(pc){const s=sizeOf(n);e.style.setProperty('--fx',Math.round(pc[0]-n.x-s.w/2)+'px');e.style.setProperty('--fy',Math.round(pc[1]-n.y-s.h/2)+'px');e.classList.add('pop');setTimeout(()=>e.classList.remove('pop'),650)}});
  if(mv.length){void world.offsetWidth;mv.forEach(([e,n])=>{e.style.transition='left .5s cubic-bezier(.2,.9,.3,1),top .5s cubic-bezier(.2,.9,.3,1)';e.style.left=n.x+'px';e.style.top=n.y+'px'});setTimeout(()=>mv.forEach(([e])=>{e.style.transition=''}),560)}
- [svg,svgTop].forEach(q=>{q.style.transition='none';q.style.opacity='0';setTimeout(()=>{q.style.transition='opacity .3s';q.style.opacity='1'},470)})}
+ [svg,svgTop].forEach(q=>{q.style.visibility='hidden'});clearTimeout(animar.t);animar.t=setTimeout(()=>{[svg,svgTop].forEach(q=>{q.style.visibility=''})},480)}
 function mostrarGrupo(id){const n=nodeById(id);if(!n)return;const vs=visIds(),B=caixaBox([n,...subVis(id,vs)]),v=P().v,W=cv.clientWidth,top=$('tools').offsetHeight+16,H=cv.clientHeight-top-$('bar').offsetHeight-28;
  const x1=B.x*v.k+v.x,y1=B.y*v.k+v.y,x2=(B.x+B.w)*v.k+v.x,y2=(B.y+B.h)*v.k+v.y;if(x1>=8&&y1>=top&&x2<=W-8&&y2<=top+H)return;
  const k=Math.max(MINK,Math.min(v.k,(W-48)/B.w,H/B.h)),nx=(W-B.w*k)/2-B.x*k,ny=top+(H-B.h*k)/2-B.y*k;
- world.style.transition='transform .45s cubic-bezier(.2,.9,.3,1)';v.k=k;v.x=nx;v.y=ny;applyView();saveView();setTimeout(()=>{world.style.transition=''},480)}
+ v.k=k;v.x=nx;v.y=ny;applyView();saveView()}
 function abrirCaixa(id,quieto){const n=nodeById(id);if(ehLugar(n)){setLayer(id);return}if(!n||!kids(id).length||OPN().includes(id))return;const antes=posMap();
  OPN().push(id);abrirFix();empurrar(n);save();render();if(!quieto){animar(antes,n);setTimeout(()=>mostrarGrupo(id),60)}}
 function fecharCaixa(id,quieto){const p=P();if(!OPN().includes(id))return;
@@ -792,7 +792,7 @@ function fecharCaixa(id,quieto){const p=P();if(!OPN().includes(id))return;
  if(quieto)return fim();
  const par=nodeById(id),ps=sizeOf(par),pc=[par.x+ps.w/2,par.y+ps.h/2],vs=visIds();
  subVis(id,vs).forEach(n=>{const e=world.querySelector(`[data-id="${n.id}"]`);if(!e)return;const s=sizeOf(n);e.style.setProperty('--fx',Math.round(pc[0]-n.x-s.w/2)+'px');e.style.setProperty('--fy',Math.round(pc[1]-n.y-s.h/2)+'px');e.classList.add('sink')});
- svg.style.transition=svgTop.style.transition='opacity .15s';svg.style.opacity=svgTop.style.opacity='0';setTimeout(fim,240)}
+ svg.style.visibility=svgTop.style.visibility='hidden';setTimeout(fim,240)}
 function alternarCaixa(id){if(ehLugar(nodeById(id)))return setLayer(id);if(OPN().includes(id))fecharCaixa(id);else abrirCaixa(id)}
 function revelarNo(id){if(!nodeById(id))return;let ch=chain(id),li=-1;ch.forEach((a,i)=>{if(ehLugar(a))li=i});
  const iL=L()?ch.findIndex(a=>a.id===L()):-1;if(!(iL>=li&&(iL>=0||!L())))setLayer(li>=0?ch[li].id:null);
