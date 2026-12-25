@@ -5631,8 +5631,10 @@
     async function iniciarJogador() {
         const fs = await db.collection('fichas').where('dono', '==', USER.uid).get();
         const minhas = []; fs.forEach(d => { const f = d.data(); if (String(f.campanhaId || '').toUpperCase() === CODIGO && !f.isNpcAmeaca) minhas.push(f); });
-        if (!minhas.length) { bloquear('Você não tem nenhuma persona nesta campanha.'); throw Object.assign(new Error('sem acesso'), { silencioso: true }); }
-        const f = minhas[0];
+        // Mestre vendo "como jogador" (visão escolhida no Hub): entra sem persona, só para ver o que o jogador vê
+        const ps = localStorage.getItem('arquivo_perspectiva_sim') || 'padrao', simula = ps !== 'padrao' && !!CAMP && (CAMP.dono === USER.uid || (USER.email || '').toLowerCase() === SUPER_ADMIN);
+        if (!minhas.length && !simula) { bloquear('Você não tem nenhuma persona nesta campanha.'); throw Object.assign(new Error('sem acesso'), { silencioso: true }); }
+        const f = minhas[0] || { nomeJogador: 'Jogador (simulação)', campanhaNome: CAMP.nome || CODIGO };
         NOME_JOG = f.nomeJogador || f.nome || 'Jogador';
         const nomeCamp = f.campanhaOculta ? 'Campanha' : (f.campanhaNome || CODIGO);
         $('t-camp').textContent = nomeCamp; document.title = 'VTT — ' + nomeCamp;
