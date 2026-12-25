@@ -757,7 +757,7 @@ function empurrar(par){const p=P(),vs=visIds(),G=40,anc=new Set(chain(par.id).ma
  const vl=vis(),rel={};vl.forEach(n=>{const b=bb(n);rel[n.id]={dx:b.x-n.x,dy:b.y-n.y,w:b.w,h:b.h}});
  const boxU=ns=>{let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;for(const n of ns){const r=rel[n.id];if(!r)continue;const x=n.x+r.dx,y=n.y+r.dy;if(x<x1)x1=x;if(y<y1)y1=y;if(x+r.w>x2)x2=x+r.w;if(y+r.h>y2)y2=y+r.h}return{x:x1,y:y1,w:x2-x1,h:y2-y1}};
  const C=boxU(cl),units=vl.filter(n=>!inCl.has(n.id)&&!anc.has(n.id)&&n.type!=='imagem'&&!n.lock&&(!n.parent||!vs.has(n.parent)||anc.has(n.parent))).map(n=>{const ns=[n,...subVis(n.id,vs)];return{ns,b:boxU(ns),mv:false}});
- const mexe=(u,dx,dy)=>{u.ns.forEach(n=>{if(!rec[n.id])rec[n.id]={x:n.x,y:n.y};n.x=Math.round(n.x+dx);n.y=Math.round(n.y+dy)});u.b.x+=dx;u.b.y+=dy;u.mv=true};
+ const mexe=(u,dx,dy)=>{u.tot=(u.tot||0)+Math.hypot(dx,dy);if(u.tot>2500)return;u.ns.forEach(n=>{if(!rec[n.id])rec[n.id]={x:n.x,y:n.y};n.x=Math.round(n.x+dx);n.y=Math.round(n.y+dy)});u.b.x+=dx;u.b.y+=dy;u.mv=true};
  const fora=(u,o)=>{const a=u.b,ux=a.x+a.w/2-cx,uy=a.y+a.h/2-cy,d=Math.hypot(ux,uy);let dx=1,dy=0;if(d>1){dx=ux/d;dy=uy/d}
    const ox=(a.w+o.w)/2+G-Math.abs(a.x+a.w/2-(o.x+o.w/2)),oy=(a.h+o.h)/2+G-Math.abs(a.y+a.h/2-(o.y+o.h/2));if(ox<=0||oy<=0)return false;
    const t=Math.min(Math.abs(dx)>.05?ox/Math.abs(dx):1e9,Math.abs(dy)>.05?oy/Math.abs(dy):1e9,4000)+2;mexe(u,dx*t,dy*t);return true};
@@ -1001,7 +1001,17 @@ function nodeEl(n){
 }
 
 let settleT=null;function settleSoon(){clearTimeout(settleT);settleT=setTimeout(()=>{if(settle(null))save()},200)}
-function render(){fixLayer();histEnsure();abrirFix();renderSide();FS=focusSet();updFocusBtn();
+function repararMapa(p,forcar){if(!p||!Array.isArray(p.nodes))return false;const ruim=n=>!isFinite(n.x)||!isFinite(n.y)||Math.abs(n.x)>40000||Math.abs(n.y)>40000;
+ if(!forcar&&!p.nodes.some(ruim))return false;
+ const by={};p.nodes.forEach(n=>by[n.id]=n);
+ Object.values(p.empurra||{}).forEach(rec=>Object.entries(rec||{}).forEach(([id,r])=>{const n=by[id];if(n&&r&&isFinite(r.x)&&isFinite(r.y)){n.x=r.x;n.y=r.y}}));
+ const dep=n=>{let d=0,q=n;while(q&&q.parent&&d<60){q=by[q.parent];d++}return d};
+ p.nodes.filter(n=>n.xp).sort((a,b)=>dep(b)-dep(a)).forEach(n=>{if(n.lx!=null&&isFinite(n.lx)){n.x=n.lx;n.y=n.ly}delete n.lx;delete n.ly;delete n.xp;delete n.xpL;delete n.ox;delete n.oy});
+ p.abertos=[];p.empurra={};
+ let i=0;p.nodes.forEach(n=>{if(ruim(n)){n.x=(i%6)*260;n.y=2000+Math.floor(i/6)*200;i++}});
+ return true}
+{let rr=false;const seg=/[?&]seguro=1/.test(location.search);try{Object.values(S.projects||{}).forEach(p=>{if(repararMapa(p,seg))rr=true})}catch(e){}if(rr)setTimeout(()=>{try{save();say('Arrumei as posições das caixas da Preparação.',5000)}catch(e){}},500)}
+function render(){fixLayer();histEnsure();if(repararMapa(P()))setTimeout(save,0);abrirFix();renderSide();FS=focusSet();updFocusBtn();
  world.querySelectorAll('.node').forEach(e=>e.remove());
  const list=vis();list.forEach(n=>world.append(nodeEl(n)));
  const cont=L()?nodeById(L()):null;let bgel=$('bgimg');
