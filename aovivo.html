@@ -242,6 +242,13 @@
     .cartao button.on { background:var(--tw-ac); color:#fff; }
     .cartao button img { width:18px; height:18px; object-fit:contain; }
     .cartao small { color:var(--tw-mu); display:block; margin:6px 0 2px; }
+    .cartao .ct-ico { width:30px; height:30px; flex:none; border-radius:5px; display:inline-flex; align-items:center; justify-content:center; }
+    .cartao .ct-ico svg { width:20px; height:20px; } .cartao .ct-ico img { width:30px; height:30px; object-fit:contain; }
+    .cartao .ct-top .ct-ico { margin-right:8px; }
+    .cartao .ct-desc { color:var(--tw-mu); line-height:1.4; }
+    .cartao .ct-linha { display:flex; align-items:center; gap:10px; margin:0 0 8px; }
+    .cartao .ct-linha small { margin:1px 0 0; }
+    .assistir.tw .m .bd { cursor:pointer; }
     .assistir.tw .m.mestre b.nome { color:var(--tw-mestre); }
     .assistir.tw .m.mencao { background:var(--tw-men); box-shadow:inset 3px 0 0 var(--tw-men-b); }
     .assistir.tw .m.destaque { background:linear-gradient(90deg,var(--tw-dest),var(--tw-dest2)); box-shadow:inset 3px 0 0 var(--tw-dest-b); padding:7px 8px; margin:4px -4px; }
@@ -754,7 +761,8 @@
         });
         $('msgs').onclick = e => {
             const b = e.target.closest('[data-apagar]'); if (b) { db.collection('aovivo').doc(ASSISTINDO).collection('chat').doc(b.dataset.apagar).delete().catch(() => {}); return; }
-            const n = e.target.closest('[data-nome]'); if (n) cartaoPessoa(n.dataset.uid, n.textContent, n.closest('.m'));
+            const bi = e.target.closest('[data-ins]'); if (bi) { cartaoInsignia(bi.dataset.ins, bi.closest('.m')); return; }
+            const n = e.target.closest('[data-nome]'); if (n) cartaoPessoa(n.dataset.uid, n.textContent, n.closest('.m'), (n.dataset.b || '').split(',').filter(Boolean)); else fecharCartao();
         };
     }
     // ---- cara de Twitch: cores de nome, insígnias, menções, destaque e comandos ----
@@ -769,13 +777,30 @@
         insc: '<svg viewBox="0 0 16 16"><path d="M8 1.5l2 4.3 4.6.5-3.4 3.1 1 4.6L8 11.6 3.8 14l1-4.6L1.4 6.3 6 5.8z" fill="#fff"/></svg>',
         nivel: '<svg viewBox="0 0 16 16"><path d="M8 1.5l5.5 5L8 14.5 2.5 6.5z" fill="#fff"/></svg>'
     };
+    // o que cada insígnia significa (aparece ao tocar nela, como na Twitch)
+    function infoInsignia(k) {
+        if (String(k).startsWith('c:')) { const i = INSIG[k.slice(2)]; return i ? { ico: `<img src="${esc(i.img)}" alt="">`, cor: 'transparent', nome: i.nome, desc: (i.desc ? i.desc + ' · ' : '') + (i.camp ? 'Insígnia de ' + (MESTRE_DE.get(i.camp) || (LIVES.get(i.camp) || {}).nome || i.camp) : 'Insígnia do A.R.Q.U.I.V.O.') + ' · dada pelo Mestre' } : null; }
+        const n = NIVEIS.find(x => 'nv-' + x[1] === k);
+        return ({ mestre: { ico: SVG.mestre, cor: '#eb0400', nome: 'Mestre da live', desc: 'Quem está transmitindo esta live.' },
+            mod: { ico: SVG.mod, cor: '#00ad03', nome: 'Moderador', desc: 'Administra o A.R.Q.U.I.V.O.' },
+            jog: { ico: SVG.jog, cor: '#9147ff', nome: 'Jogador desta campanha', desc: 'Tem uma persona nesta campanha.' },
+            insc: { ico: SVG.insc, cor: '#c99a06', nome: 'Inscrito', desc: 'Se inscreveu nesta live (botão Inscrever-se).' },
+            bot: { ico: SVG.mod, cor: '#00a896', nome: 'Robô do A.R.Q.U.I.V.O.', desc: 'Responde os comandos do chat (!comandos).' } })[k]
+            || (n ? { ico: SVG.nivel.replace('#fff', '#1f1f23'), cor: n[2], nome: 'Espectador ' + n[1], desc: n[3] + ' (pontos: ' + n[0] + '+). Sobe de nível assistindo ao vivo.' } : null);
+    }
+    function cartaoInsignia(k, el) {
+        const i = infoInsignia(k); if (!i) return; fecharCartao(); const ch = $('chat');
+        const c = document.createElement('div'); c.className = 'cartao ct-ins'; c.id = 'cartao'; c.style.top = Math.max(44, Math.min(el.offsetTop - $('msgs').scrollTop + 40, ch.clientHeight - 200)) + 'px';
+        c.innerHTML = `<div class="ct-top"><span class="ct-ico" style="background:${i.cor}">${i.ico}</span><b style="flex:1">${esc(i.nome)}</b><button type="button" data-ct="x">✕</button></div><div class="ct-desc">${esc(i.desc)}</div>`;
+        ch.appendChild(c); c.onclick = e => { if (e.target.closest('[data-ct="x"]')) fecharCartao(); };
+    }
     function insigniaHTML(k) {
-        if (String(k).startsWith('c:')) { const i = INSIG[k.slice(2)]; return i ? `<span class="bd bd-img" title="${esc(i.nome + (i.desc ? ' · ' + i.desc : ''))}"><img src="${esc(i.img)}" alt=""></span>` : ''; }
-        if (k === 'mestre') return `<span class="bd" style="background:#eb0400" title="Mestre da live">${SVG.mestre}</span>`;
-        if (k === 'mod') return `<span class="bd" style="background:#00ad03" title="Moderador">${SVG.mod}</span>`;
-        if (k === 'jog') return `<span class="bd" style="background:#9147ff" title="Jogador desta campanha">${SVG.jog}</span>`;
-        if (k === 'insc') return `<span class="bd" style="background:#c99a06" title="Inscrito">${SVG.insc}</span>`;
-        const n = NIVEIS.find(x => 'nv-' + x[1] === k); return n ? `<span class="bd" style="background:${n[2]}" title="Espectador ${n[1]} · ${n[3]}">${SVG.nivel.replace('#fff', '#1f1f23')}</span>` : '';
+        if (String(k).startsWith('c:')) { const i = INSIG[k.slice(2)]; return i ? `<span class="bd bd-img" data-ins="${esc(k)}" title="${esc(i.nome + (i.desc ? ' · ' + i.desc : ''))}"><img src="${esc(i.img)}" alt=""></span>` : ''; }
+        if (k === 'mestre') return `<span class="bd" data-ins="mestre" style="background:#eb0400" title="Mestre da live">${SVG.mestre}</span>`;
+        if (k === 'mod') return `<span class="bd" data-ins="mod" style="background:#00ad03" title="Moderador">${SVG.mod}</span>`;
+        if (k === 'jog') return `<span class="bd" data-ins="jog" style="background:#9147ff" title="Jogador desta campanha">${SVG.jog}</span>`;
+        if (k === 'insc') return `<span class="bd" data-ins="insc" style="background:#c99a06" title="Inscrito">${SVG.insc}</span>`;
+        const n = NIVEIS.find(x => 'nv-' + x[1] === k); return n ? `<span class="bd" data-ins="${esc(k)}" style="background:${n[2]}" title="Espectador ${n[1]} · ${n[3]}">${SVG.nivel.replace('#fff', '#1f1f23')}</span>` : '';
     }
     function minhasInsignias() {
         const L = LIVES.get(ASSISTINDO) || {}, b = [];
@@ -793,9 +818,9 @@
         const ins = (Array.isArray(m.b) ? m.b : (m.mestre ? ['mestre'] : [])).map(insigniaHTML).join('');
         const eu = semEsp(NOME), men = m.uid !== USER.uid && !!eu && (String(m.txt || '').match(/@[\wÀ-ÿ.\-]{1,30}/g) || []).some(t => semEsp(t.slice(1)) === eu);
         const cls = 'm' + (m.mestre ? ' mestre' : '') + (men ? ' mencao' : '') + (m.destaque ? ' destaque' : '') + (novo ? ' novo' : '');
-        let h = `<div class="${cls}">${ins}<b class="nome ${m.mestre ? '' : 'nc' + corDe(m.uid)}" data-nome="1" data-uid="${esc(m.uid)}">${esc(m.nome)}</b><span class="dois">:</span>${textoMsg(m.txt)}${souMestre ? `<button class="x" data-apagar="${esc(m.id)}" title="Apagar">✕</button>` : ''}</div>`;
+        let h = `<div class="${cls}">${ins}<b class="nome ${m.mestre ? '' : 'nc' + corDe(m.uid)}" data-nome="1" data-uid="${esc(m.uid)}" data-b="${esc((Array.isArray(m.b) ? m.b : (m.mestre ? ['mestre'] : [])).join(','))}">${esc(m.nome)}</b><span class="dois">:</span>${textoMsg(m.txt)}${souMestre ? `<button class="x" data-apagar="${esc(m.id)}" title="Apagar">✕</button>` : ''}</div>`;
         const r = respostaComando(m.txt);
-        if (r) h += `<div class="m bot${novo ? ' novo' : ''}"><span class="bd" style="background:#00a896" title="Robô do A.R.Q.U.I.V.O.">${SVG.mod}</span><b class="nome">ARQUIVO</b><span class="dois">:</span>${r}</div>`;
+        if (r) h += `<div class="m bot${novo ? ' novo' : ''}"><span class="bd" data-ins="bot" style="background:#00a896" title="Robô do A.R.Q.U.I.V.O.">${SVG.mod}</span><b class="nome">ARQUIVO</b><span class="dois">:</span>${r}</div>`;
         return h;
     }
     // comandos do chat: o Mestre escreve no painel da live ("!pix = minha chave"); !comandos e !uptime vêm prontos
@@ -824,10 +849,10 @@
     async function darInsignia(uid, id, dar) {
         try { await db.collection('insignias').doc(uid).set({ tem: { [id]: dar ? true : firebase.firestore.FieldValue.delete() } }, { merge: true }); } catch (e) { console.warn(e); alert('Não foi possível agora.'); }
     }
-    function cartaoPessoa(uid, nome, el) {
+    function cartaoPessoa(uid, nome, el, bs) {
         fecharCartao(); const souAdm = !!window.__EH_SUPER, ch = $('chat');
         const c = document.createElement('div'); c.className = 'cartao'; c.id = 'cartao'; c.style.top = Math.max(44, Math.min(el.offsetTop - $('msgs').scrollTop + 40, ch.clientHeight - 260)) + 'px';
-        c.innerHTML = `<div class="ct-top"><b>${esc(nome)}</b><button type="button" data-ct="x">✕</button></div><button type="button" data-ct="marcar">@ Marcar</button><div id="ct-ins"></div>`;
+        c.innerHTML = `<div class="ct-top"><b>${esc(nome)}</b><button type="button" data-ct="x">✕</button></div>${(bs || []).map(infoInsignia).filter(Boolean).map(i => `<div class="ct-linha"><span class="ct-ico" style="background:${i.cor}">${i.ico}</span><span><b>${esc(i.nome)}</b><small>${esc(i.desc)}</small></span></div>`).join('')}<button type="button" data-ct="marcar">@ Marcar</button><div id="ct-ins"></div>`;
         ch.appendChild(c);
         c.onclick = async e => {
             const b = e.target.closest('[data-ct]'); if (!b) return; const a = b.dataset.ct;
