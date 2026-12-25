@@ -417,12 +417,14 @@ g[data-eid] > text{ fill:var(--tx) !important; font-family:'Courier Prime',monos
       <button id="libbtn" title="Biblioteca de fichas e anexos">📚<span class="t"> Biblioteca</span></button>
     </div>
     <div class="tgroup">
-      <button id="tidy" title="Organizar caixas desta camada sem sobreposição">⊞<span class="t"> Arrumar</span></button>
-      <button id="hier" title="Destacar lugares grandes e orbitar conectados">◎<span class="t"> Orbitar</span></button>
+      <button id="tbundo" title="Desfazer (Ctrl+Z)">↶</button>
+      <button id="tbredo" title="Refazer (Ctrl+Y)">↷</button>
+      <button id="tidy" style="display:none" title="Organizar caixas desta camada sem sobreposição">⊞<span class="t"> Arrumar</span></button>
+      <button id="hier" style="display:none" title="Destacar lugares grandes e orbitar conectados">◎<span class="t"> Orbitar</span></button>
       <button id="fit" title="Centralizar mapa na tela (Shift+1)">⤢</button>
-      <button id="pjbtn" title="Alternar Modo Jogador (oculta caixas secretas)">👁</button>
+      <button id="pjbtn" style="display:none" title="Alternar Modo Jogador (oculta caixas secretas)">👁</button>
       <button id="histbtn" title="Histórico de alterações">🕘</button>
-      <button id="cmdbtn" title="Comandos globais em lote (Ctrl+P)">⌨</button>
+      <button id="cmdbtn" style="display:none" title="Comandos globais em lote (Ctrl+P)">⌨</button>
     </div>
     <button id="sfocus" style="display:none" title="Limpar destaque da sessão"></button>
     <div id="crumbs"></div>
@@ -926,6 +928,7 @@ function executarAcoes(acoes){
   else if(a.tipo==='mostrar_vtt'&&n){sel=n.id;render();$('parq-mostrar').click()}
   else if(a.tipo==='parar_mostrar'&&typeof MOSTRANDO!=='undefined'&&MOSTRANDO){const m=nodeById(MOSTRANDO.de);if(m){sel=m.id;render();$('parq-mostrar').click()}}
   else if(a.tipo==='resumo_sessao'){const sx=P().sessions.find(x=>(x.name||'').toLowerCase()===String(a.sessao||'').toLowerCase())||P().sessions.find(x=>(x.name||'').toLowerCase().includes(String(a.sessao||'').toLowerCase()));if(sx)resumoSessao(sx);else say('Não achei a sessão «'+(a.sessao||'')+'».',4000)}
+  else if(a.tipo==='lote')loteIA(a);
   else if(a.tipo==='abrir'){const b={linha_do_tempo:'tlb',sessoes:'sesb',pistas:'clbtn'}[a.painel];if(b&&$(b))$(b).click()}}}
 /* ===== Fase 2: ligar a caixa a uma ficha e mostrar a caixa aos jogadores no VTT ===== */
 let FICHAS_C=null,FICHAS_COD='',FICHAS_CARREG=false;
@@ -1503,10 +1506,10 @@ const cmdDlg=document.createElement('dialog');cmdDlg.id='cmddlg';
 cmdDlg.innerHTML='<div class="lh"><b>⌨ Comandos em Lote (Ctrl+P)</b><button type="button" id="cmdx">✕</button></div><div class="ld"><input id="cmdin" placeholder="Ex.: apague todos os eventos / selecione todos os personagens" autocomplete="off"><div class="lchips" id="cmdsug" style="display:flex;gap:5px;flex-wrap:wrap"></div><small style="color:var(--mu)">Escreva «nesta camada» para limitar à camada aberta. Ações: apagar, selecionar, travar, destravar, tamanho (mini, pequeno, normal, grande, enorme), agrupar.</small><button type="button" id="cmdgo" class="on">Executar</button></div>';
 document.body.append(cmdDlg);
 ['apague todos os eventos','selecione todos os personagens','agrupe todos os personagens nesta camada','trave todos os lugares','tamanho grande para todos os lugares'].forEach(t=>{const b=document.createElement('button');b.type='button';b.style.fontSize='12px';b.textContent=t;b.onclick=()=>{$('cmdin').value=t;$('cmdin').focus()};$('cmdsug').append(b)});
-function cmdRun(txt){const t=lnorm(txt),p=P(),TW=[['evento','evento'],['personagem','personagem'],['npc','personagem'],['lugar','lugar'],['local','lugar'],['pista','pista'],['nota','nota'],['imagem','imagem']];
- let ty=null;for(const[w,k]of TW)if(t.includes(w)){ty=k;break}
+function cmdRun(txt){const t=lnorm(txt),p=P(),TW=[['evento','evento'],['personage','personagem'],['npc','personagem'],['lugar','lugar'],['loca','lugar'],['pista','pista'],['nota','nota'],['image','imagem']];
+ let ty=null;for(const[w,k]of TW)if(new RegExp('\\b'+w).test(t)){ty=k;break}
  const todas=/\b(todas as caixas|todos os itens|tudo)\b/.test(t);if(!ty&&!todas)return say('Especifique o tipo: eventos, personagens, lugares, pistas, notas ou imagens.',5000);
- const act=/desagrup/.test(t)?'ung':/destrav|desbloq/.test(t)?'unl':/\btrav|bloque/.test(t)?'lck':/apag|delet|exclu|remov|limp/.test(t)?'del':/selecion/.test(t)?'sel':/agrup/.test(t)?'grp':/mini|pequen|normal|grande|enorme/.test(t)?'siz':null;
+ const act=/desagrup/.test(t)?'ung':/destrav|desbloq/.test(t)?'unl':/\btrav|bloque/.test(t)?'lck':/apag|delet|exclu|remov|limp/.test(t)?'del':/selecion/.test(t)?'sel':/agrup/.test(t)?'grp':/mini|pequen|normal|grande|enorme|maior|menor/.test(t)?'siz':null;
  if(!act)return say('Ações válidas: apagar, selecionar, travar, destravar, tamanho ou agrupar.',5000);
  const lay=/camada/.test(t),pool=lay?vis():p.nodes,ns=pool.filter(n=>!ty||n.type===ty);
  if(!ns.length)return say('Nenhuma caixa encontrada.',3500);
@@ -1514,14 +1517,22 @@ function cmdRun(txt){const t=lnorm(txt),p=P(),TW=[['evento','evento'],['personag
  if(act==='sel'){const v=new Set(vis().map(n=>n.id)),g=ns.filter(n=>v.has(n.id));sel=null;msel.clear();g.forEach(n=>msel.add(n.id));paintSel();renderPanel();return say(g.length+' selecionada(s).',3000)}
  if(act==='grp'){const g=uid();ns.forEach(n=>n.grp=g)}else if(act==='ung')ns.forEach(n=>{delete n.grp});
  else if(act==='lck')ns.forEach(n=>{n.lock=true});else if(act==='unl')ns.forEach(n=>{delete n.lock});
- else if(act==='siz'){const k=/mini/.test(t)?0:/pequen/.test(t)?1:/grande/.test(t)?3:/enorme/.test(t)?4:2;ns.forEach(n=>{if(n.type==='imagem')return;if(k===2)delete n.sz;else n.sz=k})}
+ else if(act==='siz'){const k=/mini/.test(t)?0:/pequen|menor/.test(t)?1:/grande|maior/.test(t)?3:/enorme/.test(t)?4:2;ns.forEach(n=>{if(n.type==='imagem')return;if(k===2)delete n.sz;else n.sz=k})}
  save();render();say('Comando aplicado em '+ns.length+' caixa(s).',4000)}
+function ehComandoLote(txt){const t=lnorm(txt).trim();if(t.length>140)return false;
+ if(!/\b(todos|todas|tudo)\b/.test(t))return false;
+ if(/\b(adicion|cri[ae]|inclu|escrev|lore|historia|chamad[oa]|que |porque)/.test(t))return false;
+ const verbo=/^(apag|delet|exclu|remov|selecion|trav|destrav|bloque|desbloq|agrup|desagrup|tamanho|coloq|coloc|deix|ponh|mud|aument|diminu)/.test(t);
+ const tipo=/\b(evento|personage|npc|luga|loca|pista|nota|image|caixa|tudo)/.test(t),acao=/desagrup|destrav|desbloq|\btrav|bloque|apag|delet|exclu|remov|limp|selecion|agrup|mini|pequen|normal|grande|enorme|maior|menor/.test(t);return verbo&&tipo&&acao}
+function loteIA(a){const mapa={tamanho:'tamanho',travar:'trave',destravar:'destrave',apagar:'apague',agrupar:'agrupe',desagrupar:'desagrupe',selecionar:'selecione'},
+  tipo={personagem:'personagens',lugar:'lugares',pista:'pistas',evento:'eventos',nota:'notas',imagem:'imagens',todas:'todas as caixas'};
+ const v=mapa[a.acao];if(!v)return;cmdRun(v+' '+(a.acao==='tamanho'?(a.tamanho||'normal')+' para ':'')+'todos os '+(tipo[a.alvo]||'todas as caixas')+(a.so_camada?' nesta camada':''))}
 function openCmd(){cmdDlg.showModal();$('cmdin').value='';$('cmdin').focus()}
 $('cmdx').onclick=()=>cmdDlg.close();
 $('cmdgo').onclick=()=>{const v=$('cmdin').value.trim();if(!v)return;cmdDlg.close();cmdRun(v)};
 $('cmdin').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('cmdgo').click()}};
 $('cmdbtn').onclick=openCmd;
-document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&(e.key||'').toLowerCase()==='p'){e.preventDefault();openCmd()}});
+
 
 /* ===== DTs, Texto Solto & Desenho ===== */
 function redrawNode(n){const e=world.querySelector(`[data-id="${n.id}"]`);if(e)e.replaceWith(nodeEl(n));drawEdges();save()}
@@ -2190,7 +2201,7 @@ function histOpen(){const h=H[S.cur],box=$('histl');box.innerHTML='';
  if(!hDlg.open)hDlg.showModal()}
 $('histx').onclick=()=>hDlg.close();$('histbtn').onclick=histOpen;
 const doUndo=()=>histGo('u','r','Desfeito'),doRedo=()=>histGo('r','u','Refeito');
-$('undo').disabled=false;$('undo').onclick=doUndo;
+$('undo').disabled=false;$('undo').onclick=doUndo;$('tbundo').onclick=doUndo;$('tbredo').onclick=doRedo;
 document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||document.querySelector('dialog[open]'))return;const k=(e.key||'').toLowerCase(),a=document.activeElement;
  if(a&&(/INPUT|TEXTAREA|SELECT/.test(a.tagName)||a.isContentEditable))return;
  if(k==='z'&&!e.shiftKey){e.preventDefault();doUndo()}else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();doRedo()}});
@@ -2229,7 +2240,8 @@ Regras:
 4. Eventos: sempre tipo "evento", com "quando" curto se houver pista de tempo. Devolva "linha_do_tempo" com os ids de todos os eventos em ordem cronológica.
 5. Títulos com até 5 palavras. Rótulos de ligação com até 4 palavras.
 6. Sessões: quando o mestre falar de sessões, devolva em "sessoes" a sessão (ex: "Sessão 1", "Sessão 2") e associe os eventos em "adicionar" ou "itens".
-7. Ações no site: se o mestre PEDIR (não sugira por conta própria), devolva em "acoes" uma lista com: {"tipo":"montar_vtt","caixa":"id do lugar"} para montar a cena no VTT; {"tipo":"mostrar_vtt","caixa":"id"} para mostrar a caixa aos jogadores; {"tipo":"parar_mostrar"}; {"tipo":"resumo_sessao","sessao":"nome da sessão"} para resumir a sessão para o Dossiê; {"tipo":"abrir","painel":"linha_do_tempo|sessoes|pistas"}. Use ids existentes do mapa. Se o pedido for só uma ação, "caixas" pode vir vazio.`;
+7. Ações no site: se o mestre PEDIR (não sugira por conta própria), devolva em "acoes" uma lista com: {"tipo":"montar_vtt","caixa":"id do lugar"} para montar a cena no VTT; {"tipo":"mostrar_vtt","caixa":"id"} para mostrar a caixa aos jogadores; {"tipo":"parar_mostrar"}; {"tipo":"resumo_sessao","sessao":"nome da sessão"} para resumir a sessão para o Dossiê; {"tipo":"abrir","painel":"linha_do_tempo|sessoes|pistas"}. Use ids existentes do mapa. Se o pedido for só uma ação, "caixas" pode vir vazio.
+8. Comandos em lote: se o mestre pedir para mudar VÁRIAS caixas de uma vez por tipo (tamanho, travar, destravar, apagar, agrupar, desagrupar, selecionar), não liste as caixas: devolva só em "acoes" {"tipo":"lote","acao":"tamanho|travar|destravar|apagar|agrupar|desagrupar|selecionar","alvo":"personagem|lugar|pista|evento|nota|imagem|todas","tamanho":"mini|pequeno|normal|grande|enorme","so_camada":false} ("maior" = grande, "menor" = pequeno) e deixe "caixas" vazio. Isso é diferente de adicionar ou editar lore: nesse caso use "caixas" e "ligacoes" normalmente.`;
 
  const messages=[{role:'system',content:sys},{role:'user',content:'MAPA ATUAL:\n'+ms.str+'\n\nFALA DO MESTRE:\n'+text}];
  const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({model,messages,response_format:{type:'json_object'},max_completion_tokens:Math.max(1200,Math.floor(3000*(opts._sh||1))),...(/gpt-oss/.test(model)?{reasoning_effort:'low'}:{})})});
@@ -2322,6 +2334,7 @@ function applyAI(o,p,opts){
  say((o.resposta||'Mapa atualizado.')+(posLayer?' Abri a camada do mapa: use ⌂ no topo para voltar.':'')+(out?' ('+out+' ficaram dentro de outras caixas: dê dois toques na caixa para abrir.)':''),out?6000:3500)}
 
 async function go(){let t=$('txt').value.trim();if(!t&&!atts.length)return;if(!t)t=ATT_DEFAULT;if(rec)rec.stop();
+ if(!atts.length&&ehComandoLote(t)){$('txt').value='';cmdRun(t);return}   // comando em lote claro: roda direto, sem a IA
  $('send').disabled=true;$('send').textContent='...';if(atts.length)say('A IA está analisando os anexos…',60000);
  try{if(await ask(t,{files:atts.slice()})){$('txt').value='';atts=[];renderAtts()}}catch(e){say(e.message||'Falha ao falar com a IA.',6000)}
  $('send').disabled=false;$('send').textContent='✔ Enviar'}
