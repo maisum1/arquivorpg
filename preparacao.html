@@ -938,8 +938,10 @@ function renderArq(n){const box=$('f-arq');if(!box)return;const ok=!!CAMP_ATUAL&
  $('parq-fw').style.display=n.type==='personagem'?'':'none';$('parq-vtt').style.display=n.type==='lugar'?'':'none';$('parq-mostrar').textContent=(MOSTRANDO&&MOSTRANDO.de===n.id)?'👁 Mostrando no VTT · clique para parar':'👁 Mostrar aos jogadores no VTT';
  if(n.type!=='personagem')return;
  const se=$('parq-ficha'),sug=$('parq-sug');
- if(FICHAS_COD!==CAMP_ATUAL){se.innerHTML='<option>Carregando fichas…</option>';se.disabled=true;sug.innerHTML='';if(SINC_OK)carregarFichasCamp().then(()=>{if(cur()===n)renderArq(n)});return}
- se.disabled=false;const grupos={};FICHAS_C.forEach(f=>(grupos[f.grupo]=grupos[f.grupo]||[]).push(f));
+ // as fichas da campanha só são baixadas quando você toca na lista (antes baixava todas ao tocar em qualquer personagem: pesado demais no celular)
+ if(FICHAS_COD!==CAMP_ATUAL){se.disabled=false;se.innerHTML='<option value="">'+(FICHAS_CARREG?'Carregando fichas…':'— toque para carregar as fichas —')+'</option>'+(n.ficha?'<option value="'+escH(n.ficha)+'">(ficha ligada)</option>':'');se.value=n.ficha||'';$('parq-abrir').disabled=!n.ficha;sug.innerHTML='';
+  se.onpointerdown=se.onfocus=()=>{if(FICHAS_COD===CAMP_ATUAL||FICHAS_CARREG||!SINC_OK)return;se.innerHTML='<option value="">Carregando fichas…</option>';carregarFichasCamp().then(()=>{if(cur()===n)renderArq(n)})};return}
+ se.onpointerdown=se.onfocus=null;se.disabled=false;const grupos={};FICHAS_C.forEach(f=>(grupos[f.grupo]=grupos[f.grupo]||[]).push(f));
  se.innerHTML='<option value="">— Nenhuma —</option>'+['NPCs','Ameaças','Ameaças (fichas)','Personas dos jogadores'].filter(g=>grupos[g]).map(g=>'<optgroup label="'+escH(g)+'">'+grupos[g].map(f=>'<option value="'+escH(f.ref)+'">'+escH(f.nome)+'</option>').join('')+'</optgroup>').join('')+(n.ficha&&!FICHAS_C.some(f=>f.ref===n.ficha)?'<option value="'+escH(n.ficha)+'">(ficha fora desta campanha)</option>':'');
  se.value=n.ficha||'';$('parq-abrir').disabled=!n.ficha;
  const igual=!n.ficha&&FICHAS_C.find(f=>normN(f.nome)===normN(n.title));
