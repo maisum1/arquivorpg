@@ -242,6 +242,28 @@
     .cartao button.on { background:var(--tw-ac); color:#fff; }
     .cartao button img { width:18px; height:18px; object-fit:contain; }
     .cartao small { color:var(--tw-mu); display:block; margin:6px 0 2px; }
+    .assistir.tw .m.evento { background:var(--tw-chip); box-shadow:inset 3px 0 0 var(--tw-ac); padding:8px 10px; margin:5px -4px; }
+    .assistir.tw .m.evento b { margin-right:0; }
+    .assistir.tw .m.evento .ev-t { font-weight:600; }
+    .assistir.tw .m.evento .ev-s { color:var(--tw-mu); font-size:12.5px; margin-top:2px; }
+    .b-link { display:block; width:100%; margin-top:10px; background:none; border:0; color:var(--tw-tx); font:600 14px 'Inter',sans-serif; padding:10px; border-radius:8px; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+    .b-link:active { background:var(--tw-hover); }
+    .insc-ov { position:absolute; inset:0; z-index:20; background:rgba(0,0,0,.55); display:flex; align-items:flex-end; justify-content:center; animation:tw-sobe .2s ease-out; }
+    .insc-caixa { width:min(440px,100%); max-height:92%; overflow:auto; background:var(--tw-pop); color:var(--tw-tx); border-radius:14px 14px 0 0; padding:16px 16px calc(18px + env(safe-area-inset-bottom,0px)); font:400 14px 'Inter',sans-serif; box-shadow:var(--tw-sombra); }
+    @media (min-width:761px) { .insc-ov { align-items:center; } .insc-caixa { border-radius:12px; } }
+    .insc-caixa .ct-top { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px; }
+    .insc-caixa .ct-top b { font:700 17px 'Inter',sans-serif; }
+    .insc-caixa .ct-top button { background:var(--tw-campo); color:var(--tw-tx); border:0; border-radius:6px; width:32px; height:32px; cursor:pointer; }
+    .insc-sub { color:var(--tw-mu); font-size:13px; margin:4px 0 10px; line-height:1.4; }
+    .insc-lista { list-style:none; padding:0; margin:0 0 14px; }
+    .insc-lista li { display:flex; gap:10px; align-items:center; padding:6px 0; }
+    .insc-lista span { width:28px; height:28px; border-radius:6px; background:var(--tw-chip); display:inline-flex; align-items:center; justify-content:center; }
+    .b-insc.grande { width:100%; padding:12px; font-size:15px; margin-top:8px; }
+    .b-insc.grande small { font-weight:400; opacity:.8; }
+    .b-insc:disabled { opacity:.6; }
+    .pix { text-align:center; margin-top:10px; }
+    .pix img { width:220px; height:220px; background:#fff; border-radius:8px; padding:6px; }
+    .pix textarea { width:100%; height:62px; margin:8px 0; font:12px monospace; background:var(--tw-campo); color:var(--tw-tx); border:0; border-radius:6px; padding:8px; resize:none; }
     .cartao .ct-ico { width:30px; height:30px; flex:none; border-radius:5px; display:inline-flex; align-items:center; justify-content:center; }
     .cartao .ct-ico svg { width:20px; height:20px; } .cartao .ct-ico img { width:30px; height:30px; object-fit:contain; }
     .cartao .ct-top .ct-ico { margin-right:8px; }
@@ -393,12 +415,12 @@
                     <li>Para guardar a sessão, marque também <b>Gravar</b> no OBS: o vídeo fica no seu PC.</li>
                     <li>No dia: clique <b>Iniciar transmissão</b> no OBS e <b>🔴 Começar live</b> aqui. Os amigos entram no Hub → 📺 AO VIVO.</li>
                 </ol></details>
-                ${window.__EH_SUPER ? htmlCfgPush() + htmlCfgEmojis() + htmlCfgInsignias() : ''}
+                ${window.__EH_SUPER ? htmlCfgPush() + htmlCfgMP() + htmlCfgEmojis() + htmlCfgInsignias() : ''}
             </div>`;
         }
         h += '</div>';
         $('app').innerHTML = h;
-        pintarAvisos(); ligarCfgPush(); ligarCfgEmojis(); ligarCfgInsignias(); ouvirGravacoes(); pintarGravacoes();
+        pintarAvisos(); ligarCfgPush(); ligarCfgMP(); ligarCfgEmojis(); ligarCfgInsignias(); ouvirGravacoes(); pintarGravacoes();
         if ($('g-add')) $('g-add').onclick = adicionarGravacao;
         const camp = $('m-camp'); if (camp) camp.onchange = () => { localStorage.setItem('aovivo_camp', camp.value); lista(); };
         const dadosForm = () => {
@@ -757,6 +779,7 @@
             const souMestre = ehMestreDaLive(), ult = ms.slice(-300), novos = new Set(primeira ? [] : ult.filter(m => !CHAT_IDS.has(m.id)).map(m => m.id));
             box.innerHTML = ult.map(m => htmlMsg(m, souMestre, novos.has(m.id))).join('') || '<div class="vazio">Boas-vindas ao chat da live!</div>';
             CHAT_IDS = new Set(ult.map(m => m.id)); primeira = false;
+            if (PIX_PRES && ult.some(m => novos.has(m.id) && m.evento === 'presente' && m.uid === USER.uid)) { PIX_PRES = null; fecharInscricao(); avisoTela('🎁 Presente entregue!'); }
             if (noFim || novos.size && ult.some(m => novos.has(m.id) && m.uid === USER.uid)) box.scrollTop = box.scrollHeight;
         });
         $('msgs').onclick = e => {
@@ -815,6 +838,13 @@
         return comEmojis(txt).replace(/(^|\s)@([\wÀ-ÿ.\-]{1,30})/g, (m, a, n) => `${a}<span class="men">@${n}</span>`);
     }
     function htmlMsg(m, souMestre, novo) {
+        if (m.evento === 'insc' || m.evento === 'presente') {
+            const quem = `<b class="nome ${'nc' + corDe(m.uid)}" data-nome="1" data-uid="${esc(m.uid)}" data-b="${esc((Array.isArray(m.b) ? m.b : []).join(','))}">${esc(m.nome)}</b>`;
+            const corpo = m.evento === 'insc'
+                ? `<div class="ev-t">★ ${quem} se inscreveu${m.via === 'pix' ? ' com Pix' : m.via === 'pontos' ? ' com pontos' : ''}!</div>${(m.n || 0) > 1 ? `<div class="ev-s">Inscrito pela ${m.n}ª campanha!</div>` : '<div class="ev-s">Primeira inscrição!</div>'}`
+                : `<div class="ev-t">🎁 ${quem} deu uma inscrição de presente${m.aleatorio ? ' para alguém do chat' : ''}!</div><div class="ev-s">${m.aleatorio ? 'Quem ganhou foi' : 'Para'} <b>${esc(m.alvoNome || 'alguém')}</b>.</div>`;
+            return `<div class="m evento${novo ? ' novo' : ''}">${corpo}${souMestre ? `<button class="x" data-apagar="${esc(m.id)}" title="Apagar">✕</button>` : ''}</div>`;
+        }
         const ins = (Array.isArray(m.b) ? m.b : (m.mestre ? ['mestre'] : [])).map(insigniaHTML).join('');
         const eu = semEsp(NOME), men = m.uid !== USER.uid && !!eu && (String(m.txt || '').match(/@[\wÀ-ÿ.\-]{1,30}/g) || []).some(t => semEsp(t.slice(1)) === eu);
         const cls = 'm' + (m.mestre ? ' mestre' : '') + (men ? ' mencao' : '') + (m.destaque ? ' destaque' : '') + (novo ? ' novo' : '');
@@ -860,9 +890,17 @@
             if (a === 'marcar') { const i = $('in-chat'); i.value = (i.value ? i.value.replace(/\s*$/, ' ') : '') + '@' + String(nome).replace(/\s+/g, '') + ' '; fecharCartao(); i.focus(); return; }
             if (a.startsWith('ins:')) { const id = a.slice(4), tem = b.classList.contains('on'); await darInsignia(uid, id, !tem); b.classList.toggle('on', !tem); }
         };
+        if (uid !== USER.uid) db.collection('aovivo').doc(ASSISTINDO).collection('inscritos').doc(uid).get().then(s => {
+            const ja = s.exists && ['pix', 'pontos', 'presente'].includes(s.data().tipo), box = $('ct-ins'); if (!box) return;
+            const b = document.createElement('button'); b.type = 'button';
+            if (ja && ehMestreDaLive()) { b.className = 'on'; b.textContent = '★ Inscrito · tirar'; b.onclick = async ev => { ev.stopPropagation(); if (confirm('Tirar a inscrição de ' + nome + '?')) { await darInscricao(uid, nome, false); b.remove(); } }; }
+            else if (ja) { b.className = 'on'; b.textContent = '★ Já é inscrito'; b.disabled = true; }
+            else { b.textContent = '🎁 Dar inscrição de presente'; b.onclick = ev => { ev.stopPropagation(); abrirInscricao({ alvo: uid, alvoNome: nome }); }; }
+            box.prepend(b);
+        }).catch(() => {});
         if (souAdm) db.collection('insignias').doc(uid).get().then(s => {
             const tem = (s.exists && s.data().tem) || {}, ids = Object.keys(INSIG).filter(insigDaLive), box = $('ct-ins'); if (!box) return;
-            box.innerHTML = ids.length ? '<small>Dar / tirar insígnia</small>' + ids.map(id => `<button type="button" data-ct="ins:${esc(id)}" class="${tem[id] ? 'on' : ''}"><img src="${esc(INSIG[id].img)}" alt="">${esc(INSIG[id].nome)}</button>`).join('') : '<small>Crie insígnias na página do Ao vivo (🏅 Insígnias).</small>';
+            box.insertAdjacentHTML('beforeend', ids.length ? '<small>Dar / tirar insígnia</small>' + ids.map(id => `<button type="button" data-ct="ins:${esc(id)}" class="${tem[id] ? 'on' : ''}"><img src="${esc(INSIG[id].img)}" alt="">${esc(INSIG[id].nome)}</button>`).join('') : '<small>Crie insígnias na página do Ao vivo (🏅 Insígnias).</small>');
         }).catch(() => {});
     }
     function fecharCartao() { const c = $('cartao'); if (c) c.remove(); }
@@ -885,16 +923,111 @@
     let INSCRITO = false, unsubInsc = null;
     function ouvirInscricao() {
         if (unsubInsc) unsubInsc(); INSCRITO = false;
-        unsubInsc = db.collection('aovivo').doc(ASSISTINDO).collection('inscritos').doc(USER.uid).onSnapshot(s => { INSCRITO = s.exists; pintarInscricao(); }, () => {});
+        unsubInsc = db.collection('aovivo').doc(ASSISTINDO).collection('inscritos').doc(USER.uid).onSnapshot(s => { const era = INSCRITO; INSC_DOC = s.exists ? s.data() : null; INSCRITO = !!INSC_DOC && ['pix', 'pontos', 'presente'].includes(INSC_DOC.tipo); pintarInscricao(); if (INSCRITO && !era && INSC_DOC.tipo === 'presente' && INSC_DOC.de !== USER.uid) { fecharInscricao(); avisoTela('🎁 Você ganhou uma inscrição de presente' + (INSC_DOC.deNome ? ' de ' + INSC_DOC.deNome : '') + '!'); } else if (INSCRITO && !era && $('insc-ov')) { fecharInscricao(); avisoTela('★ Inscrito! Valeu pelo apoio.'); } }, () => {});
     }
     function pintarInscricao() { const b = $('b-insc'); if (!b) return; b.textContent = INSCRITO ? '★ Inscrito' : 'Inscrever-se'; b.classList.toggle('ja', INSCRITO); }
-    async function alternarInscricao() {
-        const r = db.collection('aovivo').doc(ASSISTINDO).collection('inscritos').doc(USER.uid);
+    const CUSTO_INSC = 720, PRECO_INSC = '4,99'; let PIX_PRES = null;
+    const ICO_EMO_P = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.2 2.1 1.8 3.5 1.8s2.6-.6 3.5-1.8"/><circle cx="9" cy="10" r=".7" fill="currentColor"/><circle cx="15" cy="10" r=".7" fill="currentColor"/></svg>';   // ⭐ 720 = 12 h assistindo (o mesmo valor está nas regras do Firebase)
+    let INSC_DOC = null, pixT = null;
+    function alternarInscricao() {
+        const L = LIVES.get(ASSISTINDO) || {};
+        if (INSCRITO) { abrirInscricao({ jaSou: true }); return; }
+        abrirInscricao({});
+    }
+    // modo: {} = para mim · { alvo, alvoNome } = presente para alguém · { aleatorio: true } = presente para alguém do chat · { jaSou: true }
+    function abrirInscricao(modo) {
+        const L = LIVES.get(ASSISTINDO) || {}; fecharInscricao(); fecharCartao();
+        const ov = document.createElement('div'); ov.className = 'insc-ov'; ov.id = 'insc-ov'; ov._modo = modo;
+        const temPix = !!(CFG_PUSH && CFG_PUSH.worker && CFG_PUSH.mp), souM = ehMestreDaLive(), presente = !!(modo.alvo || modo.aleatorio);
+        const titulo = modo.jaSou ? '★ Você é inscrito' : modo.alvo ? 'Presente para ' + esc(modo.alvoNome || 'alguém') : modo.aleatorio ? 'Presente para alguém do chat' : 'Inscrever-se em ' + esc(L.nome || ASSISTINDO);
+        const sub = modo.jaSou ? `Sua inscrição em ${esc(L.nome || 'esta campanha')} vale até o fim da campanha${INSC_DOC && INSC_DOC.tipo === 'presente' ? ' (foi presente' + (INSC_DOC.deNome ? ' de ' + esc(INSC_DOC.deNome) : '') + ')' : ''}. Quer dar uma de presente?`
+            : modo.aleatorio ? 'Uma pessoa que está assistindo agora (e ainda não é inscrita) ganha a inscrição, sorteada na hora.'
+            : modo.alvo ? 'A pessoa ganha a inscrição até o fim da campanha, e o chat fica sabendo que foi você.' : 'Vale até o fim da campanha, quantas lives ela tiver.';
+        const pagar = modo.jaSou ? '' : `${temPix ? `<button type="button" class="b-insc grande" data-in="pix">Pagar R$ ${PRECO_INSC} no Pix</button>` : ''}
+            <button type="button" class="b-insc grande ${temPix ? 'ja' : ''}" data-in="pts">Usar ⭐ ${CUSTO_INSC} <small>(você tem ⭐ ${PTS})</small></button>
+            ${souM && presente ? '<button type="button" class="b-insc grande ja" data-in="gratis">Dar de graça (você é o Mestre)</button>' : ''}`;
+        ov.innerHTML = `<div class="insc-caixa"><div class="ct-top"><b>${titulo}</b><button type="button" data-in="x">✕</button></div>
+            <p class="insc-sub">${sub}</p>
+            <ul class="insc-lista"><li><span>★</span>Insígnia de inscrito no chat</li><li><span>${ICO_EMO_P}</span>Emojis só de inscritos</li><li><span>⭐</span>Pontos em dobro nas lives</li></ul>
+            ${pagar}
+            ${presente || modo.jaSou ? (modo.aleatorio ? '' : '<button type="button" class="b-link" data-in="aleatorio">🎁 Dar de presente para alguém do chat (sorteio)</button>') : '<button type="button" class="b-link" data-in="aleatorio">🎁 Dar de presente para alguém do chat (sorteio)</button><p class="insc-sub" style="text-align:center;margin-top:2px">Para presentear alguém específico, toque no nome da pessoa no chat.</p>'}
+            <div id="insc-pix"></div></div>`;
+        $('assistir').appendChild(ov);
+        ov.onclick = async e => {
+            if (e.target === ov) return fecharInscricao();
+            const b = e.target.closest('[data-in]'); if (!b) return; const a = b.dataset.in;
+            if (a === 'x') return fecharInscricao();
+            if (a === 'aleatorio') return abrirInscricao({ aleatorio: true });
+            if (a === 'pts') return inscreverComPontos(b, modo);
+            if (a === 'gratis') return presenteGratis(b, modo);
+            if (a === 'pix') return inscreverComPix(b, modo);
+            if (a === 'copiar') { const t = $('pix-cod'); t.select(); try { await navigator.clipboard.writeText(t.value); b.textContent = '✓ Copiado'; } catch (er) { document.execCommand('copy'); b.textContent = '✓ Copiado'; } }
+        };
+    }
+    const refInsc = uid => db.collection('aovivo').doc(ASSISTINDO).collection('inscritos').doc(uid);
+    const valido = d => !!d && ['pix', 'pontos', 'presente'].includes(d.tipo);
+    // em quantas campanhas a pessoa já foi inscrita (para o "resub")
+    async function contarInscricoes(uid) {
+        let n = 0; await Promise.all([...LIVES.keys()].map(async c => { try { const s = await db.collection('aovivo').doc(c).collection('inscritos').doc(uid).get(); if (s.exists && valido(s.data())) n++; } catch (e) {} })); return n;
+    }
+    // sorteio: alguém assistindo agora, que não é você nem já inscrito
+    async function sortearAlguem() {
+        const lim = Date.now() - 75000, q = await db.collection('aovivo').doc(ASSISTINDO).collection('presenca').get(), cand = [];
+        q.forEach(d => { if ((d.data().t || 0) > lim && d.id !== USER.uid) cand.push({ uid: d.id, nome: d.data().nome || 'alguém' }); });
+        const livres = []; for (const c of cand) { try { const s = await refInsc(c.uid).get(); if (!(s.exists && valido(s.data()))) livres.push(c); } catch (e) {} }
+        return livres.length ? livres[Math.floor(Math.random() * livres.length)] : null;
+    }
+    function msgEvento(extra) { const L = LIVES.get(ASSISTINDO) || {}; return Object.assign({ uid: USER.uid, nome: NOME, t: Date.now(), sessao: L.inicio || 0, mestre: false, b: minhasInsignias() }, extra); }
+    async function inscreverComPontos(b, modo) {
+        if (!TEM_PONTOS || PTS < CUSTO_INSC) { alert('Faltam ⭐ ' + (CUSTO_INSC - PTS) + '. Você ganha 1 ponto por minuto assistindo ao vivo (12 h = ⭐ 720).'); return; }
+        const presente = !!(modo.alvo || modo.aleatorio);
+        b.disabled = true;
         try {
-            if (INSCRITO) { if (confirm('Cancelar a inscrição? Você perde a insígnia ★ de inscrito.')) await r.delete(); return; }
-            await r.set({ nome: NOME, t: Date.now() });
-            if (pushPronto() && 'Notification' in window && Notification.permission !== 'granted' && !(ehIOS() && !instalado()) && confirm('Inscrito! Quer receber um aviso no celular quando a live começar?')) ligarAvisos();
-        } catch (e) { console.warn(e); alert('Não foi possível agora.'); }
+            let alvo = modo.alvo ? { uid: modo.alvo, nome: modo.alvoNome || 'alguém' } : null;
+            if (modo.aleatorio) { alvo = await sortearAlguem(); if (!alvo) { alert('Não tem ninguém assistindo agora que ainda não seja inscrito.'); b.disabled = false; return; } }
+            if (alvo) { const s0 = await refInsc(alvo.uid).get(); if (s0.exists && valido(s0.data())) { alert(alvo.nome + ' já é inscrito nesta campanha.'); b.disabled = false; return; } }
+            if (!confirm(presente ? `Usar ⭐ ${CUSTO_INSC} para dar uma inscrição de presente${modo.aleatorio ? ' (sorteio)' : ' para ' + alvo.nome}?` : `Usar ⭐ ${CUSTO_INSC} para se inscrever até o fim da campanha?`)) { b.disabled = false; return; }
+            const bt = db.batch(), chat = db.collection('aovivo').doc(ASSISTINDO).collection('chat').doc();
+            bt.update(refPts(), { pts: firebase.firestore.FieldValue.increment(-CUSTO_INSC), ultimaInsc: firebase.firestore.FieldValue.serverTimestamp() });
+            if (presente) {
+                bt.set(refInsc(alvo.uid), { tipo: 'presente', nome: alvo.nome, de: USER.uid, deNome: NOME, t: Date.now() });
+                bt.set(chat, msgEvento({ evento: 'presente', alvo: alvo.uid, alvoNome: alvo.nome, aleatorio: !!modo.aleatorio, via: 'pontos', txt: NOME + ' deu uma inscrição de presente para ' + alvo.nome }));
+            } else {
+                const n = (await contarInscricoes(USER.uid)) + 1;
+                bt.set(refInsc(USER.uid), { tipo: 'pontos', nome: NOME, t: Date.now(), n });
+                bt.set(chat, msgEvento({ evento: 'insc', via: 'pontos', n, txt: NOME + ' se inscreveu' }));
+            }
+            await bt.commit();
+            if (presente) { fecharInscricao(); avisoTela('🎁 Presente entregue para ' + alvo.nome + '!'); }
+        } catch (e) { console.warn(e); alert('Não foi possível agora.'); b.disabled = false; }
+    }
+    async function presenteGratis(b, modo) {
+        b.disabled = true;
+        try {
+            let alvo = modo.alvo ? { uid: modo.alvo, nome: modo.alvoNome || 'alguém' } : await sortearAlguem();
+            if (!alvo) { alert('Não tem ninguém assistindo agora que ainda não seja inscrito.'); b.disabled = false; return; }
+            const bt = db.batch(), chat = db.collection('aovivo').doc(ASSISTINDO).collection('chat').doc();
+            bt.set(refInsc(alvo.uid), { tipo: 'presente', nome: alvo.nome, de: USER.uid, deNome: NOME, t: Date.now() });
+            bt.set(chat, msgEvento({ evento: 'presente', alvo: alvo.uid, alvoNome: alvo.nome, aleatorio: !!modo.aleatorio, via: 'mestre', txt: NOME + ' deu uma inscrição de presente para ' + alvo.nome }));
+            await bt.commit(); fecharInscricao(); avisoTela('🎁 Presente entregue para ' + alvo.nome + '!');
+        } catch (e) { console.warn(e); alert('Não foi possível agora.'); b.disabled = false; }
+    }
+    function fecharInscricao() { clearInterval(pixT); pixT = null; const o = $('insc-ov'); if (o) o.remove(); }
+    async function inscreverComPix(b, modo) {
+        modo = modo || {};
+        b.disabled = true; b.textContent = 'Gerando o Pix…';
+        try {
+            const r = await fetch(CFG_PUSH.worker, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'pix', camp: ASSISTINDO, uid: USER.uid, email: USER.email || '', nome: NOME, campNome: (LIVES.get(ASSISTINDO) || {}).nome || '', alvo: modo.alvo || '', alvoNome: modo.alvoNome || '', aleatorio: !!modo.aleatorio }) });
+            const j = await r.json(); if (!j.qr) throw new Error(j.erro || 'sem QR');
+            b.remove();
+            $('insc-pix').innerHTML = `<div class="pix"><img src="data:image/png;base64,${j.qr64}" alt="QR Code do Pix"><textarea id="pix-cod" readonly>${esc(j.qr)}</textarea><button type="button" class="b-insc" data-in="copiar">Copiar código Pix</button><p class="insc-sub">Pague no app do banco (Pix copia e cola ou QR). Assim que o pagamento cair, ${modo.alvo || modo.aleatorio ? 'o presente é entregue e aparece no chat' : 'esta tela fecha sozinha e você vira inscrito'}.</p></div>`;
+            if (modo.alvo || modo.aleatorio) PIX_PRES = j.id;
+            clearInterval(pixT); pixT = setInterval(() => fetch(CFG_PUSH.worker, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'conferir', id: j.id }) }).catch(() => {}), 8000);
+        } catch (e) { console.warn(e); alert('Não foi possível gerar o Pix agora (' + (e.message || e) + ').'); b.disabled = false; b.textContent = 'Pagar R$ ' + PRECO_INSC + ' no Pix'; }
+    }
+    async function darInscricao(uid, nome, dar) {
+        const r = db.collection('aovivo').doc(ASSISTINDO).collection('inscritos').doc(uid);
+        try { if (dar) await r.set({ tipo: 'presente', nome: nome || '', t: Date.now() }); else await r.delete(); } catch (e) { console.warn(e); alert('Não foi possível agora.'); }
     }
     // espectadores: cada aparelho avisa que está assistindo a cada 30 s
     let unsubPres = null, presT = null, VIS = 0;
@@ -945,13 +1078,13 @@
         setInterval(ganharPonto, 60000);
     }
     const ehMestreDaLive = () => { const l = LIVES.get(ASSISTINDO) || {}; return !window.__SIM && (!!window.__EH_SUPER || l.mestre === USER.uid); };
-    const temEmoji = id => ehMestreDaLive() || !!DESB[id];
+    const temEmoji = id => ehMestreDaLive() || (EMOJIS[id] && EMOJIS[id].soInsc ? INSCRITO : !!DESB[id]);
     async function ganharPonto() {
         const l = ASSISTINDO && LIVES.get(ASSISTINDO);
         if (!l || !l.aoVivo || document.hidden) return;
         try {
             if (!TEM_PONTOS) { await refPts().set({ pts: 0, desb: {}, ultimo: '', camp: ASSISTINDO, ts: firebase.firestore.FieldValue.serverTimestamp() }); return; }
-            await refPts().update({ pts: firebase.firestore.FieldValue.increment(1), camp: ASSISTINDO, ts: firebase.firestore.FieldValue.serverTimestamp() });
+            await refPts().update({ pts: firebase.firestore.FieldValue.increment(INSCRITO ? 2 : 1), camp: ASSISTINDO, ts: firebase.firestore.FieldValue.serverTimestamp() });
         } catch (e) { console.warn('pontos', e); }
     }
     function pintarPontos() { const el = $('pts'); if (el) el.textContent = '⭐ ' + PTS; }
@@ -967,12 +1100,13 @@
         const ids = Object.keys(EMOJIS).sort((a, b) => (EMOJIS[a].custo || 0) - (EMOJIS[b].custo || 0) || String(EMOJIS[a].nome).localeCompare(String(EMOJIS[b].nome), 'pt'));
         box.innerHTML = ids.length ? `<div class="emo-info">${ehMestreDaLive() ? 'Como Mestre, você tem todos.' : `Você tem <b>⭐ ${PTS}</b>. Os cinzas se desbloqueiam com pontos.`}</div><div class="emo-grade">` + ids.map(id => {
             const e = EMOJIS[id], ok = temEmoji(id);
-            return `<button type="button" data-emo="${esc(id)}" class="${ok ? '' : 'trava'}" title="${esc(codigoDe(e))}"><img src="${esc(e.img)}" alt="">${ok ? esc(codigoDe(e)) : '🔒 ' + (e.custo || 0)}</button>`;
+            return `<button type="button" data-emo="${esc(id)}" class="${ok ? '' : 'trava'}" title="${esc(codigoDe(e))}"><img src="${esc(e.img)}" alt="">${ok ? esc(codigoDe(e)) : e.soInsc ? '★ inscritos' : '🔒 ' + (e.custo || 0)}</button>`;
         }).join('') + '</div>' : '<div class="emo-info">O Mestre ainda não criou emojis.</div>';
     }
     async function escolherEmoji(id) {
         const e = EMOJIS[id]; if (!e) return;
         if (temEmoji(id)) { const i = $('in-chat'); i.value = (i.value ? i.value.replace(/\s*$/, ' ') : '') + codigoDe(e) + ' '; i.focus(); return; }
+        if (e.soInsc) { alert(codigoDe(e) + ' é só de inscritos. Toque em Inscrever-se, embaixo do vídeo.'); return; }
         const c = e.custo || 0;
         if (PTS < c) { alert(`Faltam ${c - PTS} ponto(s) para desbloquear ${codigoDe(e)}. Você ganha 1 por minuto assistindo ao vivo.`); return; }
         if (!confirm(`Desbloquear ${codigoDe(e)} por ${c} ponto(s)?`)) return;
@@ -980,6 +1114,22 @@
             if (!TEM_PONTOS) throw new Error('sem pontos');
             await refPts().update({ ['desb.' + id]: true, pts: firebase.firestore.FieldValue.increment(-c), ultimo: id });
         } catch (er) { console.warn(er); alert('Não foi possível desbloquear agora.'); }
+    }
+    function htmlCfgMP() {
+        return `<details class="guia" id="cfg-mp"><summary>💳 Inscrição paga no Pix (Mercado Pago) ${CFG_PUSH.mp ? '· ✓ ligada' : ''}</summary>
+            <p>Quem assiste pode se inscrever na campanha pagando <b>R$ 4,99 no Pix</b> (ou ⭐ 720). O dinheiro cai na sua conta do Mercado Pago, que cobra 0,99% por Pix recebido. O carteiro confere o pagamento e já dá a inscrição sozinho.</p>
+            <ol>
+                <li>Entre em <b>mercadopago.com.br/developers</b> com a sua conta do Mercado Pago → <b>Suas integrações</b> → <b>Criar aplicação</b> (qualquer nome, tipo "Pagamentos online").</li>
+                <li>Na aplicação, abra <b>Credenciais de produção</b> e copie o <b>Access Token</b> (começa com <code>APP_USR-</code>). Não mande esse código para ninguém.</li>
+                <li>No Cloudflare, no seu Worker <code>arquivo-avisos</code>: <b>Edit code</b> → apague tudo → cole o <b>worker-notificacoes.js</b> novo → <b>Deploy</b>.</li>
+                <li>Em <b>Settings → Variables and Secrets</b>, adicione <code>MP_TOKEN</code> (tipo <b>Secret</b>) com o Access Token. Abrindo o endereço do Worker deve aparecer <i>mercadoPago: configurado</i>.</li>
+                <li>Marque aqui: <label style="display:inline-flex;gap:6px;align-items:center;text-transform:none;letter-spacing:0;font:13px 'Courier Prime',monospace;margin:0"><input type="checkbox" id="mp-on" style="width:auto" ${CFG_PUSH.mp ? 'checked' : ''}> mostrar o botão de pagar no Pix</label> <span class="msg-ok" id="mp-ok"></span></li>
+            </ol>
+        </details>`;
+    }
+    function ligarCfgMP() {
+        const c = $('mp-on'); if (!c) return;
+        c.onchange = async () => { try { await db.collection('config').doc('push').set({ mp: c.checked }, { merge: true }); CFG_PUSH.mp = c.checked; $('mp-ok').textContent = '✓ Salvo'; } catch (e) { alert('Não foi possível salvar.'); c.checked = !c.checked; } };
     }
     function htmlCfgInsignias() {
         return `<details class="guia" id="cfg-ins"><summary>🏅 Insígnias do chat</summary>
@@ -1015,13 +1165,14 @@
             <label>Novo emoji: imagem (PNG de fundo transparente fica melhor)</label><input type="file" id="ce-arq" accept="image/*">
             <label>Nome (vira o código, ex.: <code>:susto:</code>)</label><input id="ce-nome" maxlength="20" placeholder="susto">
             <label>Custo em pontos (0 = todo mundo já tem)</label><input id="ce-custo" type="number" min="0" step="1" value="30">
+            <label style="display:flex;gap:6px;align-items:center;text-transform:none;letter-spacing:0;font:13px 'Courier Prime',monospace"><input type="checkbox" id="ce-insc" style="width:auto"> Só para inscritos (não se compra com pontos)</label>
             <div class="linha"><button type="button" class="btn" id="ce-add">Adicionar emoji</button><span class="msg-ok" id="ce-ok"></span></div>
         </details>`;
     }
     function pintarCfgEmojis() {
         const box = $('cfg-emo-lista'); if (!box) return;
         const ids = Object.keys(EMOJIS);
-        box.innerHTML = ids.length ? ids.map(id => { const e = EMOJIS[id]; return `<div class="linha" style="align-items:center;margin:4px 0"><img src="${esc(e.img)}" alt="" style="width:30px;height:30px;object-fit:contain"><code style="flex:1">${esc(codigoDe(e))}</code><input type="number" min="0" step="1" value="${e.custo || 0}" data-ce-custo="${esc(id)}" style="width:90px" title="Custo em pontos"><button type="button" class="btn leve" data-ce-del="${esc(id)}">✕</button></div>`; }).join('') : '<p>Nenhum emoji ainda.</p>';
+        box.innerHTML = ids.length ? ids.map(id => { const e = EMOJIS[id]; return `<div class="linha" style="align-items:center;margin:4px 0"><img src="${esc(e.img)}" alt="" style="width:30px;height:30px;object-fit:contain"><code style="flex:1">${esc(codigoDe(e))}</code><input type="number" min="0" step="1" value="${e.custo || 0}" data-ce-custo="${esc(id)}" style="width:90px" title="Custo em pontos"><label style="font:11px 'Inter',sans-serif;display:flex;gap:3px;align-items:center;white-space:nowrap"><input type="checkbox" data-ce-insc="${esc(id)}" ${e.soInsc ? 'checked' : ''} style="width:auto">só inscritos</label><button type="button" class="btn leve" data-ce-del="${esc(id)}">✕</button></div>`; }).join('') : '<p>Nenhum emoji ainda.</p>';
     }
     function reduzirImagem(file) {
         return new Promise((res, rej) => {
@@ -1042,11 +1193,11 @@
             if (Object.values(EMOJIS).some(e => e.nome === nome)) { $('ce-ok').textContent = 'Já existe um emoji com esse nome.'; return; }
             try {
                 const img = await reduzirImagem(f), id = 'e' + Date.now().toString(36);
-                await ref.set({ lista: { [id]: { nome, img, custo } } }, { merge: true });
+                await ref.set({ lista: { [id]: { nome, img, custo, soInsc: !!($('ce-insc') && $('ce-insc').checked) } } }, { merge: true });
                 $('ce-arq').value = ''; $('ce-nome').value = ''; $('ce-ok').textContent = '✓ Adicionado';
             } catch (e) { console.warn(e); $('ce-ok').textContent = 'Não foi possível salvar.'; }
         };
-        $('cfg-emo').addEventListener('change', e => { const i = e.target.closest('[data-ce-custo]'); if (i) ref.update({ ['lista.' + i.dataset.ceCusto + '.custo']: Math.max(0, parseInt(i.value, 10) || 0) }).catch(() => alert('Não foi possível salvar.')); });
+        $('cfg-emo').addEventListener('change', e => { const k = e.target.closest('[data-ce-insc]'); if (k) { ref.update({ ['lista.' + k.dataset.ceInsc + '.soInsc']: k.checked }).catch(() => alert('Não foi possível salvar.')); return; } const i = e.target.closest('[data-ce-custo]'); if (i) ref.update({ ['lista.' + i.dataset.ceCusto + '.custo']: Math.max(0, parseInt(i.value, 10) || 0) }).catch(() => alert('Não foi possível salvar.')); });
         $('cfg-emo').addEventListener('click', e => { const b = e.target.closest('[data-ce-del]'); if (b && confirm('Apagar este emoji? Quem já desbloqueou perde.')) ref.update({ ['lista.' + b.dataset.ceDel]: firebase.firestore.FieldValue.delete() }).catch(() => alert('Não foi possível apagar.')); });
     }
     addEventListener('pagehide', () => { try { window.__saiPres && window.__saiPres(); } catch (e) {} });
