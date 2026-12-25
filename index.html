@@ -2323,7 +2323,7 @@ document.addEventListener('click', function() {
         localStorage.setItem(CHAVE, perfil);
     }
     function marcarHub() {
-        const jog = (localStorage.getItem('arquivo_perspectiva_sim') || '') === 'jogador';
+        const jog = localStorage.getItem(CHAVE) === 'jogador';
         document.body.classList.toggle('perfil-jogador', jog);
         if (jog && typeof mudarAbaHub === 'function') { try { mudarAbaHub('jogador'); } catch (e) {} }
     }
@@ -2333,7 +2333,7 @@ document.addEventListener('click', function() {
         ov().classList.add('on');
         const b = ov().querySelector('.perfil'); if (b) b.focus();
     };
-    window.perfilAtual = () => (localStorage.getItem('arquivo_perspectiva_sim') || '') === 'jogador' ? 'jogador' : 'mestre';
+    window.perfilAtual = () => localStorage.getItem(CHAVE) === 'jogador' ? 'jogador' : 'mestre';
     // persona nova: quem não é Mestre sempre cria como jogador
     window.perfilNova = () => window.__perfilAtivo ? window.perfilAtual() : 'jogador';
     window.moverPerfil = async (id, perfil) => {
@@ -2392,6 +2392,7 @@ document.addEventListener('click', function() {
     };
 
     window.setPerspectivaSimulada = function(modo) {
+        if (modo !== 'jogador' && localStorage.getItem('arquivo_perfil') === 'jogador') localStorage.setItem('arquivo_perfil', 'mestre');
         if (!modo || modo === 'padrao') {
             localStorage.removeItem('arquivo_perspectiva_sim');
         } else {
@@ -2422,12 +2423,14 @@ document.addEventListener('click', function() {
     function aplicarPerspectivaNoHub(user) {
         const ehCriadorReal = user && user.email && user.email.toLowerCase() === EMAIL_SUPER_ADMIN.toLowerCase();
         if (!ehCriadorReal) return;
-
-        injetarSeletorNoConfig();
+        // no perfil Jogador você é jogador: sem seletor de perspectiva (para sair, use "Trocar perfil")
+        const noPerfilJogador = localStorage.getItem('arquivo_perfil') === 'jogador';
+        if (noPerfilJogador) { const sb = document.getElementById('sim-perspectiva-box'); if (sb) sb.remove(); }
+        else injetarSeletorNoConfig();
         const modo = window.getPerspectivaSimulada();
         const badge = document.getElementById('badge-simulacao-ativa');
 
-        if (modo !== 'padrao' && badge && modo !== 'jogador') {
+        if (modo !== 'padrao' && badge && !(modo === 'jogador' && localStorage.getItem('arquivo_perfil') === 'jogador')) {
             badge.style.display = 'block';
             badge.innerText = `👁️ VISÃO: ${PERSPECTIVAS[modo]} [ × SAIR ]`;
         }
@@ -2470,9 +2473,10 @@ document.addEventListener('click', function() {
             mudarAbaHub('jogador');
 
             // Se a manutenção estiver ligada, mostra o bloqueio real como um jogador comum veria
+            // (menos no seu perfil Jogador: lá a manutenção nunca te tranca para fora)
             const contour = document.getElementById('global-manutencao-contour');
             const blocker = document.getElementById('global-manutencao-blocker');
-            if (contour && contour.style.display === 'block' && blocker) {
+            if (!noPerfilJogador && contour && contour.style.display === 'block' && blocker) {
                 contour.style.display = 'none';
                 blocker.style.display = 'flex';
             }
