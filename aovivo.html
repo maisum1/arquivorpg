@@ -76,6 +76,14 @@
         .pasta-menu button:hover { background: var(--op-ink); color: var(--bg-paper); }
         .pasta-menu label { font: 11px 'Inter', sans-serif; color: var(--cor-geral); display: flex; gap: 6px; align-items: center; margin-top: 2px; }
         .grav-voltar { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+        .grav.grav-nova { border-style: dashed; }
+        .vod-ov { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .vod-cx { width: 100%; max-width: 460px; background: var(--bg-paper); color: var(--op-ink); border: 1px solid var(--card-border); border-radius: 6px; padding: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.4); }
+        .vod-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+        .vod-top b { font: 700 16px 'Crimson Text', serif; letter-spacing: 1px; text-transform: uppercase; }
+        .vod-cx label { display: block; font: 900 9.5px 'Inter', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--cor-geral); margin: 12px 0 4px; }
+        .vod-cx input { width: 100%; font: 14px 'Courier Prime', monospace; padding: 8px; background: transparent; color: var(--op-ink); border: 1px solid var(--card-border); border-radius: 3px; box-sizing: border-box; }
+        .vod-cx .linha { margin-top: 14px; }
         .grav-voltar b { font: 700 18px 'Crimson Text', serif; letter-spacing: 1px; text-transform: uppercase; }
         .grav-mover { font-size: 11px; max-width: 130px; }
         #grav-ov { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.8); display: flex; align-items: center; justify-content: center; padding: 14px; }
@@ -416,11 +424,6 @@
                 <label>Quem pode assistir</label><select id="m-quem"><option value="todos" ${l.quem !== 'campanha' ? 'selected' : ''}>Todo mundo com conta no A.R.Q.U.I.V.O.</option><option value="campanha" ${l.quem === 'campanha' ? 'selected' : ''}>Só quem joga esta campanha</option></select>
                 <div class="linha">${l.aoVivo ? '<button type="button" class="btn verm" id="m-parar">⏹ Encerrar live</button><button type="button" class="btn leve" id="m-salvar">Salvar</button><button type="button" class="btn leve" data-ver="' + esc(sel) + '">Ver a live e o chat</button><span class="selo">VOCÊ ESTÁ AO VIVO</span>' : '<button type="button" class="btn cheio" id="m-ir">🔴 Começar live</button><button type="button" class="btn leve" id="m-salvar">Salvar sem começar</button>'}<span class="msg-ok" id="m-ok"></span></div>
                 ${window.__EH_SUPER ? htmlCfgEmojis() + htmlCfgInsignias() : ''}
-                <details class="guia" open><summary>🎞 Adicionar gravação desta campanha</summary>
-                    <label>Título</label><input id="g-tit" placeholder="Ex.: Sessão 7 — O hospital">
-                    <label>Link do YouTube (não listado) ou do Google Drive</label><input id="g-url" placeholder="https://youtu.be/…  ou  https://drive.google.com/file/d/…">
-                    <div class="linha"><button type="button" class="btn" id="g-add">Adicionar</button><span class="msg-ok" id="g-ok"></span></div>
-                </details>
                 <details class="guia uma-vez"><summary>⚙ Configurações feitas uma vez só (OBS${window.__EH_SUPER ? ', avisos, Pix' : ''})</summary>
                 <details class="guia"><summary>Como configurar o OBS</summary><ol>
                     <li>Abra <b>meshcast.io</b> no navegador e vá na parte <b>WHIP</b>. Copie o <b>link de assistir</b> e cole aqui em cima.</li>
@@ -436,7 +439,6 @@
         h += '</div>';
         $('app').innerHTML = h;
         pintarAvisos(); ligarCfgPush(); ligarCfgMP(); ligarCfgEmojis(); ligarCfgInsignias(); ouvirGravacoes(); pintarGravacoes();
-        if ($('g-add')) $('g-add').onclick = adicionarGravacao;
         const camp = $('m-camp'); if (camp) camp.onchange = () => { localStorage.setItem('aovivo_camp', camp.value); lista(); };
         const dadosForm = () => {
             const c = $('m-camp').value, link = $('m-link').value.trim();
@@ -489,7 +491,7 @@
             if (pa) {
                 const ed = podeEditarC(pa.c), c = pa.c;
                 box.innerHTML = `<div class="sec">Gravações</div><div class="grav-voltar"><button type="button" class="btn leve" data-pasta-voltar="1">← Pastas</button><b>${esc(pa.nome)}</b></div>`
-                    + (pa.vids.length ? '<div class="gravs">' + pa.vids.map(g => `<div class="grav" data-grav="${esc(c)}|${esc(g.id)}"><span class="grav-play">▶</span><span class="grav-txt"><b>${esc(g.titulo || 'Sessão')}</b><small>${g.t ? new Date(g.t).toLocaleDateString('pt-BR') : ''}</small></span>${ed ? `<button type="button" class="grav-x" data-apagar-grav="${esc(c)}|${esc(g.id)}" title="Apagar">✕</button>` : ''}</div>`).join('') + '</div>' : '<div class="vazio" style="font-size:14px">Nenhum vídeo nesta pasta ainda. Adicione pelo painel do Mestre, aqui embaixo.</div>');
+                    + (pa.vids.length || ed ? '<div class="gravs">' + (ed ? `<div class="grav grav-nova" data-vod-novo="${esc(c)}"><span class="grav-play">＋</span><span class="grav-txt"><b>Adicionar VOD</b><small>link do YouTube ou do Google Drive</small></span></div>` : '') + pa.vids.map(g => `<div class="grav" data-grav="${esc(c)}|${esc(g.id)}"><span class="grav-play">▶</span><span class="grav-txt"><b>${esc(g.titulo || 'Sessão')}</b><small>${g.t ? new Date(g.t).toLocaleDateString('pt-BR') : ''}</small></span>${ed ? `<button type="button" class="grav-x" data-apagar-grav="${esc(c)}|${esc(g.id)}" title="Apagar">✕</button>` : ''}</div>`).join('') + '</div>' : '<div class="vazio" style="font-size:14px">Nenhum vídeo nesta pasta ainda.</div>');
                 return;
             }
             GRAV_ABERTA = null;
@@ -533,16 +535,32 @@
         m.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('[data-pasta-camp]'); if (b) { const capa = $('pm-capa').checked; m.remove(); criarPasta(b.dataset.pastaCamp, capa); } });
         setTimeout(() => document.addEventListener('click', function f(ev) { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener('click', f); } }), 0);
     }
-    async function adicionarGravacao() {
-        const c = $('m-camp').value, url = $('g-url').value.trim(), tit = $('g-tit').value.trim();
-        if (!embedDe(url)) { alert('Cole um link do YouTube (youtu.be/… ou youtube.com/watch?v=…) ou do Google Drive (drive.google.com/file/d/…).'); return; }
+    // adicionar VOD: abre uma janelinha por cima, dentro da pasta da campanha
+    function abrirNovoVod(c) {
+        const v = document.getElementById('vod-ov'); if (v) v.remove();
+        const ov = document.createElement('div'); ov.id = 'vod-ov'; ov.className = 'vod-ov';
+        ov.innerHTML = `<div class="vod-cx"><div class="vod-top"><b>Adicionar VOD · ${esc((pastaDe(c) || {}).nome || nomeC(c))}</b><button type="button" class="btn leve" data-vod="x">✕</button></div>
+            <label>Título</label><input id="g-tit" placeholder="Ex.: Sessão 7 — O hospital">
+            <label>Link do YouTube (não listado) ou do Google Drive</label><input id="g-url" placeholder="https://youtu.be/…  ou  https://drive.google.com/file/d/…">
+            <div class="linha"><button type="button" class="btn cheio" data-vod="ok">Adicionar</button><button type="button" class="btn leve" data-vod="x">Cancelar</button></div></div>`;
+        document.body.appendChild(ov);
+        ov.onclick = async e => {
+            if (e.target === ov || e.target.closest('[data-vod="x"]')) { ov.remove(); return; }
+            const ok = e.target.closest('[data-vod="ok"]'); if (!ok) return;
+            ok.disabled = true; if (await adicionarGravacao(c)) ov.remove(); else ok.disabled = false;
+        };
+        setTimeout(() => { const t = $('g-tit'); if (t) t.focus(); }, 50);
+    }
+    async function adicionarGravacao(c) {
+        const url = $('g-url').value.trim(), tit = $('g-tit').value.trim();
+        if (!embedDe(url)) { alert('Cole um link do YouTube (youtu.be/… ou youtube.com/watch?v=…) ou do Google Drive (drive.google.com/file/d/…).'); return false; }
         try {
             const atual = LIVES.get(c) || {};
-            await db.collection('aovivo').doc(c).set({ nome: MESTRE_DE.get(c), quem: atual.quem || 'todos', mestre: USER.uid }, { merge: true });
+            await db.collection('aovivo').doc(c).set({ nome: MESTRE_DE.get(c) || nomeC(c), quem: atual.quem || 'todos', mestre: USER.uid }, { merge: true });
             await db.collection('aovivo').doc(c).collection('gravacoes').add({ titulo: tit || ('Sessão de ' + new Date().toLocaleDateString('pt-BR')), url, t: Date.now() });
             if (!(PASTAS.get(c) || []).length) refPasta(c).set({ nome: MESTRE_DE.get(c) || c, ordem: Date.now() }, { merge: true }).catch(() => {});
-            $('g-url').value = ''; $('g-tit').value = ''; $('g-ok').textContent = '✓ Gravação adicionada';
-        } catch (e) { alert('Não foi possível salvar.'); }
+            return true;
+        } catch (e) { alert('Não foi possível salvar.'); return false; }
     }
     function abrirGravacao(c, id) {
         const g = (GRAV.get(c) || []).find(x => x.id === id); if (!g) return;
@@ -669,6 +687,7 @@
         if (e.target.closest('.pasta-menu')) return;
         const nv = e.target.closest('[data-pasta-nova]'); if (nv) { e.stopPropagation(); escolherCampanhaPasta(nv); return; }
         const vt = e.target.closest('[data-pasta-voltar]'); if (vt) { GRAV_ABERTA = null; pintarGravacoes(); return; }
+        const vn = e.target.closest('[data-vod-novo]'); if (vn) { e.stopPropagation(); abrirNovoVod(vn.dataset.vodNovo); return; }
         const pa = e.target.closest('[data-pasta]'); if (pa) { GRAV_ABERTA = pa.dataset.pasta; pintarGravacoes(); $('grav-box').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
         const gv = e.target.closest('[data-grav]'); if (gv) { const [c, id] = gv.dataset.grav.split('|'); abrirGravacao(c, id); }
     });
