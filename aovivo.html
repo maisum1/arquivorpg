@@ -284,9 +284,13 @@
     .b-insc.ja { background:var(--tw-campo); color:var(--tw-tx); }
     /* vídeo: camada que percebe toque (1 toque = controles, 2 toques = abre/fecha o chat) */
     .assistir .toque { position:absolute; inset:0; z-index:2; -webkit-tap-highlight-color:transparent; touch-action:manipulation; display:none; }
-    @media (pointer: coarse) and (orientation: landscape) { .assistir .toque { display:block; } }
+    @media (pointer: coarse) { .assistir .toque { display:block; } }
     .assistir.cheia .toque { display:block; }
     .assistir .ctl { transition:opacity .35s; }
+    @media (pointer: coarse) and (orientation: landscape) {
+        .assistir .ctl { padding: 10px max(12px, env(safe-area-inset-right, 0px)) calc(26px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); }
+    }
+    .assistir.cheia.girada .ctl { padding: 12px 16px 30px; }
     .assistir .ctl.some { opacity:0; }
     .assistir .ctl.some button, .assistir .ctl.some a { pointer-events:none; }
     .assistir .vis-tela { color:#fff; font:700 12px 'Inter',sans-serif; background:rgba(0,0,0,.6); padding:3px 7px; border-radius:3px; }
@@ -336,9 +340,11 @@
             const fs = await db.collection('fichas').where('dono', '==', user.uid).get();
             fs.forEach(d => { const f = d.data(); if (f.campanhaId && !f.isNpcAmeaca) MINHAS.set(String(f.campanhaId).toUpperCase(), f.campanhaNome || f.campanhaId); });
         } catch (e) {}
-        if (ps !== 'jogador') try {   // campanhas que mestra
+        // visão simulada (admin/jogador, escolhida no Hub): você vê o Ao vivo como um jogador (sem painel de Mestre)
+        window.__SIM = ps === 'admin' || ps === 'jogador';
+        try {   // campanhas que mestra
             const cs = await db.collection('campanhas').where('dono', '==', user.uid).get();
-            cs.forEach(d => { const c = d.data(); if (c.codigo) { MESTRE_DE.set(c.codigo, c.nome || c.codigo); MINHAS.set(c.codigo, c.nome || c.codigo); } });
+            cs.forEach(d => { const c = d.data(); if (c.codigo) { if (!window.__SIM) MESTRE_DE.set(c.codigo, c.nome || c.codigo); MINHAS.set(c.codigo, c.nome || c.codigo); } });
         } catch (e) {}
         window.__EH_SUPER = email === SUPER_ADMIN && ps === 'padrao';
         try { const c = await db.collection('config').doc('push').get(); CFG_PUSH = c.exists ? c.data() : {}; } catch (e) { CFG_PUSH = {}; }
@@ -645,8 +651,8 @@
         pintarTela(l);
         $('f-chat').onsubmit = async ev => {
             ev.preventDefault(); const t = limparCodigos($('in-chat').value.trim()); if (!t) return; $('emo-pick').classList.remove('on'); $('mais-pop').classList.remove('on');
-            const L = LIVES.get(ASSISTINDO) || {}, souM = L.mestre === USER.uid || !!window.__EH_SUPER;
-            const msg = { uid: USER.uid, nome: NOME, txt: t.slice(0, 300), t: Date.now(), sessao: L.inicio || 0, mestre: L.mestre === USER.uid, b: minhasInsignias() };
+            const L = LIVES.get(ASSISTINDO) || {}, souM = ehMestreDaLive();
+            const msg = { uid: USER.uid, nome: NOME, txt: t.slice(0, 300), t: Date.now(), sessao: L.inicio || 0, mestre: !window.__SIM && L.mestre === USER.uid, b: minhasInsignias() };
             const ref = db.collection('aovivo').doc(ASSISTINDO).collection('chat').doc();
             try {
                 if (DESTACAR && !souM) {
@@ -661,12 +667,12 @@
     }
     let telaAtual = '';
     const TOQUE = matchMedia('(pointer:coarse)').matches;
-    const ICO_GIRAR = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="14" rx="1.6"/><path d="M3.5 13.5a8.5 8.5 0 0 0 6.5 7"/><path d="M9.2 18.4l.8 2.1-2.2.6"/><path d="M20.5 10.5a8.5 8.5 0 0 0-3.6-5.6"/></svg>';
+    const ICO_GIRAR = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="5.5" width="7" height="13" rx="1.5"/><path d="M15.5 2.2a6 6 0 0 1 6.3 6.3"/><path d="M19.9 7.4l1.9 1.2 1.1-2"/><path d="M8.5 21.8a6 6 0 0 1-6.3-6.3"/><path d="M4.1 16.6l-1.9-1.2-1.1 2"/></svg>';
     function avisoTela(t) { const v = document.querySelector('#tela .video, #tela .sem'); if (!v) return; let a = v.querySelector('.tw-aviso'); if (!a) { a = document.createElement('div'); a.className = 'tw-aviso'; v.appendChild(a); } a.textContent = t; clearTimeout(avisoTela.t); avisoTela.t = setTimeout(() => a.remove(), 4500); }
     function pintarTela(l) {
         const chave = (l.aoVivo ? 1 : 0) + '|' + (l.link || '') + '|' + (l.nome || '') + '|' + (l.titulo || '');
         if (chave === telaAtual) return; telaAtual = chave;
-        const mestre = l.mestre === USER.uid || window.__EH_SUPER;
+        const mestre = !window.__SIM && (l.mestre === USER.uid || window.__EH_SUPER);
         const ctl = `<div class="ctl" id="ctl"><div class="ctl-l"><button type="button" id="b-sair2" title="Voltar">←</button>${l.aoVivo && l.link ? '<span class="selo">AO VIVO</span>' : ''}<span class="ctl-tit">${esc(l.nome || '')}${l.titulo ? ' · ' + esc(l.titulo) : ''}</span></div>`
             + `<div class="ctl-l fim"><span class="vis-tela" id="vis-tela"></span>${mestre && l.link ? `<a href="${esc(l.link)}" target="_blank" rel="noopener" title="Abrir em outra aba">↗</a>` : ''}<button type="button" id="b-chat" title="Mostrar o chat">💬</button><button type="button" id="b-cheia" title="${TOQUE ? 'Girar a tela' : 'Tela cheia'}">${TOQUE ? ICO_GIRAR : '⛶'}</button></div></div>`;
         $('tela').innerHTML = (l.aoVivo && l.link
@@ -686,13 +692,18 @@
     }
     // os botões por cima do vídeo ficam claros por uns segundos e depois quase somem (o vídeo é de outro site, então não dá para saber quando você toca nele)
     let ctlT = null;
-    function acordarCtl() { const c = $('ctl'); if (!c) return; c.classList.remove('dorme', 'some'); clearTimeout(ctlT); ctlT = setTimeout(() => { const d = $('ctl'); if (d) d.classList.add('dorme'); }, 3500); }
+    function acordarCtl() { const c = $('ctl'); if (!c) return; c.classList.remove('dorme', 'some'); clearTimeout(ctlT); ctlT = setTimeout(() => { const d = $('ctl'); if (d) d.classList.add(TOQUE ? 'some' : 'dorme'); }, 3500); }   // celular: some de vez (1 toque traz de volta), como na Twitch
     // tela cheia como na Twitch: vira o celular sozinho (Android) ou gira a página com animação (iPhone)
     const emCheia = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
     function telaCheia() {
         const a = $('assistir'); if (!a) return;
         // iPhone: o site não consegue girar o aparelho; quem gira é você (aí a página deita de verdade, e o gesto de sair continua certo)
-        if (TOQUE && ehIOS()) { avisoTela(innerWidth > innerHeight ? 'Vire o celular em pé para voltar.' : 'Vire o celular deitado. Se não girar, destrave a rotação na Central de Controle.'); return; }
+        // iPhone (o site não consegue girar o aparelho): com a rotação travada, a própria página gira; com o celular já deitado, é só virar de volta
+        if (TOQUE && ehIOS()) {
+            if (a.classList.contains('cheia')) { sairCheia(); return; }
+            if (innerWidth > innerHeight) { avisoTela('Vire o celular em pé para voltar.'); return; }
+            a.classList.add('cheia', 'girada'); acordarCtl(); setTimeout(moverMarca, 500); return;
+        }
         if (emCheia()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
         if (a.classList.contains('cheia')) { sairCheia(); return; }
         const pedir = a.requestFullscreen || a.webkitRequestFullscreen;
@@ -769,7 +780,7 @@
     function minhasInsignias() {
         const L = LIVES.get(ASSISTINDO) || {}, b = [];
         if (MINHA_INS.mostrar && MINHA_INS.tem && MINHA_INS.tem[MINHA_INS.mostrar] && INSIG[MINHA_INS.mostrar]) b.push('c:' + MINHA_INS.mostrar);
-        if (L.mestre === USER.uid) b.push('mestre'); else if (window.__EH_SUPER) b.push('mod');
+        if (!window.__SIM && L.mestre === USER.uid) b.push('mestre'); else if (window.__EH_SUPER) b.push('mod');
         if (MINHAS.has(ASSISTINDO) && !MESTRE_DE.has(ASSISTINDO)) b.push('jog');
         if (INSCRITO) b.push('insc');
         const n = NIVEIS.find(x => PTS >= x[0]); if (n) b.push('nv-' + n[1]);
@@ -891,7 +902,7 @@
             const agora = Date.now();
             if (agora - ultToque < 320) { clearTimeout(toqueT); ultToque = 0; alternarChat(); return; }
             ultToque = agora; clearTimeout(toqueT);
-            toqueT = setTimeout(() => { const c = $('ctl'); if (!c) return; if (c.classList.contains('some')) { c.classList.remove('some'); acordarCtl(); } else c.classList.add('some'); }, 330);
+            toqueT = setTimeout(() => { const c = $('ctl'); if (!c) return; if (c.classList.contains('some') || c.classList.contains('dorme')) acordarCtl(); else { clearTimeout(ctlT); c.classList.add('some'); } }, 330);
         });
         t.addEventListener('dblclick', e => e.preventDefault());
     }
@@ -908,7 +919,7 @@
         refPts().onSnapshot(s => { TEM_PONTOS = s.exists; const d = s.exists ? s.data() : {}; PTS = d.pts || 0; DESB = d.desb || {}; pintarPontos(); pintarEmojis(); }, () => {});
         setInterval(ganharPonto, 60000);
     }
-    const ehMestreDaLive = () => { const l = LIVES.get(ASSISTINDO) || {}; return !!window.__EH_SUPER || l.mestre === USER.uid; };
+    const ehMestreDaLive = () => { const l = LIVES.get(ASSISTINDO) || {}; return !window.__SIM && (!!window.__EH_SUPER || l.mestre === USER.uid); };
     const temEmoji = id => ehMestreDaLive() || !!DESB[id];
     async function ganharPonto() {
         const l = ASSISTINDO && LIVES.get(ASSISTINDO);
