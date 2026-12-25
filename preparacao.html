@@ -719,7 +719,7 @@ const btn=(t,f,title)=>{const b=document.createElement('button');b.type='button'
 const L=()=>P().layer||null;
 const nodeById=id=>P().nodes.find(n=>n.id===id);
 // celular/tablet: as caixas abrem em outra tela, como antes; no computador, abrem no lugar
-const MODO_CEL=(()=>{try{return matchMedia('(pointer:coarse)').matches}catch(e){return false}})();
+const MODO_CEL=false;   // (antes: celular/tablet abriam em outra tela; voltou ao modo novo em todos os aparelhos)
 const OPN=()=>{const p=P();if(!Array.isArray(p.abertos))p.abertos=[];return p.abertos};
 function visIds(l){const p=P(),op=new Set(MODO_CEL?[]:(p.abertos||[])),out=new Set(),by={};p.nodes.forEach(n=>{const k=n.parent||null;(by[k]=by[k]||[]).push(n)});
  const walk=(pid,g)=>{if(g>60)return;for(const n of by[pid]||[]){if(out.has(n.id))continue;out.add(n.id);if(op.has(n.id))walk(n.id,g+1)}};walk(l===undefined?L():l,0);return out}
@@ -778,7 +778,7 @@ function empurrar(par){const p=P(),vs=visIds(),G=40,anc=new Set(chain(par.id).ma
 function desempurrar(id){const p=P(),rec=p.empurra&&p.empurra[id];if(!rec)return;const vs=visIds();
  for(const[nid,r]of Object.entries(rec)){const n=nodeById(nid);if(n&&vs.has(nid)&&n.x===r.nx&&n.y===r.ny){n.x=r.x;n.y=r.y}}delete p.empurra[id]}
 function posMap(){const m={};vis().forEach(n=>m[n.id]=[n.x,n.y]);return m}
-const SEM_ANIM=()=>{try{return matchMedia('(pointer:coarse)').matches||document.body.classList.contains('touch')}catch(e){return false}};
+const SEM_ANIM=()=>false;
 function animar(antes,par){if(SEM_ANIM())return;const ps=par&&sizeOf(par),pc=par?[par.x+ps.w/2,par.y+ps.h/2]:null,mv=[];
  world.querySelectorAll('.node').forEach(e=>{const n=nodeById(e.dataset.id);if(!n)return;const o=antes[n.id];
   if(o){if(o[0]!==n.x||o[1]!==n.y){e.style.transition='none';e.style.left=o[0]+'px';e.style.top=o[1]+'px';mv.push([e,n])}}
