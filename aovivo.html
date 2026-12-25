@@ -1013,6 +1013,12 @@
         } catch (e) { console.warn(e); alert('Não foi possível agora.'); b.disabled = false; }
     }
     function fecharInscricao() { clearInterval(pixT); pixT = null; const o = $('insc-ov'); if (o) o.remove(); }
+    // quando o Mercado Pago não manda a imagem do QR, ela é desenhada aqui a partir do código copia e cola
+    function qrDataURL(txt) {
+        const fazer = () => { try { const q = window.qrcode(0, 'M'); q.addData(txt); q.make(); return q.createDataURL(6, 8); } catch (e) { return ''; } };
+        if (window.qrcode) return Promise.resolve(fazer());
+        return new Promise(res => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; sc.onload = () => res(fazer()); sc.onerror = () => res(''); document.head.appendChild(sc); });
+    }
     async function inscreverComPix(b, modo) {
         modo = modo || {};
         b.disabled = true; b.textContent = 'Gerando o Pix…';
@@ -1020,7 +1026,8 @@
             const r = await fetch(CFG_PUSH.worker, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'pix', camp: ASSISTINDO, uid: USER.uid, email: USER.email || '', nome: NOME, campNome: (LIVES.get(ASSISTINDO) || {}).nome || '', alvo: modo.alvo || '', alvoNome: modo.alvoNome || '', aleatorio: !!modo.aleatorio }) });
             const j = await r.json(); if (!j.qr) throw new Error(j.erro || 'sem QR');
             b.remove();
-            $('insc-pix').innerHTML = `<div class="pix"><img src="data:image/png;base64,${j.qr64}" alt="QR Code do Pix"><textarea id="pix-cod" readonly>${esc(j.qr)}</textarea><button type="button" class="b-insc" data-in="copiar">Copiar código Pix</button><p class="insc-sub">Pague no app do banco (Pix copia e cola ou QR). Assim que o pagamento cair, ${modo.alvo || modo.aleatorio ? 'o presente é entregue e aparece no chat' : 'esta tela fecha sozinha e você vira inscrito'}.</p></div>`;
+            const qrImg = j.qr64 ? 'data:image/png;base64,' + j.qr64 : await qrDataURL(j.qr);
+            $('insc-pix').innerHTML = `<div class="pix">${qrImg ? `<img src="${qrImg}" alt="QR Code do Pix">` : ''}<textarea id="pix-cod" readonly>${esc(j.qr)}</textarea><button type="button" class="b-insc" data-in="copiar">Copiar código Pix</button><p class="insc-sub">Pague no app do banco (Pix copia e cola ou QR). Assim que o pagamento cair, ${modo.alvo || modo.aleatorio ? 'o presente é entregue e aparece no chat' : 'esta tela fecha sozinha e você vira inscrito'}.</p></div>`;
             if (modo.alvo || modo.aleatorio) PIX_PRES = j.id;
             clearInterval(pixT); pixT = setInterval(() => fetch(CFG_PUSH.worker, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'conferir', id: j.id }) }).catch(() => {}), 8000);
         } catch (e) { console.warn(e); alert('Não foi possível gerar o Pix agora (' + (e.message || e) + ').'); b.disabled = false; b.textContent = 'Pagar R$ ' + PRECO_INSC + ' no Pix'; }
