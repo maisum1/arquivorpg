@@ -1015,8 +1015,10 @@ function repararMapa(p,forcar){if(!p||!Array.isArray(p.nodes))return false;const
  p.abertos=[];p.empurra={};if(forcar)p.nodes.forEach(n=>{delete n.ox;delete n.oy});
  let i=0;p.nodes.forEach(n=>{if(ruim(n)){n.x=(i%6)*260;n.y=2000+Math.floor(i/6)*200;i++}});
  return true}
-{let rr=false;const seg=/[?&]seguro=1/.test(location.search);try{Object.values(S.projects||{}).forEach(p=>{if(repararMapa(p,seg))rr=true})}catch(e){}if(rr)setTimeout(()=>{try{save();say('Arrumei as posições das caixas da Preparação.',5000)}catch(e){}},500)}
-function render(){fixLayer();histEnsure();if(repararMapa(P()))setTimeout(save,0);abrirFix();renderSide();FS=focusSet();updFocusBtn();
+let SEG_PEND=/[?&]seguro=1/.test(location.search);
+function render(){fixLayer();histEnsure();
+ if(SINC_OK&&SEG_PEND){SEG_PEND=false;let rr=false;Object.values(S.projects||{}).forEach(p=>{if(repararMapa(p,true))rr=true});if(rr){setTimeout(save,0);say('Arrumei as posições das caixas da Preparação.',5000)}}
+ if(repararMapa(P())&&SINC_OK)setTimeout(save,0);abrirFix();renderSide();FS=focusSet();updFocusBtn();
  world.querySelectorAll('.node').forEach(e=>e.remove());
  const list=vis();list.forEach(n=>world.append(nodeEl(n)));
  const cont=L()?nodeById(L()):null;let bgel=$('bgimg');
@@ -2353,8 +2355,9 @@ function trocarStrings(o, fn) {   // percorre o estado e troca as strings que fn
 const ref = () => DBF.collection('prep').doc(user.uid);
 let pushing = false, pushAgain = false, avisouGrande = false;
 function syncUI(t) { $('syncb').textContent = t; }
+const SEM_NUVEM=/[?&]semnuvem=1/.test(location.search);
 async function push() {
-    if (!user) return; if (pushing) { pushAgain = true; return; } pushing = true;
+    if (!user||SEM_NUVEM) return; if (pushing) { pushAgain = true; return; } pushing = true;
     try {
         syncUI('☁ Salvando…');
         const base = stripV(S), achadas = new Map();
@@ -2395,7 +2398,7 @@ function useRemote(d,t){for(const k in H)delete H[k];const old={};for(const[id,p
  saveView();sel=null;pOpen=false;render();if(fit)fitView()}
 const temConteudo = st => Object.values((st && st.projects) || {}).some(p => (p.nodes || []).length);
 async function pull() {
-    if (!user) return;
+    if (!user||SEM_NUVEM) return;
     try {
         syncUI('☁ Sincronizando…');
         const snap = await ref().get();
@@ -2407,7 +2410,13 @@ async function pull() {
             } else await push();
             syncUI('☁ Salvo no A.R.Q.U.I.V.O.'); return;
         }
-        if (t > (S.t || 0)) { useRemote(await resolverImagens(await ungz(r.data)), t); localStorage.setItem('prep_link', '1'); say('Atualizado com o A.R.Q.U.I.V.O.'); }
+        if (t > (S.t || 0)) {
+            const rd = await resolverImagens(await ungz(r.data));
+            const cnt = st => Object.values((st && st.projects) || {}).reduce((a, p) => a + ((p && p.nodes) || []).length, 0), nl = cnt(S), nr = cnt(rd);
+            if (nl) { try { await idb.set('S_antes_nuvem', JSON.parse(JSON.stringify(S))); } catch (e) {} }   // cópia de segurança antes de trocar
+            if (nl > nr && !confirm('A nuvem tem ' + nr + ' caixas e este aparelho tem ' + nl + '.\n\nOK = usar a da nuvem\nCancelar = MANTER a deste aparelho (e mandar para a nuvem)')) { S.t = Date.now(); persist(); await push(); say('Mantive a Preparação deste aparelho.', 5000); }
+            else { useRemote(rd, t); localStorage.setItem('prep_link', '1'); say('Atualizado com o A.R.Q.U.I.V.O.'); }
+        }
         else if (t < (S.t || 0)) await push();
         syncUI('☁ Salvo no A.R.Q.U.I.V.O.');
     } catch (e) { console.error(e); syncUI('☁ Falha (toque)'); say('Falha ao sincronizar: ' + (e.message || e), 5000); }
@@ -2415,7 +2424,8 @@ async function pull() {
 $('syncb').onclick = async () => { await pull(); await push(); };
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
 user = await window.__PREP_OK;
-if (user) { carregarCamps().then(ouvirMostrando); pull().finally(() => { SINC_OK = true; render(); }); } else syncUI('☁ Sem acesso');
+if (user && SEM_NUVEM) { carregarCamps().then(()=>{ SINC_OK = true; render(); syncUI('☁ Sem nuvem: só este aparelho'); say('Modo sem nuvem: nada é baixado nem enviado. Use Backup para salvar uma cópia.', 8000); }); }
+else if (user) { carregarCamps().then(ouvirMostrando); pull().finally(() => { SINC_OK = true; render(); }); } else syncUI('☁ Sem acesso');
 })();
 </script>
 </body>
