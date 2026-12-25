@@ -45,6 +45,9 @@
         details.guia { margin-top: 14px; font-size: 13px; line-height: 1.5; }
         details.guia summary { cursor: pointer; font: 700 11px 'Inter', sans-serif; letter-spacing: 1px; text-transform: uppercase; }
         details.guia ol { padding-left: 20px; }
+        details.guia.uma-vez { margin-top: 26px; padding-top: 12px; border-top: 1px dashed var(--card-border); }
+        details.guia.uma-vez > summary { color: var(--cor-geral); }
+        details.guia.uma-vez[open] > details.guia { margin-left: 12px; }
         details.guia code { background: var(--card-hover); padding: 1px 4px; border-radius: 2px; }
         .msg-ok { color: var(--ok); font-size: 12px; }
         .gravs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
@@ -227,6 +230,15 @@
     .assistir.tw .chat-tit .b-rec { color:var(--tw-tx); }
     .assistir.tw .pts { color:var(--tw-tx); background:var(--tw-chip); border-radius:12px; padding:3px 9px; font:700 12px 'Inter',sans-serif; cursor:help; }
     .assistir.tw #msgs { font:400 13.5px/1.45 'Inter',sans-serif; padding:6px 10px; overscroll-behavior:contain; }
+    #drops { display:none; border-top:1px solid var(--tw-borda); padding:6px 10px 2px; }
+    #drops.on { display:block; }
+    #drops .dp { display:flex; align-items:center; gap:8px; width:100%; background:none; border:0; color:var(--tw-tx); padding:4px 0; cursor:pointer; text-align:left; font:600 12px 'Inter',sans-serif; }
+    #drops .dp img { width:24px; height:24px; object-fit:contain; flex:none; }
+    #drops .dp-txt { flex:1; min-width:0; }
+    #drops .dp-txt span { display:flex; justify-content:space-between; gap:6px; }
+    #drops .dp-txt small { color:var(--tw-mu); font-weight:500; white-space:nowrap; }
+    #drops .dp-bar { height:5px; border-radius:3px; background:var(--tw-chip); margin-top:4px; overflow:hidden; }
+    #drops .dp-bar i { display:block; height:100%; background:var(--tw-ac); border-radius:3px; transition:width .6s ease; }
     .assistir.tw .m { padding:4px 6px; margin:0 -4px; border-radius:4px; }
     .assistir.tw .m.novo { animation:tw-entra .28s ease-out; }
     @keyframes tw-entra { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
@@ -403,19 +415,22 @@
                 <label>Comandos do chat (um por linha, ex.: <code>!pix = minha chave</code>)</label><textarea id="m-cmds" rows="3" style="width:100%;font:14px 'Courier Prime',monospace;padding:8px;background:transparent;color:var(--op-ink);border:1px solid var(--card-border);border-radius:3px" placeholder="!pix = chave@email.com&#10;!ficha = link da ficha">${esc(l.comandos || '')}</textarea>
                 <label>Quem pode assistir</label><select id="m-quem"><option value="todos" ${l.quem !== 'campanha' ? 'selected' : ''}>Todo mundo com conta no A.R.Q.U.I.V.O.</option><option value="campanha" ${l.quem === 'campanha' ? 'selected' : ''}>Só quem joga esta campanha</option></select>
                 <div class="linha">${l.aoVivo ? '<button type="button" class="btn verm" id="m-parar">⏹ Encerrar live</button><button type="button" class="btn leve" id="m-salvar">Salvar</button><button type="button" class="btn leve" data-ver="' + esc(sel) + '">Ver a live e o chat</button><span class="selo">VOCÊ ESTÁ AO VIVO</span>' : '<button type="button" class="btn cheio" id="m-ir">🔴 Começar live</button><button type="button" class="btn leve" id="m-salvar">Salvar sem começar</button>'}<span class="msg-ok" id="m-ok"></span></div>
+                ${window.__EH_SUPER ? htmlCfgEmojis() + htmlCfgInsignias() : ''}
                 <details class="guia" open><summary>🎞 Adicionar gravação desta campanha</summary>
                     <label>Título</label><input id="g-tit" placeholder="Ex.: Sessão 7 — O hospital">
                     <label>Link do YouTube (não listado) ou do Google Drive</label><input id="g-url" placeholder="https://youtu.be/…  ou  https://drive.google.com/file/d/…">
                     <div class="linha"><button type="button" class="btn" id="g-add">Adicionar</button><span class="msg-ok" id="g-ok"></span></div>
                 </details>
-                <details class="guia"><summary>Como configurar o OBS (uma vez só)</summary><ol>
+                <details class="guia uma-vez"><summary>⚙ Configurações feitas uma vez só (OBS${window.__EH_SUPER ? ', avisos, Pix' : ''})</summary>
+                <details class="guia"><summary>Como configurar o OBS</summary><ol>
                     <li>Abra <b>meshcast.io</b> no navegador e vá na parte <b>WHIP</b>. Copie o <b>link de assistir</b> e cole aqui em cima.</li>
                     <li>No OBS: <b>Configurações → Transmissão → Serviço: WHIP</b>. Em <b>Servidor</b>, cole o <b>WHIP URL</b> do Meshcast; deixe o <b>Bearer Token</b> em branco.</li>
                     <li>Em <b>Saída</b> (modo avançado): intervalo de keyframe <code>1 s</code>, controle de taxa <code>CRF 23</code>, preset <code>veryfast</code>, perfil <code>high</code>, tune <code>fastdecode</code> e <code>bframes=0</code> nas opções do x264 (as configurações que o Meshcast recomenda).</li>
                     <li>Para guardar a sessão, marque também <b>Gravar</b> no OBS: o vídeo fica no seu PC.</li>
                     <li>No dia: clique <b>Iniciar transmissão</b> no OBS e <b>🔴 Começar live</b> aqui. Os amigos entram no Hub → 📺 AO VIVO.</li>
                 </ol></details>
-                ${window.__EH_SUPER ? htmlCfgPush() + htmlCfgMP() + htmlCfgEmojis() + htmlCfgInsignias() : ''}
+                ${window.__EH_SUPER ? htmlCfgPush() + htmlCfgMP() : ''}
+                </details>
             </div>`;
         }
         h += '</div>';
@@ -665,7 +680,7 @@
         document.body.classList.add('assistindo'); ASSISTINDO = id; history.replaceState(null, '', '?ver=' + encodeURIComponent(id));
         $('titulo').innerHTML = esc(l.nome || id) + '<span class="sub">' + esc(l.titulo || 'Ao vivo') + '</span>';
         $('voltar').textContent = '← Voltar'; $('voltar').onclick = ev => { ev.preventDefault(); sair(); };
-        $('app').innerHTML = `<div class="assistir tw" id="assistir"><div class="tela" id="tela"></div><aside class="chat" id="chat"><div class="chat-tit"><span><button type="button" class="b-rec" id="b-rec" title="Recolher o chat">⇥</button>Chat da live</span><span><button type="button" class="b-tema2" id="b-tema2" title="Tema claro/escuro"><svg viewBox="0 0 24 24" width="15" height="15"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button><span class="pts" id="pts" title="Pontos: 1 por minuto assistindo ao vivo. Desbloqueiam emojis e destacam mensagens.">⭐ 0</span></span></div><div id="msgs"></div><div id="emo-pick"></div><div id="mais-pop"></div><form id="f-chat"><div class="caixa" id="caixa"><input id="in-chat" maxlength="300" placeholder="Enviar mensagem" autocomplete="off" enterkeyhint="send"><button class="ico" type="button" id="b-emo" title="Emojis"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.2 2.1 1.8 3.5 1.8s2.6-.6 3.5-1.8"/><circle cx="9" cy="10" r=".6" fill="currentColor"/><circle cx="15" cy="10" r=".6" fill="currentColor"/></svg></button></div><button class="ico" type="button" id="b-mais" title="Mais"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button><button class="ico env" type="submit" title="Enviar"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M3.4 20.4l17.5-7.5c.8-.4.8-1.5 0-1.9L3.4 3.6c-.7-.3-1.4.3-1.2 1l1.9 6.4 8.4 1-8.4 1-1.9 6.4c-.2.7.5 1.3 1.2 1z"/></svg></button></form></aside></div>`;
+        $('app').innerHTML = `<div class="assistir tw" id="assistir"><div class="tela" id="tela"></div><aside class="chat" id="chat"><div class="chat-tit"><span><button type="button" class="b-rec" id="b-rec" title="Recolher o chat">⇥</button>Chat da live</span><span><button type="button" class="b-tema2" id="b-tema2" title="Tema claro/escuro"><svg viewBox="0 0 24 24" width="15" height="15"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button><span class="pts" id="pts" title="Pontos: 1 por minuto assistindo ao vivo. Desbloqueiam emojis e destacam mensagens.">⭐ 0</span></span></div><div id="msgs"></div><div id="drops"></div><div id="emo-pick"></div><div id="mais-pop"></div><form id="f-chat"><div class="caixa" id="caixa"><input id="in-chat" maxlength="300" placeholder="Enviar mensagem" autocomplete="off" enterkeyhint="send"><button class="ico" type="button" id="b-emo" title="Emojis"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.2 2.1 1.8 3.5 1.8s2.6-.6 3.5-1.8"/><circle cx="9" cy="10" r=".6" fill="currentColor"/><circle cx="15" cy="10" r=".6" fill="currentColor"/></svg></button></div><button class="ico" type="button" id="b-mais" title="Mais"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button><button class="ico env" type="submit" title="Enviar"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M3.4 20.4l17.5-7.5c.8-.4.8-1.5 0-1.9L3.4 3.6c-.7-.3-1.4.3-1.2 1l1.9 6.4 8.4 1-8.4 1-1.9 6.4c-.2.7.5 1.3 1.2 1z"/></svg></button></form></aside></div>`;
         $('b-emo').onclick = () => { $('mais-pop').classList.remove('on'); $('emo-pick').classList.toggle('on'); pintarEmojis(); };
         $('b-tema2').onclick = () => $('btn-tema').click();
         $('b-mais').onclick = () => { $('emo-pick').classList.remove('on'); const m = $('mais-pop'); if (m.classList.toggle('on')) pintarMais(); };
@@ -674,7 +689,7 @@
             if (a.startsWith('usar:')) { try { await db.collection('insignias').doc(USER.uid).set({ mostrar: a.slice(5) }, { merge: true }); MINHA_INS.mostrar = a.slice(5); pintarMais(); } catch (er) { alert('Não foi possível agora.'); } return; }
             if (a.startsWith('todos:')) { $('mais-pop').classList.remove('on'); darParaTodosAssistindo(a.slice(6)); return; }
             if (a === 'destacar') { DESTACAR = !DESTACAR; $('caixa').classList.toggle('dest', DESTACAR); $('in-chat').placeholder = DESTACAR ? 'Mensagem destacada (⭐ ' + CUSTO_DEST + ')' : 'Enviar mensagem'; $('mais-pop').classList.remove('on'); $('in-chat').focus(); } };
-        DESTACAR = false; ouvirInscricao(); ligarPresenca(); ouvirInsignias();
+        DESTACAR = false; ouvirInscricao(); ligarPresenca(); ouvirInsignias(); pintarDrops();
         $('emo-pick').onclick = e => { const b = e.target.closest('[data-emo]'); if (b) escolherEmoji(b.dataset.emo); };
         pintarPontos();
         pintarTela(l);
@@ -787,6 +802,7 @@
             const bi = e.target.closest('[data-ins]'); if (bi) { cartaoInsignia(bi.dataset.ins, bi.closest('.m')); return; }
             const n = e.target.closest('[data-nome]'); if (n) cartaoPessoa(n.dataset.uid, n.textContent, n.closest('.m'), (n.dataset.b || '').split(',').filter(Boolean)); else fecharCartao();
         };
+        $('drops').onclick = e => { const bi = e.target.closest('[data-ins]'); if (bi) cartaoInsignia(bi.dataset.ins, bi); };
     }
     // ---- cara de Twitch: cores de nome, insígnias, menções, destaque e comandos ----
     const CORES = ['#ff4b4b', '#5b9dff', '#3ad16b', '#ff7f50', '#9acd32', '#ff6a00', '#2ec4a6', '#e6b800', '#d2691e', '#5fb4c9', '#1e90ff', '#ff69b4', '#b57cff', '#00e58c', '#ff8c69'];
@@ -802,7 +818,7 @@
     };
     // o que cada insígnia significa (aparece ao tocar nela, como na Twitch)
     function infoInsignia(k) {
-        if (String(k).startsWith('c:')) { const i = INSIG[k.slice(2)]; return i ? { ico: `<img src="${esc(i.img)}" alt="">`, cor: 'transparent', nome: i.nome, desc: (i.desc ? i.desc + ' · ' : '') + (i.camp ? 'Insígnia de ' + (MESTRE_DE.get(i.camp) || (LIVES.get(i.camp) || {}).nome || i.camp) : 'Insígnia do A.R.Q.U.I.V.O.') + ' · dada pelo Mestre' } : null; }
+        if (String(k).startsWith('c:')) { const i = INSIG[k.slice(2)]; return i ? { ico: `<img src="${esc(i.img)}" alt="">`, cor: 'transparent', nome: i.nome, desc: (i.desc ? i.desc + ' · ' : '') + (i.camp ? 'Insígnia de ' + (MESTRE_DE.get(i.camp) || (LIVES.get(i.camp) || {}).nome || i.camp) : 'Insígnia do A.R.Q.U.I.V.O.') + ' · ' + (temDrop(i) ? textoDrop(i) : 'dada pelo Mestre') } : null; }
         const n = NIVEIS.find(x => 'nv-' + x[1] === k);
         return ({ mestre: { ico: SVG.mestre, cor: '#eb0400', nome: 'Mestre da live', desc: 'Quem está transmitindo esta live.' },
             mod: { ico: SVG.mod, cor: '#00ad03', nome: 'Moderador', desc: 'Administra o A.R.Q.U.I.V.O.' },
@@ -813,7 +829,7 @@
     }
     function cartaoInsignia(k, el) {
         const i = infoInsignia(k); if (!i) return; fecharCartao(); const ch = $('chat');
-        const c = document.createElement('div'); c.className = 'cartao ct-ins'; c.id = 'cartao'; c.style.top = Math.max(44, Math.min(el.offsetTop - $('msgs').scrollTop + 40, ch.clientHeight - 200)) + 'px';
+        const c = document.createElement('div'); c.className = 'cartao ct-ins'; c.id = 'cartao'; c.style.top = (el.closest('#drops') ? Math.max(44, $('drops').offsetTop - 130) : Math.max(44, Math.min(el.offsetTop - $('msgs').scrollTop + 40, ch.clientHeight - 200))) + 'px';
         c.innerHTML = `<div class="ct-top"><span class="ct-ico" style="background:${i.cor}">${i.ico}</span><b style="flex:1">${esc(i.nome)}</b><button type="button" data-ct="x">✕</button></div><div class="ct-desc">${esc(i.desc)}</div>`;
         ch.appendChild(c); c.onclick = e => { if (e.target.closest('[data-ct="x"]')) fecharCartao(); };
     }
@@ -872,8 +888,60 @@
     let INSIG = {}, MINHA_INS = {}, INS_OUVINDO = false;
     function ouvirInsignias() {
         if (INS_OUVINDO) return; INS_OUVINDO = true;
-        db.collection('config').doc('insignias').onSnapshot(s => { INSIG = (s.exists && s.data().lista) || {}; if ($('cfg-ins')) pintarCfgInsignias(); }, () => {});
-        db.collection('insignias').doc(USER.uid).onSnapshot(s => { MINHA_INS = s.exists ? s.data() : {}; }, () => {});
+        db.collection('config').doc('insignias').onSnapshot(s => { INSIG = (s.exists && s.data().lista) || {}; if ($('cfg-ins')) pintarCfgInsignias(); pintarDrops(); conferirDrops(); }, () => {});
+        db.collection('insignias').doc(USER.uid).onSnapshot(s => { MINHA_INS = s.exists ? s.data() : {}; pintarDrops(); }, () => {});
+        ouvirDrops();
+    }
+    // ---- insígnias por tempo assistido (como os "drops" da Twitch) ----
+    // config/insignias.lista[id].drop = { tipo: 'min' | 'lives', qtd }; o progresso de cada um fica em drops/{uid}_{id}
+    // (1 minuto por vez, no máximo 1 por minuto, só com a live da campanha no ar; uma live conta depois de DROP_LIVE_MIN minutos nela)
+    const DROP_LIVE_MIN = 10;
+    let DROPS = {}, DROPS_T = null;
+    const temDrop = i => !!(i && i.camp && i.drop && i.drop.qtd > 0);
+    const textoDrop = i => i.drop.tipo === 'lives' ? 'ganha quem assistir a ' + i.drop.qtd + (i.drop.qtd > 1 ? ' lives' : ' live') + ' (cada uma conta depois de ' + DROP_LIVE_MIN + ' min assistindo)' : 'ganha quem assistir ' + fmtMin(i.drop.qtd) + ' de live';
+    const fmtMin = m => m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '') : m + ' min';
+    const refDrop = id => db.collection('drops').doc(USER.uid + '_' + id);
+    const jaTem = id => !!(MINHA_INS.tem && MINHA_INS.tem[id]);
+    const dropsDaLive = () => Object.keys(INSIG).filter(id => temDrop(INSIG[id]) && INSIG[id].camp === ASSISTINDO);
+    function progressoDrop(id) { const i = INSIG[id], d = DROPS[id] || {}; return i.drop.tipo === 'lives' ? (d.n || 0) : (d.min || 0); }
+    function ouvirDrops() {
+        db.collection('drops').where('uid', '==', USER.uid).onSnapshot(q => { DROPS = {}; q.forEach(d => { DROPS[d.data().b] = d.data(); }); pintarDrops(); conferirDrops(); }, () => {});
+        if (!DROPS_T) DROPS_T = setInterval(tickDrops, 60000);
+    }
+    async function tickDrops() {
+        const l = ASSISTINDO && LIVES.get(ASSISTINDO);
+        if (!l || !l.aoVivo || document.hidden) return;
+        for (const id of dropsDaLive()) {
+            if (jaTem(id)) continue;
+            const d = DROPS[id], ts = firebase.firestore.FieldValue.serverTimestamp(), inc = firebase.firestore.FieldValue.increment(1);
+            try {
+                if (!d) await refDrop(id).set({ uid: USER.uid, b: id, min: 1, sess: l.inicio, smin: 1, n: 0, ts });
+                else if (d.sess !== l.inicio) await refDrop(id).update({ min: inc, sess: l.inicio, smin: 1, ts });
+                else await refDrop(id).update(Object.assign({ min: inc, smin: inc, ts }, (d.smin || 0) + 1 === DROP_LIVE_MIN ? { n: inc } : {}));
+            } catch (e) { console.warn('drop', e); }
+        }
+    }
+    // completou? pega a insígnia sozinho
+    let DROP_PEGANDO = {};
+    async function conferirDrops() {
+        for (const id of Object.keys(DROPS)) {
+            const i = INSIG[id]; if (!temDrop(i) || jaTem(id) || DROP_PEGANDO[id] || progressoDrop(id) < i.drop.qtd) continue;
+            DROP_PEGANDO[id] = true;
+            try { await db.collection('insignias').doc(USER.uid).set({ tem: { [id]: true }, drop: id }, { merge: true }); avisoTela('🏅 Você ganhou a insígnia "' + i.nome + '"! Escolha mostrá-la no ⋮ do chat.'); }
+            catch (e) { console.warn('pegar drop', e); DROP_PEGANDO[id] = false; }
+        }
+    }
+    function pintarDrops() {
+        const box = $('drops'); if (!box) return;
+        const ids = ASSISTINDO ? dropsDaLive().filter(id => !jaTem(id)) : [];
+        box.classList.toggle('on', ids.length > 0);
+        box.innerHTML = ids.map(id => {
+            const i = INSIG[id], q = i.drop.qtd, p = Math.min(progressoDrop(id), q), d = DROPS[id] || {};
+            const l = LIVES.get(ASSISTINDO) || {}, nesta = d.sess === l.inicio ? (d.smin || 0) : 0;
+            const txt = i.drop.tipo === 'lives' ? p + ' / ' + q + (q > 1 ? ' lives' : ' live') + (nesta < DROP_LIVE_MIN && p < q ? ' · esta: ' + nesta + '/' + DROP_LIVE_MIN + ' min' : '') : fmtMin(p) + ' / ' + fmtMin(q);
+            const pct = i.drop.tipo === 'lives' ? (p + (p < q ? Math.min(nesta, DROP_LIVE_MIN) / DROP_LIVE_MIN : 0)) / q : p / q;
+            return `<button type="button" class="dp" data-ins="c:${esc(id)}" title="${esc(textoDrop(i))}"><img src="${esc(i.img)}" alt=""><span class="dp-txt"><span><b>${esc(i.nome)}</b><small>${txt}</small></span><span class="dp-bar"><i style="width:${Math.round(Math.min(1, pct) * 100)}%"></i></span></span></button>`;
+        }).join('');
     }
     const insigDaLive = id => { const i = INSIG[id]; return i && (!i.camp || i.camp === ASSISTINDO); };
     async function darInsignia(uid, id, dar) {
@@ -1146,21 +1214,27 @@
             <label>Nome</label><input id="ci-nome" maxlength="30" placeholder="Sobrevivente do Hospital">
             <label>Descrição (opcional)</label><input id="ci-desc" maxlength="80" placeholder="Assistiu à sessão 7 inteira">
             <label>Vale para</label><select id="ci-camp" style="width:100%;font:13px 'Courier Prime',monospace;padding:7px;background:transparent;color:var(--op-ink);border:1px solid var(--card-border)"><option value="">Todas as lives</option>${[...MESTRE_DE.keys()].map(c => `<option value="${esc(c)}">Só ${esc(MESTRE_DE.get(c))}</option>`).join('')}</select>
+            <label>Como ganha</label><select id="ci-drop" style="width:100%;font:13px 'Courier Prime',monospace;padding:7px;background:transparent;color:var(--op-ink);border:1px solid var(--card-border)"><option value="">Só quando o Mestre der</option><option value="min">Sozinha, assistindo X minutos</option><option value="lives">Sozinha, assistindo X lives</option></select>
+            <div id="ci-drop-qtd" style="display:none"><label id="ci-qtd-lbl">Quantos minutos</label><input id="ci-qtd" type="number" min="1" step="1" value="60"><p style="margin:4px 0 0;font-size:12px">Conta só com a live dessa campanha no ar e a tela aberta. Cada pessoa vê uma barrinha no chat mostrando quanto falta. Uma live conta depois de ${DROP_LIVE_MIN} min assistindo.</p></div>
             <div class="linha"><button type="button" class="btn" id="ci-add">Criar insígnia</button><span class="msg-ok" id="ci-ok"></span></div>
         </details>`;
     }
     function pintarCfgInsignias() {
         const box = $('cfg-ins-lista'); if (!box) return; const ids = Object.keys(INSIG);
-        box.innerHTML = ids.length ? ids.map(id => { const i = INSIG[id]; return `<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><img src="${esc(i.img)}" style="width:28px;height:28px;object-fit:contain" alt=""><span style="flex:1"><b>${esc(i.nome)}</b>${i.desc ? ' · ' + esc(i.desc) : ''}<br><small>${i.camp ? 'Só ' + esc(MESTRE_DE.get(i.camp) || i.camp) : 'Todas as lives'}</small></span><button type="button" class="btn leve" data-ci-del="${esc(id)}">Apagar</button></div>`; }).join('') : '<p style="color:var(--cor-geral)">Nenhuma insígnia ainda.</p>';
+        box.innerHTML = ids.length ? ids.map(id => { const i = INSIG[id]; return `<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><img src="${esc(i.img)}" style="width:28px;height:28px;object-fit:contain" alt=""><span style="flex:1"><b>${esc(i.nome)}</b>${i.desc ? ' · ' + esc(i.desc) : ''}<br><small>${i.camp ? 'Só ' + esc(MESTRE_DE.get(i.camp) || i.camp) : 'Todas as lives'}${temDrop(i) ? ' · ' + (i.drop.tipo === 'lives' ? i.drop.qtd + ' lives' : fmtMin(i.drop.qtd)) + ' assistindo' : ''}</small></span><button type="button" class="btn leve" data-ci-del="${esc(id)}">Apagar</button></div>`; }).join('') : '<p style="color:var(--cor-geral)">Nenhuma insígnia ainda.</p>';
     }
     function ligarCfgInsignias() {
         if (!$('cfg-ins')) return; ouvirInsignias(); pintarCfgInsignias();
         $('cfg-ins').addEventListener('click', async e => { const b = e.target.closest('[data-ci-del]'); if (b && confirm('Apagar esta insígnia? Ela some do nome de todo mundo.')) { try { await db.collection('config').doc('insignias').set({ lista: { [b.dataset.ciDel]: firebase.firestore.FieldValue.delete() } }, { merge: true }); } catch (er) { alert('Não foi possível apagar.'); } } });
+        $('ci-drop').onchange = () => { const t = $('ci-drop').value; $('ci-drop-qtd').style.display = t ? '' : 'none'; $('ci-qtd-lbl').textContent = t === 'lives' ? 'Quantas lives' : 'Quantos minutos'; $('ci-qtd').value = t === 'lives' ? 3 : 60; };
         $('ci-add').onclick = async () => {
             const f = $('ci-arq').files[0], nome = $('ci-nome').value.trim(); if (!f || !nome) { alert('Escolha a imagem e dê um nome.'); return; }
+            const tipoDrop = $('ci-drop').value, qtd = Math.floor(Number($('ci-qtd').value) || 0);
+            if (tipoDrop && !$('ci-camp').value) { alert('Para ganhar assistindo, escolha uma campanha em "Vale para".'); return; }
+            if (tipoDrop && qtd < 1) { alert('Coloque quantos ' + (tipoDrop === 'lives' ? 'lives' : 'minutos') + '.'); return; }
             try { const img = await reduzirImagem(f); const id = 'i' + Date.now().toString(36);
-                await db.collection('config').doc('insignias').set({ lista: { [id]: { nome, desc: $('ci-desc').value.trim(), img, camp: $('ci-camp').value || '' } } }, { merge: true });
-                $('ci-ok').textContent = '✓ Criada'; $('ci-nome').value = ''; $('ci-desc').value = ''; $('ci-arq').value = '';
+                await db.collection('config').doc('insignias').set({ lista: { [id]: Object.assign({ nome, desc: $('ci-desc').value.trim(), img, camp: $('ci-camp').value || '' }, tipoDrop ? { drop: { tipo: tipoDrop, qtd } } : {}) } }, { merge: true });
+                $('ci-ok').textContent = '✓ Criada'; $('ci-nome').value = ''; $('ci-desc').value = ''; $('ci-arq').value = ''; $('ci-drop').value = ''; $('ci-drop').onchange();
             } catch (er) { console.warn(er); alert('Não foi possível criar.'); }
         };
     }
