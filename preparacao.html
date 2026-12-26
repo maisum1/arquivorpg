@@ -184,7 +184,19 @@ svg g.lf-on rect{stroke:#d9a441!important;stroke-width:2!important}
 .node.t-pista{background:linear-gradient(color-mix(in srgb,#e0a84a 16%,var(--pn)),color-mix(in srgb,#e0a84a 6%,var(--pn)));border-color:#e0a84a99}
 .node.t-evento{background:color-mix(in srgb,#c58ad9 12%,var(--pn));border-style:dashed;border-top-style:solid;border-color:#c58ad9aa}
 .node.t-nota{background:color-mix(in srgb,#9aa7b5 14%,var(--pn));border-style:dashed;border-top-width:2px}
-.node.t-personagem{background:color-mix(in srgb,#6fb3d9 13%,var(--pn))}
+.node.t-personagem{background:color-mix(in srgb,var(--c) 17%,var(--pn));border-color:color-mix(in srgb,var(--c) 55%,var(--ln))}
+.node.c-jogador{border:2px solid var(--c);border-top-width:6px;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 26%,var(--pn)),color-mix(in srgb,var(--c) 12%,var(--pn)))}
+.node.c-ameaca{background:linear-gradient(180deg,color-mix(in srgb,var(--c) 24%,var(--pn)),color-mix(in srgb,#000 10%,var(--pn)));border-color:color-mix(in srgb,var(--c) 70%,var(--ln))}
+.node.c-grupo{border-style:double;border-width:3px;border-top-width:6px;border-top-style:solid}
+.node.c-grupo .av,.node.c-ameaca .av{font-size:15px}
+.node small{display:inline-block!important;background:color-mix(in srgb,var(--c) 20%,transparent);border-radius:4px;padding:2px 6px!important}
+#legenda{position:absolute;left:12px;bottom:12px;z-index:20;background:var(--pn);border:1px solid var(--ln);border-radius:8px;box-shadow:0 6px 18px #0005;font:12px 'Inter',sans-serif;color:var(--tx);max-width:240px}
+#legenda>button{all:unset;cursor:pointer;display:block;padding:7px 11px;font-weight:700;letter-spacing:.04em}
+#legenda .lg-l{display:none;padding:0 11px 9px}
+#legenda.on .lg-l{display:grid;gap:5px}
+#legenda .lg-i{display:flex;align-items:center;gap:7px}
+#legenda .lg-i i{width:14px;height:14px;border-radius:3px;flex:none;border:1px solid #0003}
+body.touch #legenda{bottom:auto;top:62px}
 .when{display:inline-block;margin-bottom:3px;font-size:11.5px;font-weight:700;background:color-mix(in srgb,var(--c) 24%,transparent);color:var(--c);border:1px solid var(--c);border-radius:6px;padding:0 6px}
 .node.s0 .av{display:none}.node.s0{--w:130px;padding:5px 7px;font-size:12px}.node.s0 b{font-size:13px}.node.s0 p,.node.s0 .kids{display:none}
 .node.s1{--w:160px;padding:6px 8px;font-size:13px}.node.s1 b{font-size:14px}.node.s1 p{font-size:12px;max-height:48px}
@@ -402,6 +414,7 @@ g[data-eid] > text{ fill:var(--tx) !important; font-family:'Courier Prime',monos
   <div class="empty" id="empty"></div>
 
   <!-- Dock Superior Estilo Miro + Obsidian -->
+  <div id="legenda"><button type="button" id="lgbtn" title="O que cada cor quer dizer">🎨 Cores</button><div class="lg-l" id="lglist"></div></div>
   <div id="tools">
     <div class="tgroup">
       <button id="menu" aria-label="Menu">☰</button>
@@ -450,6 +463,10 @@ g[data-eid] > text{ fill:var(--tx) !important; font-family:'Courier Prime',monos
       <div>
         <label>Tipo</label>
         <select id="pt"></select>
+      </div>
+      <div id="pcatw" style="display:none">
+        <label>Categoria</label>
+        <select id="pcat"><option value="jogador">★ Jogador</option><option value="npc">👤 NPC</option><option value="ameaca">☠ Ameaça</option><option value="grupo">👥 Grupo / família</option></select>
       </div>
       <div id="pszw">
         <label>Tamanho</label>
@@ -675,6 +692,11 @@ window.__PREP_OK = new Promise(res => firebase.auth().onAuthStateChanged(u => {
 </script>
 <script>
 (async()=>{
+// categorias de personagem: cor e ícone próprios para bater o olho e saber quem é jogador, NPC, ameaça ou grupo
+const CAT={jogador:['Jogador','#e0559a','★'],npc:['NPC','#5fa8d3','👤'],ameaca:['Ameaça','#d9443a','☠'],grupo:['Grupo / família','#22a699','👥']};
+function catDe(n){if(!n||n.type!=='personagem')return '';if(n.cat&&CAT[n.cat])return n.cat;const t=(n.title||'')+' ';
+ if(/^(família|familia|clã|cla|culto|ordem|seita|irmandade|gangue|sociedade|companhia|empresa)\b|\b(corp|corporation|enterprises|inc|ltda)\b/i.test(t))return 'grupo';
+ if(/\b(criatura|monstro|anomalia|entidade|cthulhu|guardião|demônio|besta|cracken|kraken)\b/i.test(t))return 'ameaca';return 'npc'}
 const TYPES={personagem:['Personagem','#6fb3d9'],lugar:['Lugar','#7fc29b'],pista:['Pista / bilhete','#e0a84a'],evento:['Evento','#c58ad9'],nota:['Nota','#9aa7b5'],imagem:['Imagem','#9aa7b5'],texto:['Texto solto','#9aa7b5']};
 const NUL=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>'':NUL,set:()=>true,apply:()=>NUL});
 const $=id=>document.getElementById(id)||NUL;
@@ -990,11 +1012,11 @@ function sizeOf(n){if(n.type==='imagem'&&!world.querySelector(`[data-id="${n.id}
  return{w:[130,160,200,350,480][n.sz==null?2:n.sz]||200,h:72+Math.min(76,Math.ceil((n.text||'').length/30)*17)+(n.img?120:0)}}
 
 function nodeEl(n){
- const t=TYPES[n.type]||TYPES.nota,k=kids(n.id).length;
+ const t=TYPES[n.type]||TYPES.nota,k=kids(n.id).length,ct=catDe(n),cc=ct?CAT[ct]:null;
  const e=document.createElement('div');
- e.className='node t-'+n.type+(sel===n.id?' sel':'')+(msel.has(n.id)?' msel':'')+(n.lock?' locked':'')+(n.grp?' grouped':'')+(n.col?' hascol':'')+(linkMode===n.id?' src':'')+(k?' has':'')+(k&&!MODO_CEL&&OPN().includes(n.id)?' aberta':'')+(n.xp?' saiu':'')+(n.sec===1?' secret':n.sec===2?' revealed':'')+(n.sz!=null&&n.sz!==2&&n.type!=='imagem'?' s'+n.sz:'');
+ e.className='node t-'+n.type+(sel===n.id?' sel':'')+(msel.has(n.id)?' msel':'')+(n.lock?' locked':'')+(n.grp?' grouped':'')+(n.col?' hascol':'')+(linkMode===n.id?' src':'')+(k?' has':'')+(k&&!MODO_CEL&&OPN().includes(n.id)?' aberta':'')+(n.xp?' saiu':'')+(n.sec===1?' secret':n.sec===2?' revealed':'')+(n.sz!=null&&n.sz!==2&&n.type!=='imagem'?' s'+n.sz:'')+(ct?' c-'+ct:'');
  e.dataset.id=n.id;
- e.style.cssText=`left:${n.x}px;top:${n.y}px;--c:${n.col||t[1]}`;
+ e.style.cssText=`left:${n.x}px;top:${n.y}px;--c:${n.col||(cc?cc[1]:t[1])}`;
  if(n.type!=='imagem'){if(n.w)e.style.setProperty('--w',n.w+'px')}
  if(tfOf(n))e.style.transform=tfOf(n);
  e.style.zIndex=(n.z||0)+(n.type==='imagem'?-1:0);
@@ -1005,7 +1027,7 @@ function nodeEl(n){
  if(n.img){const o=document.createElement('div');o.className='oi';o.textContent='🖼 Ver';e.append(o)}
  if(/^https?:\/\//i.test(n.url||'')){const g=document.createElement('div');g.className='go';g.textContent='↗ Ficha';g.title=n.url;e.append(g)}
  if(n.type==='imagem'){e.classList.add('imgnode');e.style.setProperty('--w',(n.w||320)+'px');const i=document.createElement('img');i.src=n.img||libData(n.lib);i.draggable=false;i.onload=settleSoon;e.append(i);const r=document.createElement('div');r.className='rz';e.append(r);pkBadge(n,e);if(FS&&!FS.has(n.id))e.classList.add('dim');return e}
- const s=document.createElement('small');s.textContent=({personagem:'👤',lugar:'📍',pista:'🔎',evento:'⏳',nota:'📝'}[n.type]||'')+' '+t[0];
+ const s=document.createElement('small');s.textContent=cc?cc[2]+' '+cc[0]:({personagem:'👤',lugar:'📍',pista:'🔎',evento:'⏳',nota:'📝'}[n.type]||'')+' '+t[0];
  const b=document.createElement('b');b.textContent=n.title||'Sem título';
  let tw=null;e.append(s);
  if(n.type==='evento'&&n.when){const w=document.createElement('span');w.className='when';w.textContent='🕒 '+n.when;e.append(w)}
@@ -1014,7 +1036,7 @@ function nodeEl(n){
   if(n.skill||n.dc!=null||bare.length){const c=document.createElement('div');c.className='tst';c.textContent='🎲 '+(n.skill||'Teste')+(n.dc!=null?' · DT '+n.dc:'')+(bare.length?' · DT '+bare.join('/'):'');w.append(c)}
   ds.filter(d=>d.txt).sort((x,y)=>(x.dc==null)-(y.dc==null)||x.dc-y.dc).forEach(d=>{const l=document.createElement('div'),k=document.createElement('b');l.className='dtl';k.textContent=(d.dc!=null?'DT '+d.dc:'DT ?')+': ';l.append(k,d.txt);w.append(l)});tw=w}
  if(n.type==='texto'){b.textContent=n.text||n.title||'Texto';styleText(n,b)}
- if(n.type==='personagem'){const a=document.createElement('div');a.className='av';a.textContent=(n.title||'?').trim().charAt(0).toUpperCase();e.append(a)}
+ if(n.type==='personagem'){const a=document.createElement('div');a.className='av';a.textContent=ct==='grupo'?'👥':ct==='ameaca'?'☠':(n.title||'?').trim().charAt(0).toUpperCase();e.append(a)}
  if(n.text&&n.type!=='texto'){const p=document.createElement('p');p.textContent=n.text.replace(/\[\[([^\]]+)\]\]/g,'$1');e.append(p)}
  if(tw)e.append(tw);
  if(n.img){const i=document.createElement('img');i.src=n.img;i.onload=settleSoon;e.append(i)}
@@ -1720,7 +1742,7 @@ function renderPanel(){gboxUpdate();renderDraw();tfbarUpdate();const n=cur();$('
  if(document.activeElement!==$('ptitle'))$('ptitle').value=n.title||'';
  if(document.activeElement!==$('ptext'))$('ptext').value=n.text||'';
  if(document.activeElement!==$('pwhen'))$('pwhen').value=n.when||'';
- pt.value=n.type;fieldsFor(n.type);clPanel(n);$('pskill').value=n.skill||'';renderDts(n);$('pdc').value=n.dc==null?'':n.dc;$('pszw').style.display=n.type==='imagem'?'none':'block';$('psec').value=n.sec||0;$('purl').value=n.url||'';
+ pt.value=n.type;fieldsFor(n.type);$('pcatw').style.display=n.type==='personagem'?'block':'none';if(n.type==='personagem')$('pcat').value=catDe(n);clPanel(n);$('pskill').value=n.skill||'';renderDts(n);$('pdc').value=n.dc==null?'':n.dc;$('pszw').style.display=n.type==='imagem'?'none':'block';$('psec').value=n.sec||0;$('purl').value=n.url||'';
  renderWikiLinks(n);pmentRender(n);renderArq(n);
  $('psz').value=n.sz==null?2:n.sz;$('pwhenw').style.display=n.type==='evento'?'block':'none';
  const k=kids(n.id).length;$('popen').textContent=(ehLugar(n)||MODO_CEL)?'Abrir camada ▸'+(k?' ('+k+')':''):k?(OPN().includes(n.id)?'▴ Fechar ('+k+')':'▾ Abrir ('+k+')'):'＋ Caixa dentro';
@@ -1764,6 +1786,11 @@ $('ptext').oninput=e=>{upd(n=>n.text=e.target.value);renderWikiLinks(cur())};
 $('pwhen').oninput=e=>upd(n=>n.when=e.target.value);
 ['ptitle','ptext'].forEach(id=>$(id).addEventListener('change',()=>{const n=cur();if(n&&settle(n.id))save()}));
 pt.onchange=e=>{upd(n=>n.type=e.target.value);renderPanel()};
+(function(){const it=[['★ Jogador',CAT.jogador[1]],['👤 NPC',CAT.npc[1]],['☠ Ameaça',CAT.ameaca[1]],['👥 Grupo / família',CAT.grupo[1]],['📍 Lugar',TYPES.lugar[1]],['🔎 Pista',TYPES.pista[1]],['⏳ Evento',TYPES.evento[1]],['📝 Nota',TYPES.nota[1]]];
+ $('lglist').innerHTML=it.map(([t,c])=>`<span class="lg-i"><i style="background:${c}"></i>${t}</span>`).join('')+'<span style="color:var(--mu);font-size:11px;margin-top:3px">A categoria do personagem muda no painel da caixa.</span>';
+ $('lgbtn').onclick=()=>{const l=$('legenda');l.classList.toggle('on');try{localStorage.setItem('prep_legenda',l.classList.contains('on')?'1':'')}catch(e){}};
+ try{if(localStorage.getItem('prep_legenda'))$('legenda').classList.add('on')}catch(e){}})();
+$('pcat').onchange=e=>{upd(n=>n.cat=e.target.value);renderPanel()};
 $('psz').onchange=e=>{const v=+e.target.value;upd(n=>{if(v===2)delete n.sz;else n.sz=v});const n=cur();if(n&&settle(n.id))save()};
 $('porbit').onclick=()=>{const n=cur();if(!n)return;if(!P().edges.some(e=>e.from===n.id||e.to===n.id))return say('Ligue outras caixas a esta primeiro (🔗).',4000);hier([n]);fitView()};
 $('popen').onclick=()=>{const n=cur();if(!n)return;if(ehLugar(n)||MODO_CEL)setLayer(n.id);else if(kids(n.id).length)alternarCaixa(n.id);else novaDentro(n.id)};
@@ -2243,7 +2270,7 @@ document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||document.que
 const REORG='REORGANIZAR O MAPA INTEIRO: aplique as regras de camadas e de detalhamento a TODAS as caixas existentes. Mova sub-lugares e eventos para dentro do lugar onde acontecem (dentro_de). Para cada caixa com texto longo (mais de ~200 caracteres), deixe em "texto" um resumo de 1 a 2 frases e distribua o restante em caixas-filhas, uma por aspecto. Preencha "quando" nos eventos quando o texto indicar e devolva "linha_do_tempo" completa em ordem cronológica provável. Não apague nada e não invente fatos.';
 function mkSesState(){const p=P();tlSync();const T=['evento','lugar','personagem','pista'];let lv=0,str;
  for(;lv<4;lv++){const ty=lv>=3?['evento','lugar']:T,ns=p.nodes.filter(n=>ty.includes(n.type)),ids=new Set(ns.map(n=>n.id));
-  const st={ordem_cronologica_eventos:p.tl,caixas:ns.map(n=>({id:n.id,tipo:n.type,titulo:lv>=2?(n.title||'').slice(0,40):n.title,quando:n.when||undefined,dentro_de:n.parent||undefined,resumo:n.type==='evento'&&lv<1?((n.text||'').slice(0,90)||undefined):undefined})),ligacoes:lv<2?p.edges.filter(e=>ids.has(e.from)&&ids.has(e.to)).map(e=>[e.from,e.to]):undefined,sessoes_existentes:p.sessions.map(x=>({id:x.id,nome:x.name,itens:x.items.map(i=>i.n)}))};
+  const st={ordem_cronologica_eventos:p.tl,caixas:ns.map(n=>({id:n.id,tipo:n.type,categoria:n.type==='personagem'&&catDe(n)!=='npc'?catDe(n):undefined,titulo:lv>=2?(n.title||'').slice(0,40):n.title,quando:n.when||undefined,dentro_de:n.parent||undefined,resumo:n.type==='evento'&&lv<1?((n.text||'').slice(0,90)||undefined):undefined})),ligacoes:lv<2?p.edges.filter(e=>ids.has(e.from)&&ids.has(e.to)).map(e=>[e.from,e.to]):undefined,sessoes_existentes:p.sessions.map(x=>({id:x.id,nome:x.name,itens:x.items.map(i=>i.n)}))};
   str=JSON.stringify(st);if(str.length<=6500)break}
  lastTrunc={};return{str,lv}}
 function mkState(text,max){max=max||4000;const p=P();tlSync();let r;
@@ -2265,7 +2292,7 @@ const askOnce=async(text,opts={})=>{
  const model=DEF_MODEL;
  const p=P();tlSync();
  const ms=opts.sesMode?mkSesState():mkState(text,Math.floor(4000*(opts._sh||1)));
- const sys=`Você organiza o mapa de uma campanha de RPG de mesa em CAMADAS (fluxogramas dentro de caixas). Recebe o mapa atual e uma fala do mestre. Devolva SOMENTE JSON: {"caixas":[{"id":"id existente OU id curto novo","tipo":"personagem|lugar|pista|evento|nota","titulo":"curto","texto":"detalhes","dentro_de":"id da caixa que contém esta ('' = nível principal)","quando":"só eventos: momento curto, ex: Dia 3, noite","pos":{"x":0.3,"y":0.6}}],"ligacoes":[{"de":"id","para":"id","rotulo":"relação curta"}],"linha_do_tempo":["ids de TODOS os eventos em ordem cronológica"],"sessoes":[{"id":"id existente OU novo","nome":"curto","status":"planejada|andamento|jogada","objetivo":"1-2 frases","data":"opcional","itens":[{"id":"id de caixa","nota":"o que o mestre faz ou revela nesta sessão"}],"adicionar":[{"id":"id de caixa","nota":"..."}]}],"imagens":[{"arquivo":"nome do anexo","caixa":"id da caixa que exibe a imagem"}],"apagar":["ids"],"resposta":"1 frase confirmando"}
+ const sys=`Você organiza o mapa de uma campanha de RPG de mesa em CAMADAS (fluxogramas dentro de caixas). Recebe o mapa atual e uma fala do mestre. Devolva SOMENTE JSON: {"caixas":[{"id":"id existente OU id curto novo","tipo":"personagem|lugar|pista|evento|nota","categoria":"só personagem: jogador|npc|ameaca|grupo","titulo":"curto","texto":"detalhes","dentro_de":"id da caixa que contém esta ('' = nível principal)","quando":"só eventos: momento curto, ex: Dia 3, noite","pos":{"x":0.3,"y":0.6}}],"ligacoes":[{"de":"id","para":"id","rotulo":"relação curta"}],"linha_do_tempo":["ids de TODOS os eventos em ordem cronológica"],"sessoes":[{"id":"id existente OU novo","nome":"curto","status":"planejada|andamento|jogada","objetivo":"1-2 frases","data":"opcional","itens":[{"id":"id de caixa","nota":"o que o mestre faz ou revela nesta sessão"}],"adicionar":[{"id":"id de caixa","nota":"..."}]}],"imagens":[{"arquivo":"nome do anexo","caixa":"id da caixa que exibe a imagem"}],"apagar":["ids"],"resposta":"1 frase confirmando"}
 Regras:
 1. Reaproveite caixas existentes (mesmo id) em vez de duplicar; só inclua em "caixas" as novas ou alteradas; ao alterar mantenha o texto antigo e acrescente; não apague nada sem o mestre pedir; escreva em português.
 2. Camadas: toda caixa pode conter outras. "dentro_de" omitido: em caixa nova significa a camada_atual que o mestre está vendo (null = nível principal). Lugares contêm sub-lugares e os eventos que acontecem neles. Personagens e pistas ficam no nível da camada atual, ligados por setas aos lugares e eventos.
@@ -2274,7 +2301,8 @@ Regras:
 5. Títulos com até 5 palavras. Rótulos de ligação com até 4 palavras.
 6. Sessões: quando o mestre falar de sessões, devolva em "sessoes" a sessão (ex: "Sessão 1", "Sessão 2") e associe os eventos em "adicionar" ou "itens".
 7. Ações no site: se o mestre PEDIR (não sugira por conta própria), devolva em "acoes" uma lista com: {"tipo":"montar_vtt","caixa":"id do lugar"} para montar a cena no VTT; {"tipo":"mostrar_vtt","caixa":"id"} para mostrar a caixa aos jogadores; {"tipo":"parar_mostrar"}; {"tipo":"resumo_sessao","sessao":"nome da sessão"} para resumir a sessão para o Dossiê; {"tipo":"abrir","painel":"linha_do_tempo|sessoes|pistas"}. Use ids existentes do mapa. Se o pedido for só uma ação, "caixas" pode vir vazio.
-8. Comandos em lote: se o mestre pedir para mudar VÁRIAS caixas de uma vez por tipo (tamanho, travar, destravar, apagar, agrupar, desagrupar, selecionar), não liste as caixas: devolva só em "acoes" {"tipo":"lote","acao":"tamanho|travar|destravar|apagar|agrupar|desagrupar|selecionar","alvo":"personagem|lugar|pista|evento|nota|imagem|todas","tamanho":"mini|pequeno|normal|grande|enorme","so_camada":false} ("maior" = grande, "menor" = pequeno) e deixe "caixas" vazio. Isso é diferente de adicionar ou editar lore: nesse caso use "caixas" e "ligacoes" normalmente.`;
+8. Comandos em lote: se o mestre pedir para mudar VÁRIAS caixas de uma vez por tipo (tamanho, travar, destravar, apagar, agrupar, desagrupar, selecionar), não liste as caixas: devolva só em "acoes" {"tipo":"lote","acao":"tamanho|travar|destravar|apagar|agrupar|desagrupar|selecionar","alvo":"personagem|lugar|pista|evento|nota|imagem|todas","tamanho":"mini|pequeno|normal|grande|enorme","so_camada":false} ("maior" = grande, "menor" = pequeno) e deixe "caixas" vazio. Isso é diferente de adicionar ou editar lore: nesse caso use "caixas" e "ligacoes" normalmente.
+9. Categoria (só personagem): "jogador" = personagem de um dos jogadores (os investigadores); "ameaca" = criatura, monstro, entidade ou anomalia; "grupo" = família, empresa, culto ou organização; "npc" = qualquer outra pessoa. Não mude a categoria de caixas que já existem.`;
 
  const messages=[{role:'system',content:sys},{role:'user',content:'MAPA ATUAL:\n'+ms.str+'\n\nFALA DO MESTRE:\n'+text}];
  const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({model,messages,response_format:{type:'json_object'},max_completion_tokens:Math.max(1200,Math.floor(3000*(opts._sh||1))),...(/gpt-oss/.test(model)?{reasoning_effort:'low'}:{})})});
@@ -2317,8 +2345,8 @@ function applyAI(o,p,opts){
  const rs=k=>{if(k===''||k==null)return null;return map[k]||(nodeById(k)||byTitle(k)||{}).id||null};
  const cs=(o.caixas||[]).filter(c=>c&&typeof c==='object');
  for(const c of cs){let n=nodeById(c.id)||byTitle(c.titulo);
-  if(n){if(c.titulo)n.title=c.titulo;if(c.texto!==undefined){let t=String(c.texto);const tp=lastTrunc[n.id];if(tp!==undefined&&n.text){const t2=t.replace(/…$/,'');if(t2.startsWith(tp))t=n.text+t2.slice(tp.length);else if(n.text.startsWith(t2))t=n.text}n.text=t}if(TYPES[c.tipo])n.type=c.tipo;if(c.quando)n.when=c.quando}
-  else{n={id:uid(),type:TYPES[c.tipo]?c.tipo:'nota',title:c.titulo||'Sem título',text:c.texto||'',x:0,y:0,nw:true};if(c.quando)n.when=c.quando;if(c.pos&&isFinite(+c.pos.x)&&isFinite(+c.pos.y))n.pos={x:+c.pos.x,y:+c.pos.y};p.nodes.push(n);newIds.push(n.id)}
+  if(n){if(c.titulo)n.title=c.titulo;if(c.texto!==undefined){let t=String(c.texto);const tp=lastTrunc[n.id];if(tp!==undefined&&n.text){const t2=t.replace(/…$/,'');if(t2.startsWith(tp))t=n.text+t2.slice(tp.length);else if(n.text.startsWith(t2))t=n.text}n.text=t}if(TYPES[c.tipo])n.type=c.tipo;if(c.quando)n.when=c.quando;if(c.categoria&&CAT[c.categoria]&&!n.cat)n.cat=c.categoria}
+  else{n={id:uid(),type:TYPES[c.tipo]?c.tipo:'nota',title:c.titulo||'Sem título',text:c.texto||'',x:0,y:0,nw:true};if(c.quando)n.when=c.quando;if(n.type==='personagem'&&c.categoria&&CAT[c.categoria])n.cat=c.categoria;if(c.pos&&isFinite(+c.pos.x)&&isFinite(+c.pos.y))n.pos={x:+c.pos.x,y:+c.pos.y};p.nodes.push(n);newIds.push(n.id)}
   map[c.id]=n.id}
  for(const c of cs){const n=nodeById(map[c.id]);if(!n)continue;let pid;const d=c.dentro_de;
   if(d===undefined)pid=n.nw?l0:undefined;
