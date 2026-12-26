@@ -155,6 +155,11 @@ mark{background:#e0a84a55;color:inherit;border-radius:3px;padding:0 2px}
 .att button{min-height:0;padding:0 5px;border:none;background:transparent}
 #bgimg{z-index:-2;position:absolute;left:0;top:0;pointer-events:none;opacity:.42;user-select:none;max-width:none}
 .node.dim{opacity:.22}
+.node.lf-off{opacity:.16;transition:opacity .25s}
+.node.lf-on{box-shadow:0 0 0 var(--lfw,3px) #d9a441,0 0 calc(var(--lfw,3px)*8) rgba(217,164,65,.6)!important;z-index:30}
+svg g.lf-off{opacity:.08}
+svg g.lf-on path:first-child{stroke:#d9a441!important;stroke-width:calc(var(--lfw,3px)*1.3)!important}
+svg g.lf-on rect{stroke:#d9a441!important;stroke-width:2!important}
 .node .ses{font:700 11px 'JetBrains Mono',monospace;color:var(--ac);margin-top:6px;display:inline-block;background:color-mix(in srgb,var(--ac) 14%,transparent);padding:1px 6px;border-radius:4px}
 
 /* Gerenciador de Sessões (#sesp) */
@@ -733,7 +738,7 @@ function descendants(id){const out=[],st=[id];while(st.length){const c=st.pop();
 function rep0(id,layer){let n=nodeById(id),g=0;while(n&&(n.parent||null)!==layer&&g++<60)n=n.parent?nodeById(n.parent):null;return n&&(n.parent||null)===layer?n.id:null}
 function rep(id,layer,vs){vs=vs||visIds(layer===undefined?L():layer);let n=nodeById(id),g=0;while(n&&!vs.has(n.id)&&g++<60)n=n.parent?nodeById(n.parent):null;return n&&vs.has(n.id)?n.id:null}
 function fixLayer(){const p=P();if(p.layer&&!nodeById(p.layer)){p.layer=null;p.v=(p.views&&p.views.root)||p.v||defV()}}
-function setLayer(id){const p=P();id=id||null;if((p.layer||null)===id)return;
+function setLayer(id){if(typeof sairLigFoco==='function')sairLigFoco();const p=P();id=id||null;if((p.layer||null)===id)return;
  p.views=p.views||{};p.views[p.layer||'root']=p.v;p.layer=id;const k=id||'root';let fresh=false;
  if(!p.views[k]){p.views[k]=defV();fresh=true}p.v=p.views[k];sel=null;pOpen=false;
  render();if(settle(null))save();if(fresh)fitView();else saveView();
@@ -980,7 +985,7 @@ async function carregarCamps(){try{const q=await DBF.collection('campanhas').whe
 
 /* ===== Mapa ===== */
 const world=$('world'),cv=$('cv'),svg=$('svg'),svgTop=$('svgTop');
-function applyView(){tfbarUpdate();const v=P().v;world.style.transform=`translate(${v.x}px,${v.y}px) scale(${v.k})`}
+function applyView(){tfbarUpdate();const v=P().v;world.style.transform=`translate(${v.x}px,${v.y}px) scale(${v.k})`;if(LIGFOCO)world.style.setProperty('--lfw',Math.max(3,3/v.k)+'px')}
 function sizeOf(n){if(n.type==='imagem'&&!world.querySelector(`[data-id="${n.id}"]`)){const w=n.w||320;return{w,h:Math.round(w*(n.ar||.75))}}const e=world.querySelector(`[data-id="${n.id}"]`);if(e&&e.offsetWidth)return{w:e.offsetWidth,h:e.offsetHeight};
  return{w:[130,160,200,350,480][n.sz==null?2:n.sz]||200,h:72+Math.min(76,Math.ceil((n.text||'').length/30)*17)+(n.img?120:0)}}
 
@@ -1068,7 +1073,7 @@ function drawEdges(){svg.querySelectorAll('g').forEach(g=>g.remove());svgTop.que
  const used=[],hit=(r,arr)=>arr.some(o=>r.x<o.x+o.w&&r.x+r.w>o.x&&r.y<o.y+o.h&&r.y+r.h>o.y),boxes=Object.values(B);
  for(const ed of layerEdges()){const a=B[ed.from],b=B[ed.to];if(!a||!b)continue;
   const e0=ed.direct?ed.e:ed.list[0],col=(e0&&e0.col)||(ed.direct?'#b0c0d4':'#8b9bb0'),G=edgeGeom(a,b,(e0&&e0.sty)||P().edgeSty||'side');
-  const g=document.createElementNS(NS,'g');g.dataset.eid=ed.direct?ed.e.id:'agg:'+ed.key;
+  const g=document.createElementNS(NS,'g');g.dataset.eid=ed.direct?ed.e.id:'agg:'+ed.key;g.dataset.a=ed.from;g.dataset.b=ed.to;
   g.innerHTML=`<path d="${G.d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"${ed.direct?'':' stroke-dasharray="6 5"'} marker-end="url(#${arrowId(col)})"/><path d="${G.d}" fill="none" stroke="transparent" stroke-width="16"/>`;
   if(!ed.direct){const tt=document.createElementNS(NS,'title');tt.textContent=ed.tip;g.append(tt)}
   svg.append(g);
@@ -1076,9 +1081,10 @@ function drawEdges(){svg.querySelectorAll('g').forEach(g=>g.remove());svgTop.que
    let pick=null;for(const t of [.5,.42,.58,.34,.66,.26,.74]){const[cx,cy]=G.at(t),r={x:cx-w/2,y:cy-h/2,w,h};if(!hit(r,boxes)&&!hit(r,used)){pick=r;break}}
    if(!pick){const[cx,cy]=G.at(.5);pick={x:cx-w/2,y:cy-h/2,w,h}}
    used.push(pick);
-   const lg=document.createElementNS(NS,'g');lg.dataset.eid=ed.direct?ed.e.id:'agg:'+ed.key;
+   const lg=document.createElementNS(NS,'g');lg.dataset.eid=ed.direct?ed.e.id:'agg:'+ed.key;lg.dataset.a=ed.from;lg.dataset.b=ed.to;
    lg.innerHTML=`<rect x="${pick.x}" y="${pick.y}" width="${w}" height="${h}" rx="7" style="fill:var(--bg)" fill-opacity=".96" stroke="${ed.direct?'#33445a':'#4a5b72'}"/><text x="${pick.x+w/2}" y="${pick.y+h/2}" text-anchor="middle" dominant-baseline="central" fill="#e6e9ee" font-size="13"></text>`;
-   lg.querySelector('text').textContent=txt;if(!ed.direct){const tt=document.createElementNS(NS,'title');tt.textContent=ed.tip;lg.append(tt)}svgTop.append(lg)}}}
+   lg.querySelector('text').textContent=txt;if(!ed.direct){const tt=document.createElementNS(NS,'title');tt.textContent=ed.tip;lg.append(tt)}svgTop.append(lg)}}
+ pintarLigFoco()}
 
 const edDlg=document.createElement('dialog');edDlg.id='eddlg';
 edDlg.innerHTML='<div class="lh"><b>Editar Ligação</b><button type="button" id="edx">✕</button></div><div class="ld"><label>Rótulo da relação</label><input id="edtx" placeholder="ex.: inimigo de, leva até..."><label>Formato da seta</label><select id="edst"><option value="">Padrão da campanha (curva)</option><option value="line">Linha reta</option><option value="side">Curva suave (Miro)</option><option value="elbow">Em ângulo (cotovelo)</option></select><label>Cor</label><div id="edcol" style="display:flex;gap:6px;flex-wrap:wrap"></div><div class="lbt"><button type="button" id="edall">Aplicar formato a todas</button><button type="button" id="edallc">Aplicar cor a todas</button></div><div class="lbt" style="justify-content:flex-end"><button type="button" id="eddel" class="danger">🗑 Apagar seta</button><button type="button" id="edok" class="on">✔ Salvar</button></div></div>';document.body.append(edDlg);
@@ -1154,6 +1160,31 @@ function fitView(){const p=P(),list=vis(),v=p.v;
  const w=cv.clientWidth,top=$('tools').offsetHeight+16,bot=$('bar').offsetHeight+28,h=Math.max(120,cv.clientHeight-top-bot),bw=x2-x1,bh=y2-y1;
  const k=Math.min(1.2,Math.max(MINK,Math.min((w-48)/bw,h/bh)));
  v.k=k;v.x=(w-bw*k)/2-x1*k;v.y=top+(h-bh*k)/2-y1*k;applyView();saveView()}
+// ---- tocar numa ligação: afasta a câmera até caber as duas caixas, destaca as duas e a ligação ----
+// tocar de novo na mesma ligação abre a edição; tocar numa das duas caixas aproxima nela e volta ao normal
+let LIGFOCO=null,LIGANIM=0;
+function animarView(alvo,ms=480){const v=P().v,ini={x:v.x,y:v.y,k:v.k},t0=performance.now(),id=++LIGANIM;
+ const passo=t=>{if(id!==LIGANIM)return;const f=Math.min(1,(t-t0)/ms),e=f<.5?2*f*f:1-Math.pow(-2*f+2,2)/2;
+  v.x=ini.x+(alvo.x-ini.x)*e;v.y=ini.y+(alvo.y-ini.y)*e;v.k=ini.k+(alvo.k-ini.k)*e;applyView();if(f<1)requestAnimationFrame(passo);else saveView()};
+ requestAnimationFrame(passo)}
+function clicarLigacao(eid,a,b){
+ if(LIGFOCO&&LIGFOCO.eid===eid){editEdge(eid);return}
+ const na=nodeById(a),nb=nodeById(b);if(!na||!nb){editEdge(eid);return}
+ const A=bb(na),B=bb(nb),x1=Math.min(A.x,B.x),y1=Math.min(A.y,B.y),x2=Math.max(A.x+A.w,B.x+B.w),y2=Math.max(A.y+A.h,B.y+B.h);
+ const w=cv.clientWidth-(!mob()&&$('panel')&&$('panel').offsetWidth&&pOpen?$('panel').offsetWidth:0),top=$('tools').offsetHeight+30,bot=$('bar').offsetHeight+40,h=Math.max(120,cv.clientHeight-top-bot),bw=x2-x1,bh=y2-y1;
+ const k=Math.min(1.1,Math.max(.03,Math.min((w-(mob()?60:140))/bw,(h-60)/bh)));
+ LIGFOCO={eid,a,b,k0:LIGFOCO?LIGFOCO.k0:P().v.k};
+ sel=null;msel.clear();pOpen=false;paintSel();renderPanel();pintarLigFoco();
+ animarView({k,x:(w-bw*k)/2-x1*k,y:top+(h-bh*k)/2-y1*k});
+ say('Toque numa das duas caixas para ir até ela. Toque de novo na ligação para editar.',3500)}
+function tocouNoFoco(id){const f=LIGFOCO;sairLigFoco();if(!f||(id!==f.a&&id!==f.b))return;const n=nodeById(id);if(!n)return;
+ const q=bb(n),k=Math.min(1.4,Math.max(1,f.k0)),w=cv.clientWidth,h=cv.clientHeight;
+ animarView({k,x:w/2-(q.x+q.w/2)*k,y:h*.5-(q.y+q.h/2)*k})}
+function sairLigFoco(){if(!LIGFOCO)return;LIGFOCO=null;pintarLigFoco()}
+function pintarLigFoco(){const f=LIGFOCO;
+ world.querySelectorAll('.node').forEach(e=>{const on=f&&(e.dataset.id===f.a||e.dataset.id===f.b);e.classList.toggle('lf-on',!!on);e.classList.toggle('lf-off',!!f&&!on)});
+ [svg,svgTop].forEach(sv=>sv.querySelectorAll('g[data-eid],g.arv').forEach(g=>{const on=f&&g.dataset.eid===f.eid;g.classList.toggle('lf-on',!!on);g.classList.toggle('lf-off',!!f&&!on)}))}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&LIGFOCO)sairLigFoco()});
 function centerOn(n){const v=P().v;v.x=cv.clientWidth/2-(n.x+95)*v.k;v.y=cv.clientHeight*.55-(n.y+50)*v.k;applyView();saveView()}
 function reveal(n){if(!mob())return;const v=P().v,top=cv.clientHeight*.52,ny=n.y*v.k+v.y;if(ny<top){v.y+=top-ny;applyView();saveView()}}
 
@@ -1282,9 +1313,9 @@ cv.addEventListener('pointerdown',ev=>{
   drag={n,items,px0:px,py0:py,moved:false,sx:ev.clientX,sy:ev.clientY,kids:kidsTap};
   paintSel();renderPanel();
  }else{
-  if(touch){drag={pan:true,onEdge:!!eg,edge:eg?eg.dataset.eid:null,sx:ev.clientX,sy:ev.clientY,vx:V.x,vy:V.y,moved:false};
+  if(touch){drag={pan:true,onEdge:!!eg,edge:eg?eg.dataset.eid:null,ea:eg?eg.dataset.a:null,eb:eg?eg.dataset.b:null,sx:ev.clientX,sy:ev.clientY,vx:V.x,vy:V.y,moved:false};
    lpT=setTimeout(()=>{if(drag&&drag.pan&&!drag.moved){drag={marq:true,touch:true,sx:ev.clientX,sy:ev.clientY,moved:false};msel.clear();sel=null;pOpen=false;paintSel();renderPanel();if(navigator.vibrate)navigator.vibrate(30);say('Selecionando: arraste sobre as caixas e solte.',2500)}},450)}
-  else{const add=ev.ctrlKey||ev.shiftKey||ev.metaKey;drag={marq:true,add,tog:ev.ctrlKey||ev.metaKey,onEdge:!!eg,edge:eg?eg.dataset.eid:null,sx:ev.clientX,sy:ev.clientY,moved:false};
+  else{const add=ev.ctrlKey||ev.shiftKey||ev.metaKey;drag={marq:true,add,tog:ev.ctrlKey||ev.metaKey,onEdge:!!eg,edge:eg?eg.dataset.eid:null,ea:eg?eg.dataset.a:null,eb:eg?eg.dataset.b:null,sx:ev.clientX,sy:ev.clientY,moved:false};
    if(!add){msel.clear();sel=null;pOpen=false;paintSel();renderPanel()}}}
  cv.setPointerCapture(ev.pointerId)});
 
@@ -1327,13 +1358,15 @@ const endP=ev=>{ptrs.delete(ev.pointerId);clearTimeout(lpT);
    if(msel.size===1&&!d.touch){sel=[...msel][0];msel.clear()}
    paintSel();renderPanel();
    if(d.touch&&msel.size)showMenu(ev.clientX,ev.clientY,[...msel][0])}
-  else if(d.onEdge)editEdge(d.edge);return}
+  else if(d.onEdge)clicarLigacao(d.edge,d.ea,d.eb);else if(LIGFOCO)sairLigFoco();return}
  if(d.pan){if(d.moved){saveView();return}
   if(d.rb){if(d.nid){if(!msel.has(d.nid)){selOnly(d.nid)}showMenu(ev.clientX,ev.clientY,d.nid)}return}
-  if(d.tapSel){lastTap={id:d.tapSel,t:Date.now()};pOpen=false;selOnly(d.tapSel);const tn=nodeById(d.tapSel);if(tn&&tn.type==='texto')setTimeout(()=>startTextEdit(tn,ev.clientX,ev.clientY),30);return}
-  if(d.onEdge){editEdge(d.edge);return}
+  if(d.tapSel){if(LIGFOCO)tocouNoFoco(d.tapSel);lastTap={id:d.tapSel,t:Date.now()};pOpen=false;selOnly(d.tapSel);const tn=nodeById(d.tapSel);if(tn&&tn.type==='texto')setTimeout(()=>startTextEdit(tn,ev.clientX,ev.clientY),30);return}
+  if(d.onEdge){clicarLigacao(d.edge,d.ea,d.eb);return}
+  if(LIGFOCO)sairLigFoco();
   sel=null;msel.clear();pOpen=false;paintSel();renderPanel();return}
  if(d.moved){separate(vis(),d.n.id);syncDOM();save();return}
+ if(LIGFOCO)tocouNoFoco(d.n.id);
  if(d.n.type==='texto'&&!d.n.lock&&!ev.ctrlKey&&!ev.shiftKey){setTimeout(()=>startTextEdit(d.n,ev.clientX,ev.clientY),30);return}
  const now=Date.now();
  if(d.n.type!=='imagem'&&d.n.type!=='texto'&&(d.kids||(lastTap.id===d.n.id&&now-lastTap.t<380))){lastTap={id:null,t:0};clearTimeout(tapT);if(ehLugar(d.n)||MODO_CEL)setLayer(d.n.id);else if(kids(d.n.id).length)alternarCaixa(d.n.id);return}
