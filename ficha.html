@@ -12786,6 +12786,14 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
 .med-ficha:empty{display:none}
 .med-ficha button.med-abrir{background:transparent;border:1px dashed var(--card-border);color:var(--cor-geral);font:700 10px 'Inter',sans-serif;padding:1px 6px;cursor:pointer}
 .med-ficha button.med-abrir.pronto{border:1px solid var(--op-red);color:var(--op-red)}
+.med-ficha button.med-nota{margin-left:4px;opacity:.55}
+.med-ficha button.med-nota.tem{opacity:1;border-style:solid;border-color:var(--op-ink)}
+.nota-mestre-pop{position:fixed;z-index:9001;display:none;width:300px;max-width:calc(100vw - 16px);padding:9px 10px;background:var(--bg-paper);border:1px solid var(--op-ink);box-shadow:0 8px 24px rgba(0,0,0,.35);font:12px 'Inter',sans-serif;color:var(--op-ink)}
+.nota-mestre-pop.on{display:block}
+.nota-mestre-pop .nmp-cab{display:flex;justify-content:space-between;align-items:center;font:900 10px 'Inter',sans-serif;letter-spacing:.12em;margin-bottom:6px}
+.nota-mestre-pop .nmp-cab button{background:none;border:0;color:var(--op-ink);font-size:16px;cursor:pointer;line-height:1}
+.nota-mestre-pop textarea{width:100%;box-sizing:border-box;min-height:120px;resize:vertical;font:13px/1.4 'Courier Prime',monospace;padding:7px;background:transparent;color:var(--op-ink);border:1px dotted var(--card-border)}
+.nota-mestre-pop small{display:block;color:var(--cor-geral);margin-top:4px}
 .med-ficha-pop{position:fixed;z-index:9000;display:none;flex-direction:column;gap:6px;width:300px;max-height:85vh;overflow-y:auto;padding:9px 10px;background:var(--bg-paper);border:1px solid var(--op-ink);box-shadow:0 8px 24px rgba(0,0,0,.35);font:12px 'Courier Prime',monospace;color:var(--op-ink)}
 .med-ficha-pop.on{display:flex}
 .med-ficha-pop .mfp-cab{display:flex;justify-content:space-between;align-items:center;font:900 10px 'Inter',sans-serif;letter-spacing:1.5px}
@@ -12926,6 +12934,46 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
         return { update, avancar, recuar };
     })();
 
+// Anotações do Mestre na ficha: um texto curto só do Mestre (notasMestre/{id da ficha}), que também aparece na Mesa e na Preparação.
+(function () {
+    let ligada = null, campAtual = '', txtAtual = '', salvarT = null;
+    const fichaId = () => new URLSearchParams(location.search).get('id') || '';
+    const ref = () => firebase.firestore().collection('notasMestre').doc(fichaId());
+    window.__ligarNotaMestre = function (d) {
+        campAtual = String((d && d.campanhaId) || '').toUpperCase();
+        if (ligada === fichaId() || !fichaId()) return; ligada = fichaId();
+        ref().onSnapshot(s => {
+            txtAtual = s.exists ? (s.data().txt || '') : '';
+            window.__notaMestreTem = !!txtAtual.trim();
+            document.querySelectorAll('.med-nota').forEach(b => b.classList.toggle('tem', window.__notaMestreTem));
+            const t = document.getElementById('nmp-txt'); if (t && document.activeElement !== t) t.value = txtAtual;
+        }, () => {});
+    };
+    function pop() {
+        let p = document.getElementById('nota-mestre-pop'); if (p) return p;
+        p = document.createElement('div'); p.id = 'nota-mestre-pop'; p.className = 'nota-mestre-pop';
+        p.innerHTML = '<div class="nmp-cab">📝 ANOTAÇÕES DO MESTRE <button type="button" aria-label="Fechar">×</button></div><textarea id="nmp-txt" placeholder="Ex.: ele vê as anomalias de verdade."></textarea><small id="nmp-ok">Só você vê. Aparece também na Mesa e na Preparação.</small>';
+        document.body.appendChild(p);
+        p.querySelector('button').onclick = () => p.classList.remove('on');
+        p.querySelector('textarea').addEventListener('input', e => {
+            clearTimeout(salvarT); const v = e.target.value; document.getElementById('nmp-ok').textContent = 'Salvando…';
+            salvarT = setTimeout(async () => {
+                try { await ref().set({ txt: v, camp: campAtual, t: Date.now() }, { merge: true }); document.getElementById('nmp-ok').textContent = '✓ Salvo. Só você vê.'; }
+                catch (er) { document.getElementById('nmp-ok').textContent = 'Não foi possível salvar.'; }
+            }, 700);
+        });
+        document.addEventListener('pointerdown', e => { if (p.classList.contains('on') && !p.contains(e.target) && !e.target.closest('.med-nota')) p.classList.remove('on'); });
+        return p;
+    }
+    window.abrirNotaMestre = function (btn) {
+        const p = pop(); if (p.classList.contains('on')) { p.classList.remove('on'); return; }
+        const t = document.getElementById('nmp-txt'); t.value = txtAtual; p.classList.add('on');
+        const r = btn.getBoundingClientRect();
+        p.style.left = Math.max(8, Math.min(r.left, innerWidth - p.offsetWidth - 8)) + 'px';
+        p.style.top = Math.max(8, Math.min(r.bottom + 6, innerHeight - p.offsetHeight - 8)) + 'px';
+        t.focus();
+    };
+})();
 (function () {
     // Medidor de EXP do Mestre: só aparece para o Mestre (dono da campanha ou admin), na própria ficha do jogador.
     // Mestre = dono da campanha ou admin, fora das visões simuladas ("admin"/"jogador") e do link só de visualização. Vale também nas próprias fichas.
@@ -12951,7 +12999,9 @@ body.tema-escuro .bgf-cab,body.tema-hexatombe .bgf-cab{background:transparent;co
         const el = document.getElementById('med-ficha'); if (!el) return;
         if (!ehMestreAqui() || !carregado) { el.innerHTML = ''; pop().classList.remove('on'); return; }
         const i = info(ultimo);
-        el.innerHTML = `<button type="button" class="med-abrir${i.pronto ? ' pronto' : ''}" title="Medidor real de EXP (só você, Mestre, vê)" onclick="window.abrirMedFicha(this)">◆ ${fmt(i.ex)}${i.pronto ? ` ⬆${i.marco}%` : ''}</button>`;
+        el.innerHTML = `<button type="button" class="med-abrir${i.pronto ? ' pronto' : ''}" title="Medidor real de EXP (só você, Mestre, vê)" onclick="window.abrirMedFicha(this)">◆ ${fmt(i.ex)}${i.pronto ? ` ⬆${i.marco}%` : ''}</button>`
+            + `<button type="button" class="med-abrir med-nota${window.__notaMestreTem ? ' tem' : ''}" title="Anotações do Mestre (só você vê)" onclick="window.abrirNotaMestre(this)">📝</button>`;
+        if (window.__ligarNotaMestre) window.__ligarNotaMestre(ultimo);
         const p = pop(); if (p.classList.contains('on')) preencher(p, i);
     }
     function preencher(p, i) {
